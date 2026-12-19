@@ -2,8 +2,6 @@
 
 UI Library open-source para Roblox, escrita em Luau.
 
-> Dessa vez, skiddie tá liberado!
-
 ## Loadstring
 
 ```lua
