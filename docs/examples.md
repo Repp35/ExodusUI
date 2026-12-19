@@ -2,9 +2,10 @@
 
 Exemplo mínimo completo em [`examples/basic.luau`](../examples/basic.luau).
 
-## Janela + tabs + elementos
+## Window, Tabs e elementos
 
 ```lua
+local ExodusUi = loadstring(game:HttpGet("https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"))()
 local Window = ExodusUi:CreateWindow({ Title = "Meu Jogo", NavLimit = 8 })
 local Main = Window:AddTab({ Title = "Main", Icon = "exodus.home" })
 local Combat = Main:AddSection("Combat")
@@ -19,24 +20,22 @@ farm:SetValue(true)          -- liga e dispara o Callback
 farm:OnChanged(function(on) print("mudou:", on) end)
 ```
 
-## O jogo sincroniza estado por `Options`
+## Options
 
 ```lua
 -- Ler o estado atual de qualquer elemento, de qualquer lugar:
-local speed = ExodusUi.Options.WalkSpeed:GetValue()
+local enabled = ExodusUi.Options.AutoFarm:GetValue()
 -- Escrever estado (atualiza o elemento na tela e dispara OnChanged):
-ExodusUi.Options.WalkSpeed:SetValue(50)
+ExodusUi.Options.AutoFarm:SetValue(true)
 -- Reagir a mudança:
 ExodusUi.Options.AutoFarm:OnChanged(function(on)
     print("AutoFarm agora:", on)
 end)
 ```
 
-Nenhuma lógica de jogo vive na UI: o jogo só lê/escreve `Options` e reage com `OnChanged`.
+## FooterButtons
 
-## FooterButtons: fechar e reload são do script
-
-A UI não tem fechar/reload nativos. O script cria esses botões com o próprio callback:
+Adicione botões com seus próprios callbacks:
 
 ```lua
 Window:AddFooterButton({
@@ -65,7 +64,7 @@ local mini = Window:AddMini("FarmMini", {
     Size = 48,
     Callback = function() print("mini clicada") end,
 })
-mini:Show()   -- minis começam ocultas; só aparecem por ação do jogador
+mini:Show()   -- minis começam ocultas
 mini:Hide()
 mini:Toggle()
 mini:SetLocked(true)
@@ -121,4 +120,4 @@ local ability = Native.createAbilityButton(parent, {
 local lock = Native.createMouseLock({ Key = Enum.KeyCode.F })
 ```
 
-O addon não vai no `dist/main.luau` — só carrega se o usuário pedir.
+O addon não faz parte de `dist/main.luau`.

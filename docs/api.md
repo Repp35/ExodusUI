@@ -1,6 +1,6 @@
 # ExodusUi — API (v1)
 
-Resumo da especificação. Library é o singleton retornado por `init.luau` / `dist/main.luau`. Nomes em inglês, estilo Fluent/Linoria. Um nome por componente, sem aliases. Erro de uso (id duplicado, valor fora do range, asset desconhecido) dá `warn` e ignora a chamada — nunca quebra a janela.
+`ExodusUi` é a instância retornada por `init.luau` ou `dist/main.luau`. Chamadas inválidas geram `warn` e são ignoradas.
 
 ## Library (`ExodusUi`)
 
@@ -57,11 +57,9 @@ Window:Show() / Window:Hide() / Window:Toggle()
 Window:Destroy()
 ```
 
-### FooterButtons: só `minimize` por padrão — sem fechar/reload nativos
+### FooterButtons
 
-O único botão de baixo criado por padrão é `minimize` — esconde a janela e mostra o botão flutuante de reabrir o menu. Ele é um FooterButton normal: dá pra remover, trocar título/ícone e mudar o callback via `SetFooterButtons` / `AddFooterButton` / `RemoveFooterButton`. Não existe botão fixo escondido fora da API.
-
-**A library NÃO cria botão nativo de fechar nem de reload**: um fechar/reload embutido pode dessincronizar script e UI e carregar a UI duas vezes. O script cria esses botões via `AddFooterButton`, com o próprio callback:
+`minimize` é o único botão padrão. Use a API de FooterButtons para adicionar, substituir ou remover botões.
 
 ```lua
 Window:AddFooterButton({
@@ -74,15 +72,13 @@ Window:AddFooterButton({
 })
 ```
 
-Só o `minimize` tem comportamento padrão quando vem sem `Callback` num `SetFooterButtons`. `close`/`reload` sem `Callback` não fazem nada — o script precisa passar o dele.
+Apenas `minimize` possui callback padrão. Outros botões precisam de um `Callback`.
 
-### A UI não roda duas vezes
+### Instância e estado
 
-Executar o loadstring de novo **destrói a instância anterior limpo** antes de criar a nova — janelas, minis, notificações, conexões e `Options` — no padrão das UIs famosas (Fluent/Rayfield: a instância anterior é destruída no reload, e o Rayfield ainda remove a interface anterior do CoreGui). A library se registra em `getgenv().ExodusUi` (fallback `_G`) e, no load, destrói a instância registrada e remove qualquer ScreenGui órfão chamado `ExodusUi`. Só existe uma instância ativa por vez. `ExodusUi:Destroy()` fecha tudo e limpa o registro; uma instância destruída não cria mais janelas.
+Um novo load destrói a instância anterior, incluindo janelas, minis, notificações, conexões e `Options`. `Destroy()` também limpa o registro global.
 
-### O jogo se conecta pela Window e por `Options`
-
-Nenhuma lógica de jogo vive dentro da UI. O jogo lê e escreve estado pelos handles (`Value` / `SetValue` / `OnChanged`) e por `ExodusUi.Options[Id]`, e reage a mudanças com `OnChanged`.
+Acesse elementos com estado por `ExodusUi.Options[Id]` ou pelo handle retornado na criação.
 
 ## Tab / Section / Group / Row
 
@@ -144,11 +140,11 @@ Mini:SetPosition(udim2) / Mini:SetSize(n) / Mini:SetTransparency(n)
 Mini:SetLocked(b) / Mini:Destroy()
 ```
 
-Toda mini começa **oculta** e só aparece por ação do jogador. Não existe mini visível por padrão.
+Minis começam ocultas. Use `Show()` ou `Toggle()` para exibi-las.
 
 ## Reabrir o menu
 
-Minimizar a janela — pelo botão `minimize`, pela `MinimizeKey` (default `LeftControl`) ou por `Window:Hide()` — mostra um botão flutuante com o título da janela. Clicar nele (ou apertar a `MinimizeKey` de novo) reabre o menu. É um diferencial da ExodusUi: a maioria das outras UIs não tem UI de reabrir.
+`Window:Hide()`, o botão `minimize` e a `MinimizeKey` exibem o botão flutuante de reabertura. Clique nele ou pressione a tecla novamente para reabrir.
 
 ## Dialog / Notify
 
@@ -167,10 +163,6 @@ ExodusUi:CreateTheme("MeuTema", {
 })
 ```
 
-Tema muda só o visual. Chave desconhecida é ignorada. V1 envia só o tema `Exodus`.
+O tema padrão é `Exodus`. Chaves desconhecidas são ignoradas.
 
 Asset é registrado com `Recolorable` (default `false`). Só asset branco e marcado `Recolorable = true` recebe a cor do tema (`ImageColor3 = Theme.AccentLight`, azul-claro quase branco), aplicada no apply do tema. `Icon` aceita nome de asset registrado (`"exodus.home"`) ou `rbxassetid://...`. Assets embutidos: `exodus.logo`, `exodus.close`, `exodus.check`, `exodus.information`, `exodus.home`, `exodus.settings`, `exodus.chevron`, `exodus.minimize`.
-
-## O que NÃO entra na v1
-
-Animação de UI, key system, analytics, vários temas, catálogo expandido, localização, pacote de ícones externo, módulos do hub.

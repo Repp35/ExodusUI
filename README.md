@@ -7,7 +7,7 @@ UI Library open-source para Roblox, escrita em Luau.
 ## Loadstring
 
 ```lua
-local UI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"))()
+local ExodusUi = loadstring(game:HttpGet("https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"))()
 ```
 
 ## Documentation
