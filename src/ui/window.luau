@@ -1,0 +1,711 @@
+--!optimize 2
+-- Window da ExodusUi: painel, nav, footer, drag, minimize/reabrir.
+-- A library NAO cria botao nativo de fechar nem de reload: isso pode
+-- dessincronizar script e UI e carregar a UI duas vezes. Fechar/reload
+-- so existem se o script criar via Window:AddFooterButton, com o proprio
+-- callback (fechar via Window:Destroy()). O unico botao de baixo criado
+-- por padrao e `minimize`. Nao existe botao fixo escondido fora da API.
+-- Nenhuma logica de jogo vive aqui; o jogo se conecta pelo handle da
+-- Window e por ExodusUi.Options (Value/SetValue/OnChanged).
+-- Minimizar mostra a UI de reabrir o menu (botao flutuante + MinimizeKey).
+
+local Theme = require(script.Parent.Parent.theme.theme)
+local Assets = require(script.Parent.Parent.theme.assets)
+local Spec = require(script.Parent.Parent.foundation.spec)
+local State = require(script.Parent.Parent.foundation.state)
+local Env = require(script.Parent.Parent.core.env)
+local Lifetime = require(script.Parent.Parent.core.lifetime)
+local TabModule = require(script.Parent.tab)
+local MiniModule = require(script.Parent.mini)
+local Overlay = require(script.Parent.overlay)
+
+local WindowModule = {}
+
+local function corner(parent, radius)
+  local c = Instance.new("UICorner")
+  c.CornerRadius = UDim.new(0, radius or 8)
+  c.Parent = parent
+  return c
+end
+
+local function stroke(parent, color)
+  local s = Instance.new("UIStroke")
+  s.Color = color or Theme.borderColor(Theme.current.Panel)
+  s.Thickness = 1
+  s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+  s.Parent = parent
+  return s
+end
+
+function WindowModule.create(lib, config)
+  config = config or {}
+  if type(config.Title) ~= "string" or config.Title == "" then
+    warn("[ExodusUi] CreateWindow precisa de um Title.")
+    return nil
+  end
+  local theme = Theme.current
+  -- CreateWindow({ Theme = "Nome" }) aplica o tema (só "Exodus" vem na v1;
+  -- tema desconhecido da warn em SetTheme e mantem o atual).
+  if type(config.Theme) == "string" and config.Theme ~= "" and lib.SetTheme then
+    pcall(lib.SetTheme, lib, config.Theme)
+    theme = Theme.current
+  end
+  local parentGui = Env.parentGui()
+  if not parentGui then
+    warn("[ExodusUi] Nao foi possivel encontrar um Gui pai (CoreGui/PlayerGui).")
+    return nil
+  end
+  local lifetime = Lifetime.new()
+  local size = config.Size or UDim2.fromOffset(Spec.PANEL_W, Spec.PANEL_H)
+  if typeof(size) ~= "UDim2" then
+    size = UDim2.fromOffset(Spec.PANEL_W, Spec.PANEL_H)
+  end
+  local tabWidth = config.TabWidth or Spec.TAB_WIDTH
+  local navLimit = config.NavLimit or 8
+  local footerLimit = config.FooterLimit or 4
+  local font = Spec.resolveFont(config.Font or lib._defaultFont or Enum.Font.Gotham)
+  local logo = config.Logo or lib._defaultLogo
+  local folder = config.Folder or lib._configFolder or "ExodusUi"
+  local minimizeKey = config.MinimizeKey or Enum.KeyCode.LeftControl
+
+  local gui = Instance.new("ScreenGui")
+  gui.Name = "ExodusUi"
+  gui.ResetOnSpawn = false
+  gui.IgnoreGuiInset = true
+  gui.DisplayOrder = 10
+  gui.Parent = parentGui
+
+  local panel = Instance.new("Frame")
+  panel.Name = "Panel"
+  panel.BackgroundColor3 = theme.Panel
+  panel.BackgroundTransparency = theme.TransparencyTable.Panel or 0.03
+  panel.BorderSizePixel = 0
+  panel.AnchorPoint = Vector2.new(0.5, 0.5)
+  panel.Position = UDim2.fromScale(0.5, 0.5)
+  panel.Size = size
+  panel.Visible = config.Visible ~= false
+  panel.Parent = gui
+  corner(panel, theme.RadiusTable.Panel or 14)
+  local panelStroke = stroke(panel)
+  if config.Acrylic ~= false and Env.supportsBlur() then
+    Theme.blur(panel, lifetime)
+  end
+
+  -- Title bar
+  local titleBar = Instance.new("Frame")
+  titleBar.Name = "TitleBar"
+  titleBar.BackgroundColor3 = theme.TitleBar
+  titleBar.BorderSizePixel = 0
+  titleBar.Size = UDim2.new(1, 0, 0, Spec.TITLE_H)
+  titleBar.Parent = panel
+  corner(titleBar, theme.RadiusTable.TitleBar or 14)
+  local titleBarBottom = Instance.new("Frame")
+  titleBarBottom.Name = "TitleBarBottom"
+  titleBarBottom.BackgroundColor3 = theme.TitleBar
+  titleBarBottom.BorderSizePixel = 0
+  titleBarBottom.AnchorPoint = Vector2.new(0, 1)
+  titleBarBottom.Position = UDim2.new(0, 0, 1, 0)
+  titleBarBottom.Size = UDim2.new(1, 0, 0, 14)
+  titleBarBottom.Parent = titleBar
+  local titleLine = Instance.new("Frame")
+  titleLine.Name = "TitleBarLine"
+  titleLine.BackgroundColor3 = theme.TitleBarLine
+  titleLine.BorderSizePixel = 0
+  titleLine.AnchorPoint = Vector2.new(0, 1)
+  titleLine.Position = UDim2.new(0, 0, 1, 0)
+  titleLine.Size = UDim2.new(1, 0, 0, 1)
+  titleLine.Parent = titleBar
+  local logoHolder = Instance.new("Frame")
+  logoHolder.Name = "LogoHolder"
+  logoHolder.BackgroundTransparency = 1
+  logoHolder.AnchorPoint = Vector2.new(0, 0.5)
+  logoHolder.Position = UDim2.new(0, 12, 0.5, 0)
+  logoHolder.Size = UDim2.fromOffset(28, 28)
+  logoHolder.Parent = titleBar
+  local titleLabel = Instance.new("TextLabel")
+  titleLabel.Name = "Title"
+  titleLabel.BackgroundTransparency = 1
+  titleLabel.Text = config.Title
+  titleLabel.TextColor3 = theme.Text
+  titleLabel.Font = Enum.Font.GothamBold
+  titleLabel.TextSize = Spec.TITLE_TEXT_SIZE
+  titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+  titleLabel.Position = UDim2.fromOffset(48, 8)
+  titleLabel.Size = UDim2.new(1, -60, 0, 20)
+  titleLabel.Parent = titleBar
+  local subtitleLabel
+  if config.SubTitle then
+    subtitleLabel = Instance.new("TextLabel")
+    subtitleLabel.Name = "SubTitle"
+    subtitleLabel.BackgroundTransparency = 1
+    subtitleLabel.Text = config.SubTitle
+    subtitleLabel.TextColor3 = theme.Text
+    subtitleLabel.TextTransparency = theme.TransparencyTable.SecondaryText or 0.4
+    subtitleLabel.Font = Enum.Font.Gotham
+    subtitleLabel.TextSize = 11
+    subtitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+    subtitleLabel.Position = UDim2.fromOffset(48, 28)
+    subtitleLabel.Size = UDim2.new(1, -60, 0, 16)
+    subtitleLabel.Parent = titleBar
+  end
+
+  -- Nav (esquerda)
+  local nav = Instance.new("ScrollingFrame")
+  nav.Name = "Nav"
+  nav.BackgroundTransparency = 1
+  nav.BorderSizePixel = 0
+  nav.Position = UDim2.new(0, 0, 0, Spec.TITLE_H)
+  nav.Size = UDim2.new(0, tabWidth, 1, -Spec.TITLE_H - Spec.FOOTER_H)
+  nav.ScrollBarThickness = Spec.SCROLLBAR
+  nav.ScrollBarImageColor3 = theme.Scrollbar
+  nav.AutomaticCanvasSize = Enum.AutomaticSize.Y
+  nav.CanvasSize = UDim2.new(0, 0, 0, 0)
+  nav.ScrollingDirection = Enum.ScrollingDirection.Y
+  nav.Parent = panel
+  local navLayout = Instance.new("UIListLayout")
+  navLayout.SortOrder = Enum.SortOrder.LayoutOrder
+  navLayout.Padding = UDim.new(0, 6)
+  navLayout.Parent = nav
+  local navPadding = Instance.new("UIPadding")
+  navPadding.PaddingTop = UDim.new(0, 10)
+  navPadding.PaddingBottom = UDim.new(0, 10)
+  navPadding.PaddingLeft = UDim.new(0, 10)
+  navPadding.PaddingRight = UDim.new(0, 10)
+  navPadding.Parent = nav
+
+  -- Pages (direita)
+  local pages = Instance.new("Frame")
+  pages.Name = "Pages"
+  pages.BackgroundTransparency = 1
+  pages.Position = UDim2.new(0, tabWidth, 0, Spec.TITLE_H)
+  pages.Size = UDim2.new(1, -tabWidth, 1, -Spec.TITLE_H - Spec.FOOTER_H)
+  pages.Parent = panel
+
+  -- Footer (baixo)
+  local footer = Instance.new("Frame")
+  footer.Name = "Footer"
+  footer.BackgroundTransparency = 1
+  footer.AnchorPoint = Vector2.new(0, 1)
+  footer.Position = UDim2.new(0, 0, 1, 0)
+  footer.Size = UDim2.new(1, 0, 0, Spec.FOOTER_H)
+  footer.Parent = panel
+  local footerLayout = Instance.new("UIListLayout")
+  footerLayout.FillDirection = Enum.FillDirection.Horizontal
+  footerLayout.SortOrder = Enum.SortOrder.LayoutOrder
+  footerLayout.Padding = UDim.new(0, 8)
+  footerLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+  footerLayout.Parent = footer
+  local footerPadding = Instance.new("UIPadding")
+  footerPadding.PaddingLeft = UDim.new(0, 12)
+  footerPadding.PaddingRight = UDim.new(0, 12)
+  footerPadding.Parent = footer
+
+  -- Botao de reabrir o menu (flutuante, oculto ate minimizar).
+  local reopen = Instance.new("TextButton")
+  reopen.Name = "Reopen"
+  reopen.BackgroundColor3 = theme.FloatingButton
+  reopen.BackgroundTransparency = theme.TransparencyTable.FloatingButton or 0.1
+  reopen.BorderSizePixel = 0
+  reopen.Text = config.Title
+  reopen.TextColor3 = theme.Text
+  reopen.Font = Enum.Font.GothamSemibold
+  reopen.TextSize = 13
+  reopen.AnchorPoint = Vector2.new(0, 1)
+  reopen.Position = UDim2.new(0, 16, 1, -16)
+  reopen.Size = UDim2.fromOffset(140, 36)
+  reopen.Visible = false
+  reopen.Parent = gui
+  corner(reopen, theme.RadiusTable.Pill or 999)
+  local reopenStroke = stroke(reopen)
+
+  local window = {}
+  window.Title = config.Title
+  window.Folder = folder
+  window.Instance = panel
+  window.Gui = gui
+  window._lifetime = lifetime
+  window._paints = {}
+  window._tabs = {}
+  window._footerButtons = {}
+  window._footerButtonsById = {}
+  window._selectedTab = nil
+  window._navLimit = navLimit
+  window._footerLimit = footerLimit
+  window._destroyed = false
+  window._minimized = false
+
+  function window:Destroy()
+    if window._destroyed then
+      return
+    end
+    window._destroyed = true
+    if lib._windows then
+      for index, other in ipairs(lib._windows) do
+        if other == window then
+          table.remove(lib._windows, index)
+          break
+        end
+      end
+    end
+    lifetime:destroy()
+    pcall(function()
+      gui:Destroy()
+    end)
+  end
+
+  local ctx = {
+    lib = lib,
+    window = window,
+    lifetime = lifetime,
+    paints = window._paints,
+    font = font,
+    gui = gui,
+  }
+
+  local function applyLogo()
+    for _, child in ipairs(logoHolder:GetChildren()) do
+      child:Destroy()
+    end
+    if logo then
+      local image = Assets.resolveImage(logo)
+      if image then
+        local label = Instance.new("ImageLabel")
+        label.Name = "Logo"
+        label.BackgroundTransparency = 1
+        label.Image = image
+        label.ScaleType = Enum.ScaleType.Fit
+        label.Size = UDim2.fromScale(1, 1)
+        label.Parent = logoHolder
+        Assets.applyRecolor(label, logo)
+      end
+    end
+  end
+  applyLogo()
+
+  local function applyTheme()
+    local t = Theme.current
+    panel.BackgroundColor3 = t.Panel
+    panelStroke.Color = Theme.borderColor(t.Panel)
+    titleBar.BackgroundColor3 = t.TitleBar
+    titleBarBottom.BackgroundColor3 = t.TitleBar
+    titleLine.BackgroundColor3 = t.TitleBarLine
+    titleLabel.TextColor3 = t.Text
+    if subtitleLabel then
+      subtitleLabel.TextColor3 = t.Text
+    end
+    nav.ScrollBarImageColor3 = t.Scrollbar
+    reopen.BackgroundColor3 = t.FloatingButton
+    reopen.TextColor3 = t.Text
+    reopenStroke.Color = Theme.borderColor(t.FloatingButton)
+    for _, paint in ipairs(window._paints) do
+      pcall(paint)
+    end
+  end
+  window._applyTheme = applyTheme
+
+  -- FooterButtons -------------------------------------------------------
+  local function makeFooterButton(buttonConfig)
+    buttonConfig = buttonConfig or {}
+    local id = buttonConfig.Id or buttonConfig.Title or "button"
+    local button = Instance.new("TextButton")
+    button.Name = "FooterButton_" .. tostring(id)
+    button.BackgroundColor3 = theme.HeaderButton
+    button.BackgroundTransparency = theme.TransparencyTable.HeaderButton or 0.3
+    button.BorderSizePixel = 0
+    button.Text = buttonConfig.Title or tostring(id)
+    button.TextColor3 = theme.Text
+    button.Font = Enum.Font.GothamSemibold
+    button.TextSize = 12
+    button.Size = UDim2.new(0, 100, 0, 30)
+    button.LayoutOrder = #window._footerButtons + 1
+    button.Parent = footer
+    corner(button, theme.RadiusTable.HeaderButton or 9)
+    local buttonStroke = stroke(button)
+    if buttonConfig.Icon then
+      local holder = Instance.new("Frame")
+      holder.Name = "IconHolder"
+      holder.BackgroundTransparency = 1
+      holder.AnchorPoint = Vector2.new(0, 0.5)
+      holder.Position = UDim2.new(0, 8, 0.5, 0)
+      holder.Size = UDim2.fromOffset(16, 16)
+      holder.Parent = button
+      Assets.createIcon(holder, buttonConfig.Icon)
+      button.Text = "  " .. button.Text
+    end
+    local footerButton = {}
+    footerButton.Id = id
+    footerButton.Title = buttonConfig.Title or tostring(id)
+    footerButton.Callback = buttonConfig.Callback
+    footerButton.Instance = button
+    footerButton._destroyed = false
+    function footerButton:SetTitle(text)
+      footerButton.Title = text or ""
+      button.Text = footerButton.Title
+    end
+    function footerButton:SetIcon(icon)
+      local holder = button:FindFirstChild("IconHolder")
+      if holder then
+        holder:Destroy()
+      end
+      if icon then
+        local newHolder = Instance.new("Frame")
+        newHolder.Name = "IconHolder"
+        newHolder.BackgroundTransparency = 1
+        newHolder.AnchorPoint = Vector2.new(0, 0.5)
+        newHolder.Position = UDim2.new(0, 8, 0.5, 0)
+        newHolder.Size = UDim2.fromOffset(16, 16)
+        newHolder.Parent = button
+        Assets.createIcon(newHolder, icon)
+      end
+    end
+    function footerButton:SetVisible(visible)
+      button.Visible = visible ~= false
+    end
+    function footerButton:SetEnabled(enabled)
+      button.Active = enabled ~= false
+      button.AutoButtonColor = enabled ~= false
+    end
+    function footerButton:Destroy()
+      if footerButton._destroyed then
+        return
+      end
+      footerButton._destroyed = true
+      window._footerButtonsById[id] = nil
+      for index, item in ipairs(window._footerButtons) do
+        if item == footerButton then
+          table.remove(window._footerButtons, index)
+          break
+        end
+      end
+      pcall(function()
+        button:Destroy()
+      end)
+      window:_refreshFooter()
+    end
+    lifetime:connect(button.MouseButton1Click, function()
+      if type(footerButton.Callback) == "function" then
+        pcall(footerButton.Callback)
+      end
+    end)
+    window._paints[#window._paints + 1] = function()
+      local t = Theme.current
+      button.BackgroundColor3 = t.HeaderButton
+      button.TextColor3 = t.Text
+      buttonStroke.Color = Theme.borderColor(t.HeaderButton)
+    end
+    window._footerButtons[#window._footerButtons + 1] = footerButton
+    window._footerButtonsById[id] = footerButton
+    return footerButton
+  end
+
+  function window:_refreshFooter()
+    -- FooterLimit: os primeiros N botoes ficam visiveis; o resto vai para
+    -- o botao "...". Sem limite excedido, o "..." some.
+    local overflow = window._overflowButton
+    local visibleCount = 0
+    for _, footerButton in ipairs(window._footerButtons) do
+      if not footerButton._destroyed then
+        visibleCount += 1
+      end
+    end
+    if overflow then
+      overflow.Visible = visibleCount > window._footerLimit
+    end
+    for index, footerButton in ipairs(window._footerButtons) do
+      if footerButton.Instance then
+        footerButton.Instance.Visible = index <= window._footerLimit
+      end
+    end
+  end
+
+  -- Botao "..." de overflow do footer.
+  local overflowButton = Instance.new("TextButton")
+  overflowButton.Name = "FooterOverflow"
+  overflowButton.BackgroundColor3 = theme.HeaderButton
+  overflowButton.BorderSizePixel = 0
+  overflowButton.Text = "..."
+  overflowButton.TextColor3 = theme.Text
+  overflowButton.Font = Enum.Font.GothamBold
+  overflowButton.TextSize = 14
+  overflowButton.Size = UDim2.new(0, 40, 0, 30)
+  overflowButton.Visible = false
+  overflowButton.LayoutOrder = 1000
+  overflowButton.Parent = footer
+  corner(overflowButton, theme.RadiusTable.HeaderButton or 9)
+  window._overflowButton = overflowButton
+  local overflowMenu
+  lifetime:connect(overflowButton.MouseButton1Click, function()
+    if overflowMenu then
+      overflowMenu:Destroy()
+      overflowMenu = nil
+      return
+    end
+    overflowMenu = Instance.new("Frame")
+    overflowMenu.Name = "OverflowMenu"
+    overflowMenu.BackgroundColor3 = Theme.current.DropdownHolder
+    overflowMenu.BorderSizePixel = 0
+    overflowMenu.AnchorPoint = Vector2.new(0, 1)
+    overflowMenu.Position = UDim2.new(0, 12, 1, -Spec.FOOTER_H - 4)
+    overflowMenu.AutomaticSize = Enum.AutomaticSize.Y
+    overflowMenu.Size = UDim2.new(0, 180, 0, 0)
+    overflowMenu.Parent = panel
+    corner(overflowMenu, 8)
+    local menuLayout = Instance.new("UIListLayout")
+    menuLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    menuLayout.Padding = UDim.new(0, 4)
+    menuLayout.Parent = overflowMenu
+    local menuPadding = Instance.new("UIPadding")
+    menuPadding.PaddingTop = UDim.new(0, 6)
+    menuPadding.PaddingBottom = UDim.new(0, 6)
+    menuPadding.PaddingLeft = UDim.new(0, 6)
+    menuPadding.PaddingRight = UDim.new(0, 6)
+    menuPadding.Parent = overflowMenu
+    for index, footerButton in ipairs(window._footerButtons) do
+      if index > window._footerLimit and not footerButton._destroyed then
+        local item = Instance.new("TextButton")
+        item.BackgroundColor3 = Theme.current.DropdownOption
+        item.BorderSizePixel = 0
+        item.Text = footerButton.Title
+        item.TextColor3 = Theme.current.Text
+        item.Font = Enum.Font.Gotham
+        item.TextSize = 12
+        item.TextXAlignment = Enum.TextXAlignment.Left
+        item.Size = UDim2.new(1, 0, 0, 28)
+        item.Parent = overflowMenu
+        corner(item, 6)
+        lifetime:connect(item.MouseButton1Click, function()
+          overflowMenu:Destroy()
+          overflowMenu = nil
+          if type(footerButton.Callback) == "function" then
+            pcall(footerButton.Callback)
+          end
+        end)
+      end
+    end
+  end)
+
+  function window:Show()
+    window._minimized = false
+    panel.Visible = true
+    reopen.Visible = false
+  end
+  function window:Hide()
+    window._minimized = true
+    panel.Visible = false
+    reopen.Visible = true
+  end
+  function window:Toggle()
+    if panel.Visible then
+      window:Hide()
+    else
+      window:Show()
+    end
+  end
+
+  -- Unico FooterButton padrao: `minimize` (removivel/trocavel).
+  -- Sem fechar/reload nativos: o script cria esses botoes via
+  -- AddFooterButton com o proprio callback, se quiser.
+  makeFooterButton({
+    Id = "minimize",
+    Title = "Minimize",
+    Icon = "exodus.minimize",
+    Callback = function()
+      window:Hide()
+    end,
+  })
+  window:_refreshFooter()
+
+  lifetime:connect(reopen.MouseButton1Click, function()
+    window:Show()
+  end)
+
+  -- Arrastar pela title bar.
+  local okUis, uis = pcall(function()
+    return game:GetService("UserInputService")
+  end)
+  if okUis and uis then
+    local dragging = false
+    local dragStart, startPosition
+    lifetime:connect(titleBar.InputBegan, function(input)
+      if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPosition = panel.Position
+      end
+    end)
+    lifetime:connect(uis.InputChanged, function(input)
+      if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        local delta = input.Position - dragStart
+        panel.Position = UDim2.new(
+          startPosition.X.Scale,
+          startPosition.X.Offset + delta.X,
+          startPosition.Y.Scale,
+          startPosition.Y.Offset + delta.Y
+        )
+      end
+    end)
+    lifetime:connect(uis.InputEnded, function(input)
+      if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = false
+      end
+    end)
+    -- MinimizeKey reabre/fecha o menu.
+    if minimizeKey then
+      lifetime:connect(uis.InputBegan, function(input, gameProcessed)
+        if gameProcessed then
+          return
+        end
+        if State.isBlocked() then
+          return
+        end
+        if input.KeyCode == minimizeKey then
+          window:Toggle()
+        end
+      end)
+    end
+  end
+
+  -- API da Window -------------------------------------------------------
+  function window:AddTab(tabConfig)
+    tabConfig = tabConfig or {}
+    local navButton = Instance.new("TextButton")
+    navButton.Name = "NavButton"
+    navButton.BackgroundColor3 = theme.PageButton
+    navButton.BackgroundTransparency = 0.3
+    navButton.BorderSizePixel = 0
+    navButton.Text = ""
+    navButton.Size = UDim2.new(1, 0, 0, Spec.NAV_BUTTON_H)
+    navButton.Parent = nav
+    corner(navButton, theme.RadiusTable.PageButton or 6)
+    local navButtonStroke = stroke(navButton)
+    local iconHolder = Instance.new("Frame")
+    iconHolder.Name = "IconHolder"
+    iconHolder.BackgroundTransparency = 1
+    iconHolder.AnchorPoint = Vector2.new(0, 0.5)
+    iconHolder.Position = UDim2.new(0, 10, 0.5, 0)
+    iconHolder.Size = UDim2.fromOffset(18, 18)
+    iconHolder.Parent = navButton
+    if tabConfig.Icon then
+      Assets.createIcon(iconHolder, tabConfig.Icon)
+    end
+    local navLabel = Instance.new("TextLabel")
+    navLabel.Name = "Title"
+    navLabel.BackgroundTransparency = 1
+    navLabel.Text = tabConfig.Title or "Tab"
+    navLabel.TextColor3 = theme.Text
+    navLabel.Font = Enum.Font.GothamSemibold
+    navLabel.TextSize = 12
+    navLabel.TextXAlignment = Enum.TextXAlignment.Left
+    navLabel.Position = UDim2.new(0, 34, 0, 0)
+    navLabel.Size = UDim2.new(1, -40, 1, 0)
+    navLabel.Parent = navButton
+    local tab = TabModule.create(ctx, pages, navButton, tabConfig)
+    window._tabs[#window._tabs + 1] = tab
+    window._paints[#window._paints + 1] = function()
+      local t = Theme.current
+      navButton.BackgroundColor3 = window._selectedTab == tab and t.HeaderButtonActive or t.PageButton
+      navLabel.TextColor3 = t.Text
+      navButtonStroke.Color = Theme.borderColor(t.PageButton)
+    end
+    lifetime:connect(navButton.MouseButton1Click, function()
+      window:SelectTab(tab)
+    end)
+    if #window._tabs == 1 then
+      window:SelectTab(tab)
+    end
+    return tab
+  end
+
+  function window:SelectTab(tabOrIndex)
+    local tab = tabOrIndex
+    if type(tabOrIndex) == "number" then
+      tab = window._tabs[tabOrIndex]
+    end
+    if not tab then
+      return
+    end
+    window._selectedTab = tab
+    for _, other in ipairs(window._tabs) do
+      other.Instance.Visible = other == tab
+    end
+    applyTheme()
+  end
+
+  function window:SetNavLimit(n)
+    local number = tonumber(n)
+    if number and number > 0 then
+      window._navLimit = math.floor(number)
+    end
+  end
+
+  function window:AddFooterButton(buttonConfig)
+    buttonConfig = buttonConfig or {}
+    if buttonConfig.Id and window._footerButtonsById[buttonConfig.Id] then
+      warn("[ExodusUi] FooterButton '" .. tostring(buttonConfig.Id) .. "' ja existe. Use SetFooterButtons para trocar.")
+      return nil
+    end
+    local footerButton = makeFooterButton(buttonConfig)
+    window:_refreshFooter()
+    return footerButton
+  end
+
+  function window:SetFooterButtons(list)
+    for _, footerButton in ipairs(window._footerButtons) do
+      footerButton._destroyed = true
+      pcall(function()
+        footerButton.Instance:Destroy()
+      end)
+    end
+    window._footerButtons = {}
+    window._footerButtonsById = {}
+    for _, buttonConfig in ipairs(list or {}) do
+      -- So o `minimize` tem comportamento padrao quando vem sem Callback.
+      -- `close`/`reload` NAO tem comportamento embutido: o script precisa
+      -- passar o proprio Callback (ex.: fechar via Window:Destroy()).
+      if buttonConfig.Id == "minimize" and not buttonConfig.Callback then
+        buttonConfig.Callback = function()
+          window:Hide()
+        end
+      end
+      makeFooterButton(buttonConfig)
+    end
+    window:_refreshFooter()
+  end
+
+  function window:RemoveFooterButton(id)
+    local footerButton = window._footerButtonsById[id]
+    if footerButton then
+      footerButton:Destroy()
+    end
+  end
+
+  function window:SetLogo(image)
+    logo = image
+    applyLogo()
+  end
+
+  function window:SetFont(newFont)
+    font = Spec.resolveFont(newFont)
+    ctx.font = font
+    Spec.applyFont(titleLabel, font, "strong")
+    if subtitleLabel then
+      Spec.applyFont(subtitleLabel, font, "body")
+    end
+    applyTheme()
+  end
+
+  function window:AddMini(id, miniConfig)
+    return MiniModule.create(ctx, id, miniConfig)
+  end
+
+  function window:Dialog(dialogConfig)
+    return Overlay.dialog(lifetime, dialogConfig)
+  end
+
+  if lib._windows then
+    lib._windows[#lib._windows + 1] = window
+  end
+  return window
+end
+
+return WindowModule

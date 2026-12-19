@@ -1,0 +1,305 @@
+--!optimize 2
+-- Tema da ExodusUi (B9). V1 envia so o tema Exodus.
+-- Tokens semanticos (secao 2 da spec): Background, Surface, Accent,
+-- AccentLight, Text, TextMuted, Outline, Success, Warning, Error,
+-- Radius, Transparency. Os demais campos sao a paleta completa da base,
+-- para manter o visual de hoje. Tema muda so o visual; estrutura,
+-- tamanho, fonte e logica nao mudam com o tema.
+
+local Theme = {}
+
+local function rgb(r, g, b)
+  return Color3.fromRGB(r, g, b)
+end
+
+-- Azul-claro quase branco: so tinge asset branco com Recolorable = true.
+local ACCENT_LIGHT = Color3.fromRGB(214, 228, 255)
+
+local Exodus = {
+  Name = "Exodus",
+  -- tokens semanticos
+  Background = rgb(17, 12, 28),
+  Surface = rgb(29, 22, 44),
+  Accent = rgb(143, 113, 247),
+  AccentLight = ACCENT_LIGHT,
+  Text = rgb(242, 242, 255),
+  TextMuted = rgb(224, 232, 255),
+  Outline = rgb(63, 57, 96),
+  Success = rgb(52, 203, 108),
+  Warning = rgb(240, 190, 31),
+  Error = rgb(245, 87, 87),
+  Radius = 10,
+  Transparency = 0.03,
+  -- paleta completa da base (visual de hoje)
+  AccentPink = rgb(242, 91, 166),
+  Icon = rgb(224, 232, 255),
+  Panel = rgb(17, 12, 28),
+  TitleBar = rgb(29, 22, 44),
+  TitleBarLine = rgb(63, 57, 96),
+  HeaderButton = rgb(43, 32, 63),
+  HeaderButtonActive = rgb(143, 113, 247),
+  PageButton = rgb(43, 32, 63),
+  CloseButton = rgb(138, 38, 55),
+  CloseButtonText = rgb(242, 242, 255),
+  ReloadButton = rgb(76, 58, 138),
+  FloatingButton = rgb(22, 17, 36),
+  Readout = rgb(22, 17, 36),
+  Scrollbar = rgb(143, 113, 247),
+  Element = rgb(29, 22, 44),
+  ElementHover = rgb(29, 22, 44),
+  Hover = rgb(29, 22, 44),
+  HoverChange = 0.05,
+  PressChange = 0.09,
+  FocusRing = rgb(182, 154, 247),
+  ActiveIndicator = rgb(242, 135, 191),
+  Pressed = rgb(29, 22, 44),
+  InputFocused = rgb(27, 20, 42),
+  SectionAccent = rgb(188, 104, 206),
+  Shadow = Color3.new(0, 0, 0),
+  ToggleSlider = rgb(58, 46, 77),
+  ToggleToggled = rgb(154, 110, 252),
+  ToggleThumb = rgb(242, 242, 255),
+  CheckboxOff = rgb(58, 46, 77),
+  CheckboxOn = rgb(208, 108, 226),
+  Checkmark = rgb(224, 232, 255),
+  SliderRail = rgb(27, 20, 42),
+  SliderFill = rgb(173, 110, 252),
+  SliderThumb = rgb(242, 242, 255),
+  SelectionTrack = rgb(22, 17, 36),
+  SelectionThumb = rgb(143, 113, 247),
+  DropdownFrame = rgb(29, 22, 44),
+  DropdownHolder = rgb(29, 22, 44),
+  DropdownOption = rgb(29, 22, 44),
+  DropdownOptionText = rgb(242, 242, 255),
+  DropdownSelected = rgb(61, 52, 114),
+  DropdownSearch = rgb(27, 20, 42),
+  Input = rgb(27, 20, 42),
+  InputText = rgb(242, 242, 255),
+  InputPlaceholder = rgb(242, 242, 255),
+  InputIndicator = rgb(242, 135, 191),
+  Keybind = rgb(27, 20, 42),
+  Dialog = rgb(29, 22, 44),
+  DialogHolder = Color3.new(0, 0, 0),
+  DialogButton = rgb(43, 32, 63),
+  DialogButtonPrimary = rgb(143, 113, 247),
+  DialogScrollbar = rgb(143, 113, 247),
+  Notification = rgb(17, 12, 28),
+  NotificationTitle = Color3.new(1, 1, 1),
+  NotificationText = rgb(242, 242, 255),
+  ToastInfo = rgb(70, 59, 136),
+  ToastSuccess = rgb(29, 98, 66),
+  ToastWarning = rgb(106, 75, 28),
+  ToastError = rgb(159, 41, 61),
+  ToastText = Color3.new(1, 1, 1),
+  MiniPanel = rgb(22, 17, 36),
+  MiniHeader = rgb(29, 22, 44),
+  MiniAccentLine = rgb(250, 130, 193),
+  MiniButtonOn = rgb(52, 203, 108),
+  MiniButtonOff = rgb(245, 87, 87),
+  MiniText = Color3.new(1, 1, 1),
+  ProgressFill = rgb(242, 135, 191),
+  Divider = rgb(63, 57, 96),
+  ColorCursor = rgb(242, 242, 255),
+  SelectorColors = {
+    CPS = rgb(143, 113, 247),
+    CPF = rgb(242, 91, 166),
+    MS = rgb(240, 190, 31),
+    Auto = rgb(36, 164, 207),
+    Toggle = rgb(188, 104, 206),
+    Hold = rgb(242, 91, 166),
+  },
+  TransparencyTable = {
+    Panel = 0.03,
+    Element = 0.1,
+    FloatingButton = 0.1,
+    HeaderButton = 0.3,
+    CloseButton = 0.12,
+    ReloadButton = 0.12,
+    Readout = 0.2,
+    Dialog = 0.02,
+    DialogHolder = 0.35,
+    Toast = 0.2,
+    Notification = 0.2,
+    Disabled = 0.45,
+    Divider = 0.35,
+    SecondaryText = 0.4,
+    SectionText = 0.25,
+  },
+  Blur = { Enabled = true, Strength = 0.5 },
+  OutlineTable = {
+    Thickness = 1,
+    DarkFactor = 0.5,
+    LightFactor = 2,
+    MinDifference = 0.16,
+    OuterLightFactor = 1.8,
+    OuterMinDifference = 0.13,
+    HoverFactor = 2.3,
+    HoverMinDifference = 0.2,
+    PressFactor = 2.6,
+    PressMinDifference = 0.24,
+    MaxBrightness = 0.85,
+    GradientRotation = 20,
+    HueFallback = 0.69,
+    SaturationFallback = 0.32,
+    SaturationScale = 0.75,
+    SaturationMin = 0.18,
+    SaturationMax = 0.45,
+    GradientHueShift = 0.025,
+  },
+  RadiusTable = {
+    Panel = 14,
+    Card = 10,
+    Control = 8,
+    Pill = 999,
+    Checkbox = 8,
+    TitleBar = 14,
+    HeaderButton = 9,
+    CloseButton = 8,
+    MiniPanel = 14,
+    Toast = 8,
+    Notification = 14,
+  },
+}
+
+Theme.themes = { Exodus = Exodus }
+Theme.defaultName = "Exodus"
+Theme.current = {}
+Theme.currentName = nil
+
+local function isPlainTable(value)
+  return type(value) == "table" and getmetatable(value) == nil
+end
+
+local function resolve(defaults, overrides)
+  local out = {}
+  for key, value in pairs(defaults) do
+    if isPlainTable(value) then
+      out[key] = resolve(value, isPlainTable(overrides and overrides[key]) and overrides[key] or nil)
+    elseif overrides and overrides[key] ~= nil then
+      out[key] = overrides[key]
+    else
+      out[key] = value
+    end
+  end
+  -- Chave desconhecida e ignorada (spec, secao 2).
+  return out
+end
+
+-- Registra um tema (nao aplica). Tokens desconhecidos sao ignorados.
+function Theme.createTheme(name, tokens)
+  if type(name) ~= "string" or name == "" then
+    warn("[ExodusUi] CreateTheme precisa de um nome.")
+    return nil
+  end
+  if type(tokens) ~= "table" then
+    warn("[ExodusUi] CreateTheme('" .. name .. "') precisa de uma tabela de tokens.")
+    return nil
+  end
+  local resolved = resolve(Exodus, tokens)
+  resolved.Name = name
+  Theme.themes[name] = resolved
+  return resolved
+end
+
+-- Aplica o tema a todas as janelas abertas (via Library) e devolve o tema.
+function Theme.setTheme(name)
+  local definition = Theme.themes[name]
+  if not definition then
+    warn("[ExodusUi] Tema desconhecido: '" .. tostring(name) .. "'.")
+    return nil
+  end
+  local resolved = resolve(Exodus, definition)
+  resolved.Name = name
+  table.clear(Theme.current)
+  for key, value in pairs(resolved) do
+    Theme.current[key] = value
+  end
+  Theme.currentName = name
+  return Theme.current
+end
+
+function Theme.getTheme()
+  return Theme.current
+end
+
+function Theme.borderColor(background, outer, strength)
+  local outline = Theme.current.OutlineTable or Exodus.OutlineTable
+  local hue, saturation, value = background:ToHSV()
+  if saturation < 0.1 then
+    hue, saturation = outline.HueFallback, outline.SaturationFallback
+  end
+  saturation = math.clamp(saturation * outline.SaturationScale, outline.SaturationMin, outline.SaturationMax)
+  local factor, minDifference = outline.LightFactor, outline.MinDifference
+  if outer then
+    factor, minDifference = outline.OuterLightFactor, outline.OuterMinDifference
+  end
+  if strength == 1 then
+    factor, minDifference = outline.HoverFactor, outline.HoverMinDifference
+  elseif strength and strength > 1 then
+    factor, minDifference = outline.PressFactor, outline.PressMinDifference
+  end
+  local dark = value / factor
+  local brightness
+  if value - dark >= minDifference then
+    brightness = dark
+  else
+    brightness = math.min(outline.MaxBrightness, math.max(value * factor, value + minDifference))
+  end
+  return Color3.fromHSV(hue, saturation, brightness)
+end
+
+function Theme.borderGradient(background, strength, outer)
+  local outline = Theme.current.OutlineTable or Exodus.OutlineTable
+  local hue, saturation = background:ToHSV()
+  local color = Theme.borderColor(background, outer, strength or 0)
+  local _, tint, value = color:ToHSV()
+  if saturation < 0.1 then
+    hue = outline.HueFallback
+  end
+  local shift = outline.GradientHueShift
+  return ColorSequence.new(
+    Color3.fromHSV((hue - shift) % 1, tint, value),
+    Color3.fromHSV((hue + shift) % 1, tint, value)
+  )
+end
+
+-- Blur (acrylic) num GuiObject. Sem suporte, nao faz nada.
+function Theme.blur(surface, lifetime)
+  if not surface or not surface:IsA("GuiObject") then
+    return nil
+  end
+  local current = Theme.current
+  if current.Blur and current.Blur.Enabled == false then
+    return nil
+  end
+  local existing = surface:FindFirstChildOfClass("UIBlur")
+  if existing then
+    return existing
+  end
+  local ok, modifier = pcall(Instance.new, "UIBlur")
+  if not ok or not modifier then
+    return nil
+  end
+  local applied = pcall(function()
+    modifier.Name = "ExodusBlur"
+    modifier.Parent = surface
+  end)
+  if not applied then
+    pcall(function()
+      modifier:Destroy()
+    end)
+    return nil
+  end
+  if lifetime then
+    lifetime:onDestroy(function()
+      pcall(function()
+        modifier:Destroy()
+      end)
+    end)
+  end
+  return modifier
+end
+
+Theme.setTheme("Exodus")
+
+return Theme

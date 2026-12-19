@@ -1,0 +1,177 @@
+--!optimize 2
+-- ExodusUi v1.0.0 — entry point.
+-- Uso:
+--   local ExodusUi = loadstring(game:HttpGet(
+--     "https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"
+--   ))()
+--   local Window = ExodusUi:CreateWindow({ Title = "Exodus" })
+-- Tambem da para dar require neste arquivo quando a pasta esta no jogo.
+-- Sem animacao, key system ou analytics na v1. So o tema Exodus.
+
+local Env = require(script.Parent.src.core.env)
+local Lifetime = require(script.Parent.src.core.lifetime)
+local Config = require(script.Parent.src.core.config)
+local State = require(script.Parent.src.foundation.state)
+local Theme = require(script.Parent.src.theme.theme)
+local Assets = require(script.Parent.src.theme.assets)
+local WindowModule = require(script.Parent.src.ui.window)
+local Overlay = require(script.Parent.src.ui.overlay)
+
+-- Guarda anti-dupla-execucao (padrao das UIs famosas).
+-- Fluent/Rayfield resolvem o reload assim: a instancia anterior e
+-- destruida limpo antes de criar a nova (scripts guardam a janela em
+-- getgenv() e dao Destroy() antes de carregar de novo; o Rayfield ainda
+-- destroi a interface anterior encontrada no CoreGui). Aqui a library
+-- faz isso sozinha, no load: se ja existe uma instancia carregada em
+-- getgenv() (executor) ou _G (fallback, ex.: Studio), ela e destruida
+-- — janelas, minis, notificacoes, conexoes e Options — antes de criar
+-- a nova. Depois, qualquer ScreenGui orfao chamado "ExodusUi" e removido
+-- (caso de instancia antiga, sem a guarda). Executar o loadstring duas
+-- vezes nunca deixa duas janelas, duas minis ou conexoes duplicadas.
+local function getGlobalEnv()
+  return Env.globalEnv()
+end
+
+local function destroyPreviousInstance()
+  local env = getGlobalEnv()
+  if type(env) == "table" then
+    local previous = env.ExodusUi
+    if type(previous) == "table" and type(previous.Destroy) == "function" then
+      pcall(previous.Destroy, previous)
+    end
+    pcall(function()
+      env.ExodusUi = nil
+    end)
+  end
+  local okParent, parentGui = pcall(Env.parentGui)
+  if okParent and parentGui and type(parentGui.GetChildren) == "function" then
+    local okChildren, children = pcall(parentGui.GetChildren, parentGui)
+    if okChildren and type(children) == "table" then
+      for _, child in ipairs(children) do
+        if type(child) == "table" and child.Name == "ExodusUi" and type(child.Destroy) == "function" then
+          pcall(child.Destroy, child)
+        end
+      end
+    end
+  end
+end
+
+destroyPreviousInstance()
+
+local ExodusUi = {}
+ExodusUi.Version = "1.0.0"
+ExodusUi.Options = State.getOptions()
+
+ExodusUi._lifetime = Lifetime.new()
+ExodusUi._windows = {}
+ExodusUi._configFolder = "ExodusUi"
+ExodusUi._defaultLogo = nil
+ExodusUi._defaultFont = Enum.Font.Gotham
+ExodusUi._destroyed = false
+
+function ExodusUi:CreateWindow(config)
+  if ExodusUi._destroyed then
+    warn("[ExodusUi] Esta instancia foi destruida (reload). Use a instancia retornada pelo loadstring mais recente.")
+    return nil
+  end
+  return WindowModule.create(ExodusUi, config)
+end
+
+function ExodusUi:CreateTheme(name, tokens)
+  return Theme.createTheme(name, tokens)
+end
+
+function ExodusUi:SetTheme(name)
+  local applied = Theme.setTheme(name)
+  if not applied then
+    return nil
+  end
+  for _, window in ipairs(ExodusUi._windows) do
+    if window._applyTheme then
+      pcall(window._applyTheme)
+    end
+  end
+  return applied
+end
+
+function ExodusUi:GetTheme()
+  return Theme.getTheme()
+end
+
+function ExodusUi:RegisterAsset(name, image, opts)
+  return Assets.register(name, image, opts)
+end
+
+function ExodusUi:SetAsset(name, image, opts)
+  return Assets.set(name, image, opts)
+end
+
+function ExodusUi:GetAsset(name)
+  return Assets.get(name)
+end
+
+function ExodusUi:SetLogo(image)
+  ExodusUi._defaultLogo = image
+end
+
+function ExodusUi:SetFont(font)
+  ExodusUi._defaultFont = font
+end
+
+function ExodusUi:Notify(config)
+  return Overlay.notify(ExodusUi._lifetime, config)
+end
+
+function ExodusUi:SaveConfig(name)
+  return Config.save(ExodusUi._configFolder, name, ExodusUi.Options)
+end
+
+function ExodusUi:LoadConfig(name)
+  local saved = Config.load(ExodusUi._configFolder, name)
+  if not saved then
+    return 0
+  end
+  return Config.apply(ExodusUi.Options, saved)
+end
+
+function ExodusUi:SetConfigFolder(folder)
+  if type(folder) == "string" and folder ~= "" then
+    ExodusUi._configFolder = folder
+  end
+end
+
+function ExodusUi:Destroy()
+  if ExodusUi._destroyed then
+    return
+  end
+  ExodusUi._destroyed = true
+  for index = #ExodusUi._windows, 1, -1 do
+    local window = ExodusUi._windows[index]
+    if window and window.Destroy then
+      pcall(window.Destroy, window)
+    end
+  end
+  State.clear()
+  ExodusUi._lifetime:destroy()
+  local env = getGlobalEnv()
+  if type(env) == "table" and env.ExodusUi == ExodusUi then
+    pcall(function()
+      env.ExodusUi = nil
+    end)
+  end
+end
+
+-- Registra esta instancia no ambiente global: a guarda no topo deste
+-- arquivo destroi ela numa proxima carga (loadstring executado de novo).
+-- Sem ambiente gravavel (ex.: CLI do Luau), o registro e pulado e a
+-- guarda conta so com a varredura de orfaos.
+do
+  local env = getGlobalEnv()
+  if type(env) == "table" then
+    pcall(function()
+      env.ExodusUi = ExodusUi
+    end)
+  end
+end
+
+return ExodusUi

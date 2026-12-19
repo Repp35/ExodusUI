@@ -1,0 +1,257 @@
+--!optimize 2
+-- Overlay da ExodusUi: Notify (toast) + Dialog (modal).
+-- Sem animacao na v1: aparece e some direto no estado final.
+
+local Theme = require(script.Parent.Parent.theme.theme)
+local Env = require(script.Parent.Parent.core.env)
+
+local Overlay = {}
+
+local overlayGui = nil
+
+local function getOverlayGui(lifetime)
+  if overlayGui and overlayGui.Parent then
+    return overlayGui
+  end
+  local parent = Env.parentGui()
+  if not parent then
+    return nil
+  end
+  local gui = Instance.new("ScreenGui")
+  gui.Name = "ExodusUiOverlay"
+  gui.ResetOnSpawn = false
+  gui.IgnoreGuiInset = true
+  gui.DisplayOrder = 100
+  gui.Parent = parent
+  overlayGui = gui
+  if lifetime then
+    lifetime:onDestroy(function()
+      if overlayGui == gui then
+        overlayGui = nil
+      end
+      pcall(function()
+        gui:Destroy()
+      end)
+    end)
+  end
+  return gui
+end
+
+local notifyRoot = nil
+
+local function getNotifyRoot(lifetime)
+  local gui = getOverlayGui(lifetime)
+  if not gui then
+    return nil
+  end
+  if notifyRoot and notifyRoot.Parent then
+    return notifyRoot
+  end
+  local root = Instance.new("Frame")
+  root.Name = "Notifications"
+  root.BackgroundTransparency = 1
+  root.BorderSizePixel = 0
+  root.AnchorPoint = Vector2.new(1, 1)
+  root.Position = UDim2.new(1, -16, 1, -16)
+  root.Size = UDim2.fromOffset(320, 0)
+  root.AutomaticSize = Enum.AutomaticSize.Y
+  root.Parent = gui
+  local layout = Instance.new("UIListLayout")
+  layout.SortOrder = Enum.SortOrder.LayoutOrder
+  layout.VerticalAlignment = Enum.VerticalAlignment.Bottom
+  layout.Padding = UDim.new(0, 8)
+  layout.Parent = root
+  notifyRoot = root
+  return root
+end
+
+function Overlay.notify(lifetime, config)
+  config = config or {}
+  local root = getNotifyRoot(lifetime)
+  if not root then
+    return nil
+  end
+  local theme = Theme.current
+  local title = config.Title or "ExodusUi"
+  local content = config.Content or ""
+  local duration = config.Duration or 5
+  local card = Instance.new("Frame")
+  card.Name = "Notification"
+  card.BackgroundColor3 = theme.Notification
+  card.BackgroundTransparency = theme.TransparencyTable.Notification or 0.2
+  card.BorderSizePixel = 0
+  card.Size = UDim2.new(1, 0, 0, 64)
+  card.AutomaticSize = Enum.AutomaticSize.Y
+  card.Parent = root
+  local corner = Instance.new("UICorner")
+  corner.CornerRadius = UDim.new(0, theme.RadiusTable.Notification or 14)
+  corner.Parent = card
+  local stroke = Instance.new("UIStroke")
+  stroke.Color = Theme.borderColor(theme.Notification)
+  stroke.Thickness = 1
+  stroke.Parent = card
+  local titleLabel = Instance.new("TextLabel")
+  titleLabel.Name = "Title"
+  titleLabel.BackgroundTransparency = 1
+  titleLabel.Text = title
+  titleLabel.TextColor3 = theme.NotificationTitle
+  titleLabel.Font = Enum.Font.GothamBold
+  titleLabel.TextSize = 13
+  titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+  titleLabel.Position = UDim2.fromOffset(12, 8)
+  titleLabel.Size = UDim2.new(1, -24, 0, 18)
+  titleLabel.Parent = card
+  local contentLabel = Instance.new("TextLabel")
+  contentLabel.Name = "Content"
+  contentLabel.BackgroundTransparency = 1
+  contentLabel.Text = content
+  contentLabel.TextColor3 = theme.NotificationText
+  contentLabel.Font = Enum.Font.Gotham
+  contentLabel.TextSize = 12
+  contentLabel.TextXAlignment = Enum.TextXAlignment.Left
+  contentLabel.TextYAlignment = Enum.TextYAlignment.Top
+  contentLabel.TextWrapped = true
+  contentLabel.Position = UDim2.fromOffset(12, 28)
+  contentLabel.Size = UDim2.new(1, -24, 0, 28)
+  contentLabel.Parent = card
+  if config.Icon then
+    local iconHolder = Instance.new("Frame")
+    iconHolder.Name = "IconHolder"
+    iconHolder.BackgroundTransparency = 1
+    iconHolder.Size = UDim2.fromOffset(18, 18)
+    iconHolder.Position = UDim2.fromOffset(12, 8)
+    iconHolder.Parent = card
+    titleLabel.Position = UDim2.fromOffset(36, 8)
+    titleLabel.Size = UDim2.new(1, -48, 0, 18)
+    contentLabel.Position = UDim2.fromOffset(36, 28)
+    contentLabel.Size = UDim2.new(1, -48, 0, 28)
+    pcall(function()
+      local Assets = require(script.Parent.Parent.theme.assets)
+      Assets.createIcon(iconHolder, config.Icon)
+    end)
+  end
+  local destroyed = false
+  local function close()
+    if destroyed then
+      return
+    end
+    destroyed = true
+    pcall(function()
+      card:Destroy()
+    end)
+  end
+  if duration and duration > 0 then
+    local ok = pcall(function()
+      task.delay(duration, close)
+    end)
+    if not ok and lifetime then
+      lifetime:onDestroy(close)
+    end
+  end
+  return { Close = close, Instance = card }
+end
+
+-- Dialog modal. Buttons = { { Title, Callback } }.
+function Overlay.dialog(lifetime, config)
+  config = config or {}
+  local gui = getOverlayGui(lifetime)
+  if not gui then
+    return nil
+  end
+  local theme = Theme.current
+  local holder = Instance.new("Frame")
+  holder.Name = "DialogHolder"
+  holder.BackgroundColor3 = theme.DialogHolder
+  holder.BackgroundTransparency = theme.TransparencyTable.DialogHolder or 0.35
+  holder.BorderSizePixel = 0
+  holder.Size = UDim2.fromScale(1, 1)
+  holder.Parent = gui
+  local box = Instance.new("Frame")
+  box.Name = "Dialog"
+  box.BackgroundColor3 = theme.Dialog
+  box.BackgroundTransparency = theme.TransparencyTable.Dialog or 0.02
+  box.BorderSizePixel = 0
+  box.AnchorPoint = Vector2.new(0.5, 0.5)
+  box.Position = UDim2.fromScale(0.5, 0.5)
+  box.Size = UDim2.fromOffset(360, 180)
+  box.Parent = holder
+  local corner = Instance.new("UICorner")
+  corner.CornerRadius = UDim.new(0, theme.RadiusTable.Card or 10)
+  corner.Parent = box
+  local stroke = Instance.new("UIStroke")
+  stroke.Color = Theme.borderColor(theme.Dialog)
+  stroke.Thickness = 1
+  stroke.Parent = box
+  local titleLabel = Instance.new("TextLabel")
+  titleLabel.Name = "Title"
+  titleLabel.BackgroundTransparency = 1
+  titleLabel.Text = config.Title or "Dialog"
+  titleLabel.TextColor3 = theme.Text
+  titleLabel.Font = Enum.Font.GothamBold
+  titleLabel.TextSize = 15
+  titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+  titleLabel.Position = UDim2.fromOffset(16, 12)
+  titleLabel.Size = UDim2.new(1, -32, 0, 22)
+  titleLabel.Parent = box
+  local contentLabel = Instance.new("TextLabel")
+  contentLabel.Name = "Content"
+  contentLabel.BackgroundTransparency = 1
+  contentLabel.Text = config.Content or ""
+  contentLabel.TextColor3 = theme.Text
+  contentLabel.Font = Enum.Font.Gotham
+  contentLabel.TextSize = 12
+  contentLabel.TextXAlignment = Enum.TextXAlignment.Left
+  contentLabel.TextYAlignment = Enum.TextYAlignment.Top
+  contentLabel.TextWrapped = true
+  contentLabel.Position = UDim2.fromOffset(16, 42)
+  contentLabel.Size = UDim2.new(1, -32, 0, 80)
+  contentLabel.Parent = box
+  local buttons = config.Buttons or { { Title = "OK" } }
+  local destroyed = false
+  local dialog = {}
+  function dialog:Close()
+    if destroyed then
+      return
+    end
+    destroyed = true
+    pcall(function()
+      holder:Destroy()
+    end)
+  end
+  local buttonWidth = 100
+  local totalWidth = #buttons * buttonWidth + (#buttons - 1) * 8
+  local startX = 360 - totalWidth - 16
+  for index, buttonConfig in ipairs(buttons) do
+    local button = Instance.new("TextButton")
+    button.Name = "Button"
+    button.BackgroundColor3 = index == 1 and theme.DialogButtonPrimary or theme.DialogButton
+    button.BorderSizePixel = 0
+    button.Text = buttonConfig.Title or "OK"
+    button.TextColor3 = theme.Text
+    button.Font = Enum.Font.GothamSemibold
+    button.TextSize = 13
+    button.Position = UDim2.fromOffset(startX + (index - 1) * (buttonWidth + 8), 132)
+    button.Size = UDim2.fromOffset(buttonWidth, 32)
+    button.Parent = box
+    local buttonCorner = Instance.new("UICorner")
+    buttonCorner.CornerRadius = UDim.new(0, theme.RadiusTable.Control or 8)
+    buttonCorner.Parent = button
+    if lifetime then
+      lifetime:connect(button.MouseButton1Click, function()
+        local callback = buttonConfig.Callback
+        dialog:Close()
+        if type(callback) == "function" then
+          pcall(callback)
+        end
+      end)
+    end
+  end
+  if lifetime then
+    lifetime:onDestroy(function()
+      dialog:Close()
+    end)
+  end
+  return dialog
+end
+
+return Overlay
