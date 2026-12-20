@@ -88,6 +88,7 @@ local function makeCard(ctx, parent, config, height)
     description.TextTransparency = theme.TransparencyTable.SecondaryText or 0.4
     description.Font = Enum.Font.Gotham
     description.TextSize = 11
+    description.TextTruncate = Enum.TextTruncate.AtEnd
     description.TextXAlignment = Enum.TextXAlignment.Left
     description.Position = UDim2.fromOffset(12, 24)
     description.Size = UDim2.new(1, -24, 0, 14)

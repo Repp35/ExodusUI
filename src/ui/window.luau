@@ -156,7 +156,7 @@ function WindowModule.create(lib, config)
   titleLabel.Font = Enum.Font.GothamBold
   titleLabel.TextSize = Spec.TITLE_TEXT_SIZE
   titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-  titleLabel.Position = UDim2.fromOffset(48, 8)
+  titleLabel.Position = UDim2.fromOffset(48, config.SubTitle and 8 or 15)
   titleLabel.Size = UDim2.new(1, -176, 0, 20)
   titleLabel.Parent = titleBar
   local subtitleLabel
@@ -165,6 +165,7 @@ function WindowModule.create(lib, config)
     subtitleLabel.Name = "SubTitle"
     subtitleLabel.BackgroundTransparency = 1
     subtitleLabel.Text = config.SubTitle
+    subtitleLabel.TextTruncate = Enum.TextTruncate.AtEnd
     subtitleLabel.TextColor3 = theme.Text
     subtitleLabel.TextTransparency = theme.TransparencyTable.SecondaryText or 0.4
     subtitleLabel.Font = Enum.Font.Gotham
@@ -236,15 +237,21 @@ function WindowModule.create(lib, config)
   reopen.BackgroundColor3 = theme.FloatingButton
   reopen.BackgroundTransparency = theme.TransparencyTable.FloatingButton or 0.1
   reopen.BorderSizePixel = 0
-  reopen.Text = config.Title
+  reopen.Text = ""
   reopen.TextColor3 = theme.Text
   reopen.Font = Enum.Font.GothamMedium
   reopen.TextSize = 13
   reopen.AnchorPoint = Vector2.new(0, 1)
   reopen.Position = UDim2.new(0, 16, 1, -16)
-  reopen.Size = UDim2.fromOffset(140, 36)
+  reopen.Size = UDim2.fromOffset(46, 46)
   reopen.Visible = false
   reopen.Parent = gui
+  local reopenLogo = Instance.new("Frame")
+  reopenLogo.Size = UDim2.fromOffset(26,26)
+  reopenLogo.Position = UDim2.fromOffset(10,10)
+  reopenLogo.BackgroundTransparency = 1
+  reopenLogo.Parent = reopen
+  Assets.createIcon(reopenLogo,"exodus.emblem")
   corner(reopen, theme.RadiusTable.Pill or 999)
   local reopenStroke = stroke(reopen)
 
@@ -377,6 +384,7 @@ function WindowModule.create(lib, config)
     action.Position = UDim2.new(1,-42-offset,0,10)
     action.Size = UDim2.fromOffset(30,30)
     action.Parent = titleBar
+    stroke(action,theme.Outline)
     corner(action,9)
     local holder = Instance.new("Frame")
     holder.BackgroundTransparency = 1
@@ -424,13 +432,13 @@ function WindowModule.create(lib, config)
     button.Name = "FooterButton_" .. tostring(id)
     local token = id == "close" and "CloseButton" or (id == "reload" and "ReloadButton" or "HeaderButton")
     button.BackgroundColor3 = theme[token]
-    button.BackgroundTransparency = theme.TransparencyTable.HeaderButton or 0.3
+    button.BackgroundTransparency = theme.TransparencyTable[token]
     button.BorderSizePixel = 0
     button.Text = buttonConfig.Title or tostring(id)
     button.TextColor3 = theme.Text
-    button.Font = Enum.Font.GothamMedium
+    button.Font = Enum.Font.GothamBold
     button.TextSize = 12
-    button.Size = UDim2.new(0, 100, 0, 30)
+    button.Size = UDim2.fromOffset(120,30)
     button.LayoutOrder = #window._footerButtons + 1
     button.TextTruncate = Enum.TextTruncate.AtEnd
     button.Parent = footer
@@ -438,20 +446,8 @@ function WindowModule.create(lib, config)
     local buttonLifetime = buttonCtx.lifetime
     corner(button, theme.RadiusTable.HeaderButton or 9)
     local buttonStroke = stroke(button)
-    if buttonConfig.Icon then
-      local holder = Instance.new("Frame")
-      holder.Name = "IconHolder"
-      holder.BackgroundTransparency = 1
-      holder.AnchorPoint = Vector2.new(0, 0.5)
-      holder.Position = UDim2.new(0, 8, 0.5, 0)
-      holder.Size = UDim2.fromOffset(16, 16)
-      holder.Parent = button
-      Assets.createIcon(holder, buttonConfig.Icon)
-      local padding = Instance.new("UIPadding")
-      padding.PaddingLeft = UDim.new(0,22)
-      padding.Parent = button
-      holder.Position = UDim2.new(0,-16,.5,0)
-    end
+    local padding = Instance.new("UIPadding")
+    padding.Parent = button
     local footerButton = {}
     footerButton.Id = id
     footerButton.Title = buttonConfig.Title or tostring(id)
@@ -469,17 +465,19 @@ function WindowModule.create(lib, config)
       if holder then
         holder:Destroy()
       end
+      padding.PaddingLeft = UDim.new(0,icon and 22 or 0)
       if icon then
         local newHolder = Instance.new("Frame")
         newHolder.Name = "IconHolder"
         newHolder.BackgroundTransparency = 1
         newHolder.AnchorPoint = Vector2.new(0, 0.5)
-        newHolder.Position = UDim2.new(0, 8, 0.5, 0)
+        newHolder.Position = UDim2.new(0,-16,.5,0)
         newHolder.Size = UDim2.fromOffset(16, 16)
         newHolder.Parent = button
         Assets.createIcon(newHolder, icon)
       end
     end
+    footerButton:SetIcon(buttonConfig.Icon)
     function footerButton:SetVisible(visible)
       footerButton._visible = visible ~= false
       window:_refreshFooter()
@@ -513,11 +511,11 @@ function WindowModule.create(lib, config)
     end)
     buttonCtx.paints[1] = function()
       local t = Theme.current
-      button.BackgroundTransparency = t.TransparencyTable.HeaderButton
+      button.BackgroundTransparency = t.TransparencyTable[token]
       button:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, t.RadiusTable.HeaderButton)
       button.BackgroundColor3 = t[token]
       button.TextColor3 = t.Text
-      buttonStroke.Color = Theme.borderColor(t.HeaderButton)
+      buttonStroke.Color = Theme.borderColor(t[token])
     end
     window._footerButtons[#window._footerButtons + 1] = footerButton
     window._footerButtonsById[id] = footerButton

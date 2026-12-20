@@ -54,6 +54,7 @@ local Exodus = {
   ActiveIndicator = rgb(242, 135, 191),
   Pressed = rgb(29, 22, 44),
   InputFocused = rgb(27, 20, 42),
+  PageTitle = rgb(218, 147, 230),
   SectionAccent = rgb(188, 104, 206),
   Shadow = Color3.new(0, 0, 0),
   ToggleSlider = rgb(58, 46, 77),

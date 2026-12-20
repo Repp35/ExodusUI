@@ -36,8 +36,8 @@ local function stroke(parent, color)
 end
 
 -- Container com lista vertical de elementos.
-local function makeContainer(parent)
-  local container = Instance.new("Frame")
+local function makeContainer(parent, fade)
+  local container = Instance.new(fade and "CanvasGroup" or "Frame")
   container.Name = "Container"
   container.LayoutOrder = 1
   container.BackgroundTransparency = 1
@@ -127,7 +127,10 @@ local function makeAdder(ctx, parent)
     return Elements.addDivider(ctx, parent)
   end
   function adder:AddRow()
-    return Tab.createRow(ctx, parent)
+    local row = Tab.createRow(ctx, parent)
+    order += 1
+    row.Instance.LayoutOrder = order
+    return row
   end
   -- Attach the same lazy children API to every element, including nested rows.
   for name, create in pairs(table.clone(adder)) do
@@ -139,6 +142,11 @@ local function makeAdder(ctx, parent)
       local card = handle.Instance
       order += 1
       card.LayoutOrder = order
+      local title = card:FindFirstChild("Title")
+      if title and not card:FindFirstChild("Description") and card.Size.Y.Offset == 44
+        and not card:FindFirstChild("Content") and not card:FindFirstChild("Bar") then
+        title.Position = UDim2.fromOffset(12,13)
+      end
       local expanded, children = false,nil
       function handle:IsExpanded() return expanded end
       function handle:AddChildren()
@@ -181,11 +189,14 @@ local function makeAdder(ctx, parent)
             child.Size -= UDim2.fromOffset(36,0)
           end
         end
-        local body = makeContainer(wrapper)
+        local body = makeContainer(wrapper,ctx.animations)
         body.Name = "Children"
         body.Visible = false
         local indent = Instance.new("UIPadding")
-        indent.PaddingLeft = UDim.new(0,22)
+        indent.PaddingLeft = UDim.new(0,18)
+        indent.PaddingRight = UDim.new(0,18)
+        indent.PaddingTop = UDim.new(0,1)
+        indent.PaddingBottom = UDim.new(0,1)
         indent.Parent = body
         children = makeAdder(branch,body)
         children.Instance = body
@@ -274,7 +285,7 @@ function Tab.createGroup(ctx, parent, config)
     title.Size = UDim2.new(1, 0, 0, 18)
     title.Parent = group
   end
-  local container = makeContainer(group)
+  local container = makeContainer(group,config.Collapsible and ctx.animations)
   local groupHandle = makeAdder(ctx, container)
   groupHandle.Instance = group
   groupHandle.Kind = "Group"
@@ -409,12 +420,13 @@ function Tab.create(ctx, pageParent, navButton, config)
     label.Text = text
     label.Font = font
     label.TextSize = size
-    label.TextColor3 = theme.Text
+    local token = name == "PageTitle" and "PageTitle" or "Text"
+    label.TextColor3 = theme[token]
     label.Size = UDim2.new(1,0,0,size+4)
     label.TextWrapped = true
     label.AutomaticSize = Enum.AutomaticSize.Y
     label.Parent = page
-    ctx.paints[1] = function() label.TextColor3 = theme.Text end
+    ctx.paints[1] = function() label.TextColor3 = theme[token] end
     return label
   end
   local pageTitle = heading("PageTitle",config.Title or "Tab",-2,17,Enum.Font.GothamBold)

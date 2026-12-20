@@ -31,7 +31,8 @@ function Motion.new(lifetime, enabled)
     local record = { tween = tween }
     record.connection = tween.Completed:Connect(function()
       record.connection:Disconnect()
-      if active[object] == record then active[object] = nil end
+      if active[object] ~= record then return end
+      active[object] = nil
       tween:Destroy()
       if done and not lifetime._destroyed then done() end
     end)
@@ -57,15 +58,19 @@ function Motion.reveal(motion, container, show)
     scale.Scale = container.Visible and 1 or .94
     scale.Parent = container
   end
+  if container:IsA("CanvasGroup") then
+    if not container.Visible then container.GroupTransparency = 1 end
+    motion:to(container,{GroupTransparency=show and 0 or 1},.13)
+  end
   if show then container.Visible = true end
   motion:to(scale,{Scale=show and 1 or .94},.14,function() container.Visible = show end)
 end
 
 -- Button signals belong to the instance. No global pointer polling.
 function Motion.feedback(button,motion,theme)
-  if not button:IsA("GuiButton") or button:GetAttribute("Feedback") then return end
+  if not (button:IsA("GuiButton") or button:IsA("TextBox")) or button:GetAttribute("Feedback") then return end
   button:SetAttribute("Feedback",true)
-  button.AutoButtonColor = false
+  if button:IsA("GuiButton") then button.AutoButtonColor = false end
   local edge
   local function highlight(strength)
     if not edge then
@@ -76,6 +81,10 @@ function Motion.feedback(button,motion,theme)
     end
     motion:to(edge,{Color=strength == 2 and theme.ActiveIndicator or theme.FocusRing,
       Transparency=strength == 2 and .06 or (strength == 1 and .38 or 1)},.09)
+  end
+  if button:IsA("TextBox") then
+    button.Focused:Connect(function() highlight(2) end)
+    button.FocusLost:Connect(function() highlight(0) end)
   end
   button.MouseEnter:Connect(function() highlight(1) end)
   button.MouseLeave:Connect(function() highlight(0) end)
