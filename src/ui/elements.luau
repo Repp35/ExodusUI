@@ -70,7 +70,7 @@ local function makeCard(ctx, parent, config, height)
   title.BackgroundTransparency = 1
   title.Text = config.Title or config.Text or ""
   title.TextColor3 = theme.Text
-  title.Font = Enum.Font.GothamSemibold
+  title.Font = Enum.Font.GothamMedium
   title.TextSize = 13
   title.TextXAlignment = Enum.TextXAlignment.Left
   title.Position = UDim2.fromOffset(12, 6)
@@ -347,7 +347,7 @@ function Elements.addSlider(ctx, parent, id, config)
   valueLabel.BackgroundTransparency = 1
   valueLabel.Text = ""
   valueLabel.TextColor3 = theme.Text
-  valueLabel.Font = Enum.Font.GothamSemibold
+  valueLabel.Font = Enum.Font.GothamMedium
   valueLabel.TextSize = 12
   valueLabel.TextXAlignment = Enum.TextXAlignment.Right
   valueLabel.AnchorPoint = Vector2.new(1, 0)
@@ -950,7 +950,7 @@ function Elements.addColorpicker(ctx, parent, id, config)
     channelLabel.BackgroundTransparency = 1
     channelLabel.Text = channel
     channelLabel.TextColor3 = theme.Text
-    channelLabel.Font = Enum.Font.GothamSemibold
+    channelLabel.Font = Enum.Font.GothamMedium
     channelLabel.TextSize = 12
     channelLabel.Size = UDim2.fromOffset(16, 20)
     channelLabel.Parent = channelRow
@@ -1193,7 +1193,7 @@ function Elements.addButton(ctx, parent, config)
   button.BorderSizePixel = 0
   button.Text = config.Title or "Button"
   button.TextColor3 = theme.Text
-  button.Font = Enum.Font.GothamSemibold
+  button.Font = Enum.Font.GothamMedium
   button.TextSize = 13
   button.AnchorPoint = Vector2.new(1, 0.5)
   button.Position = UDim2.new(1, -12, 0.5, 0)

@@ -43,12 +43,15 @@ end
 -- Forward declaration: as funcoes dentro da tabela referenciam FontFamilies,
 -- e o local so entraria em escopo depois do construtor sem isso.
 local FontFamilies
+local okLabel, semibold = pcall(function()
+  return Font.new(Font.fromEnum(Enum.Font.Gotham).Family, Enum.FontWeight.SemiBold)
+end)
 FontFamilies = {
   Gotham = function()
     return {
       body = Enum.Font.Gotham,
       medium = Enum.Font.GothamMedium,
-      label = Enum.Font.GothamSemibold,
+      label = okLabel and semibold or Enum.Font.GothamMedium,
       strong = Enum.Font.GothamBold,
       black = Enum.Font.GothamBlack,
     }
@@ -78,7 +81,7 @@ function Spec.resolveFont(font)
   if type(font) == "table" and font.body and font.label then
     return font
   end
-  if font == nil then
+  if font == nil or font == Enum.Font.Gotham then
     return FontFamilies.Gotham()
   end
   if type(font) == "string" then

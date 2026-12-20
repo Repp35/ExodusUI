@@ -66,7 +66,7 @@ function WindowModule.create(lib, config)
       local role = object:GetAttribute("ExodusFontRole")
       if not role then
         role = (object.Font == Enum.Font.GothamBold) and "strong"
-          or (object.Font == Enum.Font.GothamSemibold and "label" or "body")
+          or (object.Font == Enum.Font.GothamMedium and "label" or "body")
         object:SetAttribute("ExodusFontRole", role)
       end
       Spec.applyFont(object, selectedFont, role)
@@ -80,7 +80,7 @@ function WindowModule.create(lib, config)
   local navLimit = math.floor(State.clampNumber(config.NavLimit, 1, 100, 8))
   local footerLimit = math.floor(State.clampNumber(config.FooterLimit, 1, 20, 4))
   local font = Spec.resolveFont(config.Font or lib._defaultFont or Enum.Font.Gotham)
-  local logo = config.Logo or lib._defaultLogo
+  local logo = config.Logo or lib._defaultLogo or "exodus.logo"
   local folder = config.Folder or lib._configFolder or "ExodusUi"
   local minimizeKey = config.MinimizeKey or Enum.KeyCode.LeftControl
 
@@ -232,7 +232,7 @@ function WindowModule.create(lib, config)
   reopen.BorderSizePixel = 0
   reopen.Text = config.Title
   reopen.TextColor3 = theme.Text
-  reopen.Font = Enum.Font.GothamSemibold
+  reopen.Font = Enum.Font.GothamMedium
   reopen.TextSize = 13
   reopen.AnchorPoint = Vector2.new(0, 1)
   reopen.Position = UDim2.new(0, 16, 1, -16)
@@ -298,17 +298,7 @@ function WindowModule.create(lib, config)
       child:Destroy()
     end
     if logo then
-      local image = Assets.resolveImage(logo)
-      if image then
-        local label = Instance.new("ImageLabel")
-        label.Name = "Logo"
-        label.BackgroundTransparency = 1
-        label.Image = image
-        label.ScaleType = Enum.ScaleType.Fit
-        label.Size = UDim2.fromScale(1, 1)
-        label.Parent = logoHolder
-        Assets.applyRecolor(label, logo)
-      end
+      Assets.createIcon(logoHolder, logo, { Size = UDim2.fromScale(1,1) })
     end
   end
   applyLogo()
@@ -327,6 +317,12 @@ function WindowModule.create(lib, config)
     for _, object in ipairs(gui:GetDescendants()) do
       local asset = object:GetAttribute("ExodusAsset")
       if asset then Assets.applyRecolor(object, asset) end
+      if object:GetAttribute("ExodusVector") then
+        for _, part in ipairs(object:GetDescendants()) do
+          if part:IsA("Frame") then part.BackgroundColor3 = t.Icon end
+          if part:IsA("UIStroke") then part.Color = t.Icon end
+        end
+      end
     end
     panelStroke.Color = Theme.borderColor(t.Panel)
     titleBar.BackgroundColor3 = t.TitleBar
@@ -357,7 +353,7 @@ function WindowModule.create(lib, config)
     button.BorderSizePixel = 0
     button.Text = buttonConfig.Title or tostring(id)
     button.TextColor3 = theme.Text
-    button.Font = Enum.Font.GothamSemibold
+    button.Font = Enum.Font.GothamMedium
     button.TextSize = 12
     button.Size = UDim2.new(0, 100, 0, 30)
     button.LayoutOrder = #window._footerButtons + 1
@@ -658,7 +654,7 @@ function WindowModule.create(lib, config)
     navLabel.Text = tabConfig.Title or "Tab"
     navLabel.TextTruncate = Enum.TextTruncate.AtEnd
     navLabel.TextColor3 = theme.Text
-    navLabel.Font = Enum.Font.GothamSemibold
+    navLabel.Font = Enum.Font.GothamMedium
     navLabel.TextSize = 12
     navLabel.TextXAlignment = Enum.TextXAlignment.Left
     navLabel.Position = UDim2.new(0, 34, 0, 0)

@@ -14,16 +14,17 @@ local registry = {}
 
 -- Assets embutidos: logo, close, check, information + os 4 PNGs base64.
 local BUILTIN = {
-  ["exodus.logo"] = { Image = "logo", Recolorable = false, Builtin = true },
-  ["exodus.close"] = { Image = "close", Recolorable = false, Builtin = true },
-  ["exodus.check"] = { Image = "check", Recolorable = false, Builtin = true },
-  ["exodus.information"] = { Image = "information", Recolorable = false, Builtin = true },
-  ["exodus.home"] = { Image = "assists", Recolorable = false, Builtin = true },
-  ["exodus.settings"] = { Image = "settings", Recolorable = false, Builtin = true },
-  ["exodus.chevron"] = { Image = "chevron", Recolorable = false, Builtin = true },
-  ["exodus.minimize"] = { Image = "minimize", Recolorable = false, Builtin = true },
+  ["exodus.logo"] = { Image = "logo", Recolorable = true, Builtin = true },
+  ["exodus.close"] = { Image = "close", Recolorable = true, Builtin = true },
+  ["exodus.check"] = { Image = "check", Recolorable = true, Builtin = true },
+  ["exodus.information"] = { Image = "information", Recolorable = true, Builtin = true },
+  ["exodus.home"] = { Image = "assists", Recolorable = true, Builtin = true },
+  ["exodus.settings"] = { Image = "settings", Recolorable = true, Builtin = true },
+  ["exodus.chevron"] = { Image = "chevron", Recolorable = true, Builtin = true },
+  ["exodus.minimize"] = { Image = "minimize", Recolorable = true, Builtin = true },
 }
 
+BUILTIN["exodus.globe"] = { Image = "globe", Recolorable = true }
 for name, entry in pairs(BUILTIN) do
   registry[name] = { Image = entry.Image, Recolorable = entry.Recolorable, Builtin = true }
 end
@@ -54,6 +55,8 @@ function Assets.set(name, image, opts)
   end
   if type(image) == "string" and image ~= "" then
     entry.Image = image
+    entry.Builtin = false
+    entry.Recolorable = false
   end
   if type(opts) == "table" and opts.Recolorable ~= nil then
     entry.Recolorable = opts.Recolorable == true
@@ -105,7 +108,9 @@ function Assets.applyRecolor(imageLabel, icon)
   end
   local entry = registry[icon]
   if entry and entry.Recolorable then
-    imageLabel.ImageColor3 = Theme.current.AccentLight
+    imageLabel.ImageColor3 = entry.Builtin and Theme.current.Icon or Theme.current.AccentLight
+  else
+    imageLabel.ImageColor3 = Color3.new(1,1,1)
   end
 end
 
@@ -119,9 +124,67 @@ function Assets.createIcon(parent, icon, properties)
   local entry = registry[icon]
   local builtinName = entry and entry.Image or nil
   if builtinName == "close" or builtinName == "check" or builtinName == "information" then
-    return Icons.create(parent, builtinName, properties)
+    local vector = Icons.create(parent, builtinName, properties)
+    vector:SetAttribute("ExodusVector", icon)
+    return vector
   end
   local image = Assets.resolveImage(icon)
+  if entry and entry.Builtin and (not image or builtinName == "globe" or string.sub(image,1,11) == "rbxasset://") then
+    local vector = Instance.new("Frame")
+    vector.BackgroundTransparency = 1
+    vector.Name = "Icon"
+    vector.Size = UDim2.fromScale(1,1)
+    vector:SetAttribute("ExodusVector", icon)
+    local function line(x,y,width,height,angle,ring)
+      local part = Instance.new("Frame")
+      part.AnchorPoint = Vector2.new(.5,.5)
+      part.Position = UDim2.fromScale(x,y)
+      part.Size = UDim2.fromScale(width,height)
+      part.Rotation = angle or 0
+      part.BackgroundColor3 = Theme.current.Icon
+      part.BorderSizePixel = 0
+      part.Parent = vector
+      local radius = Instance.new("UICorner")
+      radius.CornerRadius = UDim.new(.5,0)
+      radius.Parent = part
+      if ring then
+        part.BackgroundTransparency = 1
+        local stroke = Instance.new("UIStroke")
+        stroke.Color = Theme.current.Icon
+        stroke.Thickness = 1.5
+        stroke.Parent = part
+      end
+    end
+    if builtinName == "assists" then
+      line(.31,.3,.56,.11,-38)
+      line(.69,.3,.56,.11,38)
+      line(.21,.65,.11,.48)
+      line(.79,.65,.11,.48)
+      line(.5,.86,.66,.11)
+    elseif builtinName == "settings" then
+      line(.5,.5,.64,.64,0,true)
+      line(.5,.5,.24,.24,0,true)
+      for i=0,7 do
+        local r = i*math.pi/4
+        line(.5+.39*math.cos(r),.5+.39*math.sin(r),.19,.12,i*45)
+      end
+    elseif builtinName == "globe" then
+      line(.5,.5,.86,.86,0,true)
+      line(.5,.5,.36,.86,0,true)
+      line(.5,.5,.86,.08)
+    elseif builtinName == "chevron" then
+      line(.33,.5,.49,.12,42)
+      line(.67,.5,.49,.12,-42)
+    elseif builtinName == "minimize" then
+      line(.5,.5,.72,.12)
+    else
+      line(.5,.2,.74,.13)
+      line(.44,.5,.57,.13)
+      line(.5,.8,.74,.13)
+    end
+    vector.Parent = parent
+    return vector
+  end
   if not image then
     return nil
   end
@@ -140,11 +203,7 @@ function Assets.createIcon(parent, icon, properties)
       label[key] = value
     end)
   end
-  if entry and entry.Recolorable then
-    label.ImageColor3 = Theme.current.AccentLight
-  else
-    label.ImageColor3 = Color3.new(1, 1, 1)
-  end
+  Assets.applyRecolor(label, icon)
   label:SetAttribute("ExodusAsset", icon)
   label.Parent = parent
   return label
