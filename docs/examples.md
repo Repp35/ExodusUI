@@ -1,190 +1,66 @@
-# ExodusUi — Exemplos
+# Exemplos da ExodusUI
 
-Exemplo completo em [`examples/basic.luau`](../examples/basic.luau). Demonstração de componentes em [`examples/showcase.luau`](../examples/showcase.luau).
+Instale a biblioteca em `ReplicatedStorage.ExodusUi.init` conforme o [README](../README.md). Execute cada exemplo como LocalScript em `StarterPlayerScripts`. Eles criam instâncias independentes da biblioteca.
 
-[Teste completo](../examples/test-all.luau) com as abas Teste, Universal, Config e Info. No Studio, coloque o LocalScript em `examples` e o ModuleScript `main` em `dist`, sob a mesma pasta em `StarterPlayerScripts`.
+| Arquivo | Demonstração |
+| --- | --- |
+| [basic.luau](../examples/basic.luau) | Filtro de títulos, preferências, controles básicos, grupo avançado, Mini e notificação. |
+| [showcase.luau](../examples/showcase.luau) | Controles de preferência, tintas, progresso, conteúdo estático, atalhos e diálogo. |
+| [test-all.luau](../examples/test-all.luau) | Catálogo completo, pares e linhas, filhos aninhados, quatro formas de Mini, vínculo e visibilidade, atlas, armazenamento, Info dinâmica, resize, confirmações e reinício. |
 
-## Window, Tabs e elementos
+## Salvar e carregar preferências
 
-```lua
-local ExodusUi = loadstring(game:HttpGet("https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"))()
-local Window = ExodusUi:CreateWindow({
-    Title = "Exodus",
-    SubTitle = "Preferências",
-    Font = "BuilderSans",
-    Animations = true,
-    AutoScale = true,
+Um provedor recebe JSON da biblioteca. O exemplo completo usa memória no cliente. Para persistir entre sessões, conecte um provedor da experiência e valide a operação no servidor.
+
+```luau
+local values = {}
+ui:SetStorage({
+  Save = function(_, folder, name, json)
+    values[folder .. "/" .. name] = json
+    return true
+  end,
+  Load = function(_, folder, name)
+    return values[folder .. "/" .. name]
+  end,
 })
-local Main = Window:AddTab({ Title = "Geral", Icon = "exodus.home", Description = "Preferências de uso" })
-local Controls = Main:AddSection("Preferências")
-
-Controls:AddCheckbox("Enabled", { Title = "Habilitado", Default = true })
-Controls:AddStepper("Amount", { Title = "Quantidade", Default = 4, Min = 0, Max = 20, Step = 2 })
-Controls:AddSlider("Volume", { Title = "Volume", Default = 60, Min = 0, Max = 100, Suffix = "%" })
-Controls:AddDropdown("Quality", { Title = "Qualidade", Values = { "Baixa", "Média", "Alta" }, Default = "Alta" })
+ui:SaveConfig("preferencias")
+ui:LoadConfig("preferencias")
 ```
 
-`Animations = false` aplica os estados sem transições. `AutoScale` ajusta a escala da janela ao viewport.
+## Vincular a Mini e alterar conteúdo
 
-## Options
+```luau
+local toggle = section:AddToggle("Audio", { Title = "Áudio", Default = true })
+local mini = window:AddMini("Audio", { Title = "Áudio", Bind = toggle, Visible = true })
+local info = window:GetPage("Info"):AddSection("Sessão")
+local note = info:AddDisplay({ Title = "Estado", Content = "Pronto", Icon = "exodus.information" })
 
-```lua
-local enabled = ExodusUi.Options.Enabled:GetValue()
-ExodusUi.Options.Enabled:OnChanged(function(value)
-    print("Habilitado:", value)
+local unsubscribe = toggle:Subscribe(function(value)
+  note:SetValue(value and "Áudio ligado" or "Áudio desligado")
 end)
-ExodusUi.Options.Enabled:SetValue(false)
+window:Own(unsubscribe)
+mini:SetState(false)
 ```
 
-Os controles numéricos armazenam o valor limitado ao intervalo e ajustado ao passo. `OnChanged` recebe o valor normalizado quando ele muda; `Input` confirma o texto ao perder o foco.
+## Validação visual com r-interface
 
-## Filtro e grupos recolhíveis
+Execute o renderizador com o conteúdo de fontes do Roblox Studio. O roteiro monta o `examples/test-all.luau` com a fonte modular, executa entradas temporizadas e salva PNGs e árvores de layout por cenário. A sequência de transições registra cada quadro e seus estados de layout.
 
-```lua
-local Search = Main:AddSection("Busca")
-Search:AddInput("Search", {
-    Title = "Filtrar",
-    Placeholder = "Título do componente…",
-    Callback = function(query) Controls:SetFilter(query) end,
-})
-
-local Advanced = Main:AddGroup({
-    Title = "Avançado",
-    Collapsible = true,
-    Collapsed = true,
-})
-Advanced:AddNumber("Limit", { Title = "Limite", Default = 10, Min = 1, Max = 100 })
--- Advanced:SetCollapsed(false)
--- Controls:SetFilter("")
+```sh
+python3 tools/render-test-all.py --renderer /caminho/para/r-interface \
+  --content /caminho/para/o/conteudo-do-roblox --output /caminho/para/as-capturas
 ```
 
-O filtro busca títulos dos elementos diretos. Deixe o campo de busca em outra seção para mantê-lo visível.
+Use `--case 06-celular` para repetir apenas o caso de toque em retrato. Use `--no-png` para obter as árvores, sem renderizar imagens.
 
-## Filhos e seletor de cor
+## Roteiro de validação no Studio
 
-```lua
-local children = ExodusUi.Options.Enabled:AddChildren()
-children:AddColorpicker("Tint", { Title = "Cor", Default = Color3.fromRGB(143, 113, 247) })
-children:AddToggle("Details", { Title = "Detalhes" })
-```
+1. Execute o TestAll com **Play**. Abra pelo fantasma, recolha e reabra rapidamente. Acione Fechar e Reiniciar, primeiro cancelando. Depois confirme e confira que o reinício deixa somente o lançador da nova instância.
+2. Em **Fim da página**, expanda o grupo aninhado, adicione o último item e role até ele. Remova o item com o grupo aberto. Redimensione durante uma expansão. Confira a margem inferior, a reação do canvas e o espaçamento entre o filho bloqueado e o sempre visível.
+3. Compare as avaliações com 5, 12 e 20 estrelas. Alterne a largura do painel. Confira as margens acima e abaixo da grade e se ela ocupa a largura antes de quebrar a próxima linha.
+4. Abra **Cor**. Arraste matiz e opacidade até os extremos, edite o HEX, cancele e aplique. A ponta opaca deve usar a cor selecionada e a outra deve mostrar o quadriculado. Compare os contornos dos botões em **Confirmar** e no seletor.
+5. Teste a Mini quadrada, a pílula vinculada e o painel manual. Verifique que o estado vinculado muda nos dois lugares e que o clique no painel manual move somente o botão. Arraste uma Mini para trás do painel e abra dropdowns e modais.
+6. No emulador de dispositivos, teste mouse e toque em retrato e paisagem. Faça um arraste imediato pela borda, depois pressione sem mover e faça resize. Abra os mesmos modais perto das bordas e com descrições longas. Teste Escape e foco por gamepad quando disponível.
+7. Use as ferramentas do Studio para comparar tempo de montagem e de frame, contagem de instâncias e recursos após ciclos de reinício. Teste o catálogo com as APIs de imagem ativadas e desativadas e com um ID de imagem sem acesso.
 
-Abra a seta à esquerda de Habilitado e clique em Cor. Aplicar confirma a cor e a opacidade. Cancelar preserva os valores salvos.
-
-Para manter o controle no mesmo cartão, use `ExodusUi.Options.Enabled:AddInline():AddColorpicker("InlineTint", { Title = "Cor" })`.
-
-## Atalhos
-
-```lua
-local shortcut = Controls:AddKeybind("Shortcut", {
-    Title = "Atalho",
-    Default = Enum.KeyCode.F,
-    Mode = "Hold",
-    Callback = function(active) print("Ativo:", active) end,
-})
-shortcut:OnChanged(function(key) print("Tecla:", key.Name) end)
-```
-
-`Mode = "Hold"` acompanha pressionar e soltar; `"Toggle"` alterna o estado ao pressionar.
-
-## FooterButtons
-
-`minimize` é o único botão padrão. Botões de fechar e reload pertencem ao script:
-
-```lua
-Window:AddFooterButton({
-    Id = "close", Title = "Fechar", Icon = "exodus.close",
-    Callback = function() Window:Destroy() end,
-})
-Window:AddFooterButton({
-    Id = "reload", Title = "Recarregar", Icon = "exodus.settings",
-    Callback = function() print("Callback do script") end,
-})
--- Window:RemoveFooterButton("reload")
-```
-
-## Mini UI e reabrir o menu
-
-```lua
-Controls:AddToggle("ShowPanel", { Title = "Mostrar painel" })
-local mini = Window:AddMini("Quick", {
-    Title = "Habilitado",
-    Shape = "panel",
-    Bind = "Enabled",
-    VisibleWhen = "ShowPanel",
-    Callback = function(active) print(active) end,
-})
--- mini:Hide()
-mini:AddSettings(Advanced, "QuickMini")
--- mini:SetLocked(true)
-```
-
-Minis começam ocultas. `Window:Hide()` e `minimize` exibem o botão de reabertura. Clique nele ou use `MinimizeKey` (padrão `LeftControl`) para reabrir.
-
-## Tema, assets e fonte
-
-```lua
-ExodusUi:CreateTheme("Roxo", { Accent = Color3.fromRGB(180, 120, 255) })
-ExodusUi:SetTheme("Roxo")
-Window:SetFont("SourceSans")
-ExodusUi:SetFont("BuilderSans") -- padrão das janelas novas
-```
-
-Tema controla o visual; fonte e layout são configurados separadamente. Para usar uma imagem branca, registre seu ID válido com `RegisterAsset(nome, imagem, { Recolorable = true })`. Imagens coloridas usam `Recolorable = false`, o padrão.
-
-## Config salva
-
-```lua
-ExodusUi:SetConfigFolder("MeuProjeto")
-local saved = ExodusUi:SaveConfig("preferences")
-local count = ExodusUi:LoadConfig("preferences")
-```
-
-A config reúne os valores de `Options`, incluindo cores e teclas. O ambiente precisa oferecer suporte a arquivos.
-
-## Notify e Dialog
-
-```lua
-local notification = ExodusUi:Notify({
-    Title = "Exodus",
-    Content = "Preferências disponíveis.",
-    Channel = "toast",
-    Duration = 5,
-    Animations = true,
-})
--- notification.Close()
-
-local dialog = Window:Dialog({
-    Title = "Confirmar",
-    Content = "Aplicar os valores padrão?",
-    Buttons = {
-        { Title = "Aplicar", Callback = function() ExodusUi.Options.Amount:SetValue(4) end },
-        { Title = "Cancelar" },
-    },
-})
--- dialog:Close()
-
-Window:Dialog({
-    Title = "Aparência", Height = 380,
-    Build = function(editor)
-        local section = editor:AddSection("Menu")
-        section:AddColorpicker("Dialog.Text", {
-            Title = "Cor do texto",
-            Callback = function(color) Window:SetTextColor(color) end,
-        })
-    end,
-})
-```
-
-## Addon opcional (native)
-
-```lua
-local Native = require(script.Parent.src.addons.native)
-local ability = Native.createAbilityButton(parent, {
-    Title = "Ação",
-    State = "off",
-    Callback = function(on) print(on) end,
-})
-local lock = Native.createMouseLock({ Key = Enum.KeyCode.F })
-```
-
-O addon é carregado como ModuleScript e não faz parte de `dist/main.luau`.
+O addon `ui.Native` exporta `createAbilityButton(parent, config)` e `createMouseLock(config)`. Use `window:Own(handle)` para vinculá-los à duração da janela. O botão suporta `SetState` e `IsOn`. O mouse lock suporta `SetEnabled` e `IsEnabled` e restaura o comportamento anterior ao sair.

@@ -16,19 +16,29 @@ Spec.BLOCK_GAP = 12
 Spec.CARD_GAP = 6
 Spec.CARD_H = 44
 Spec.SLIDER_H = 60
-Spec.NAV_BUTTON_H = 36
+Spec.NAV_BUTTON_H = 44
 Spec.SECTION_TEXT_SIZE = 11
 Spec.TITLE_TEXT_SIZE = 16
 Spec.TEXT = { body = 12, caption = 10, control = 13, title = 16 }
 Spec.SCROLLBAR = 3
-Spec.RADIUS = { panel = 14, card = 10, control = 8, pill = 999, square = 5 }
+Spec.HIT = 44
+Spec.SAFE_MARGIN = 12
+Spec.COMPACT_WIDTH = 560
+Spec.MINI_SIZE = 48
+Spec.MINI_PADDING = 6
+Spec.BRANCH_INSET = 12
+Spec.BRANCH_PADDING = 8
+Spec.DRAG_THRESHOLD = 6
+Spec.RESIZE_HOLD = 0.38
+Spec.LAYER = { Auxiliary = 1, Panel = 10, Popup = 40, Dialog = 60, Notification = 50 }
+Spec.RADIUS = { panel = 14, card = 10, control = 8, pill = 999, square = 13 }
 
-local function fontFaceFamily(family)
+local function fontFaceFamily(family, labelWeight)
   local ok, faces = pcall(function()
     return {
       body = Font.new(family, Enum.FontWeight.Regular),
       medium = Font.new(family, Enum.FontWeight.Medium),
-      label = Font.new(family, Enum.FontWeight.SemiBold),
+      label = Font.new(family, labelWeight or Enum.FontWeight.SemiBold),
       strong = Font.new(family, Enum.FontWeight.Bold),
       black = Font.new(family, Enum.FontWeight.Heavy),
     }
@@ -62,7 +72,7 @@ FontFamilies = {
     return fontFaceFamily("rbxasset://fonts/families/SourceSansPro.json") or FontFamilies.Gotham()
   end,
   BuilderSans = function()
-    return fontFaceFamily("rbxasset://fonts/families/BuilderSans.json") or FontFamilies.Gotham()
+    return fontFaceFamily("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Medium) or FontFamilies.Gotham()
   end,
 }
 

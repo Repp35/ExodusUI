@@ -10,13 +10,15 @@ Lifetime.__index = Lifetime
 function Lifetime.new()
   local self = setmetatable({}, Lifetime)
   self._items = {}
+  self._after = {}
+  self._sequence = 0
   self._destroyed = false
   return self
 end
 
 -- Registra uma conexao (RBXScriptConnection), uma funcao de limpeza ou
 -- qualquer valor com metodo Disconnect/Destroy. Devolve o proprio item.
-local function cleanup(item)
+local function cleanup(item: any)
   if type(item) == "function" then
     item()
   elseif typeof(item) == "RBXScriptConnection" then
@@ -24,9 +26,7 @@ local function cleanup(item)
   elseif typeof(item) == "Instance" then
     item:Destroy()
   elseif type(item) == "thread" then
-    if coroutine.status(item) ~= "dead" then
-      pcall(task.cancel, item)
-    end
+    pcall(task.cancel, item)
   elseif type(item) == "table" then
     local method = item.Disconnect or item.Destroy or item.cancel
     if method then method(item) end
@@ -38,7 +38,8 @@ function Lifetime:add(item)
   if self._destroyed then
     pcall(cleanup, item)
   else
-    self._items[item] = true
+    self._sequence += 1
+    self._items[item] = self._sequence
   end
   return item
 end
@@ -78,6 +79,21 @@ function Lifetime:onDestroy(fn)
   end
 end
 
+function Lifetime:afterDestroy(fn)
+  if self._destroyed and not self._disposing then fn()
+  else self._after[#self._after + 1] = fn end
+end
+
+function Lifetime:defer(fn)
+  if self._destroyed then return nil end
+  local thread
+  thread = task.defer(function()
+    self:remove(thread)
+    if not self._destroyed then fn() end
+  end)
+  return self:add(thread)
+end
+
 function Lifetime:child()
   local child = Lifetime.new()
   self:add(child)
@@ -92,11 +108,16 @@ function Lifetime:destroy()
     return
   end
   self._destroyed = true
+  self._disposing = true
   local items = self._items
   self._items = {}
-  for item in pairs(items) do
-    pcall(cleanup, item)
-  end
+  local order = {}
+  for item in pairs(items) do order[#order + 1] = item end
+  table.sort(order, function(first, second) return items[first] > items[second] end)
+  for _, item in ipairs(order) do pcall(cleanup, item) end
+  self._disposing = false
+  for _, callback in ipairs(self._after) do pcall(callback) end
+  table.clear(self._after)
 end
 
 Lifetime.Destroy = Lifetime.destroy

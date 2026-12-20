@@ -45,7 +45,11 @@ local Exodus = {
   FloatingButton = rgb(22, 17, 36),
   Readout = rgb(22, 17, 36),
   Scrollbar = rgb(143, 113, 247),
-  Element = rgb(29, 22, 44),
+  Element = rgb(33, 25, 49),
+  NestedElement = rgb(43, 34, 61),
+  LockedSurface = rgb(49, 41, 59),
+  CheckerLight = rgb(120, 116, 137),
+  CheckerDark = rgb(63, 58, 79),
   ElementHover = rgb(29, 22, 44),
   Hover = rgb(29, 22, 44),
   HoverChange = 0.05,
@@ -82,7 +86,7 @@ local Exodus = {
   Dialog = rgb(29, 22, 44),
   DialogHolder = Color3.new(0, 0, 0),
   DialogButton = rgb(43, 32, 63),
-  DialogButtonPrimary = rgb(143, 113, 247),
+  DialogButtonPrimary = rgb(105, 76, 196),
   DialogScrollbar = rgb(143, 113, 247),
   Notification = rgb(17, 12, 28),
   NotificationTitle = rgb(233, 240, 255),
@@ -95,8 +99,8 @@ local Exodus = {
   MiniPanel = rgb(22, 17, 36),
   MiniHeader = rgb(29, 22, 44),
   MiniAccentLine = rgb(250, 130, 193),
-  MiniButtonOn = rgb(52, 203, 108),
-  MiniButtonOff = rgb(245, 87, 87),
+  MiniButtonOn = rgb(39, 104, 77),
+  MiniButtonOff = rgb(86, 57, 77),
   MiniText = rgb(233, 240, 255),
   ProgressFill = rgb(242, 135, 191),
   Divider = rgb(63, 57, 96),
@@ -121,11 +125,11 @@ local Exodus = {
     DialogHolder = 0.35,
     Toast = 0.2,
     Notification = 0.2,
-    Disabled = 0.45,
+    Disabled = 0.30,
     Divider = 0.35,
-    SecondaryText = 0.43,
-    PageDescription = 0.43,
-    BodyText = 0.43,
+    SecondaryText = 0.22,
+    PageDescription = 0.22,
+    BodyText = 0.22,
     SectionText = 0.17,
   },
   Blur = { Enabled = true, Strength = 0.5 },
@@ -184,21 +188,11 @@ local function resolve(defaults, overrides)
       out[key] = value
     end
   end
-  -- Chave desconhecida e ignorada (spec, secao 2).
-  -- Uma so cor de superficie: nav, header e cards usam o mesmo token.
-  if out.Surface then
-    out.TitleBar = out.Surface
-    out.Element = out.Surface
-    out.DropdownFrame = out.Surface
-    out.DropdownHolder = out.Surface
-    out.DropdownOption = out.Surface
-  end
-  if out.Background then out.Panel = out.Background end
   return out
 end
 
 -- Registra um tema (nao aplica). Tokens desconhecidos sao ignorados.
-function Theme.createTheme(name, tokens)
+function Theme:createTheme(name, tokens)
   if type(name) ~= "string" or name == "" then
     warn("[ExodusUi] CreateTheme precisa de um nome.")
     return nil
@@ -227,29 +221,29 @@ function Theme.createTheme(name, tokens)
   end
   local resolved = resolve(Exodus, tokens)
   resolved.Name = name
-  Theme.themes[name] = resolved
+  self.themes[name] = resolved
   return resolved
 end
 
 -- Aplica o tema a todas as janelas abertas (via Library) e devolve o tema.
-function Theme.setTheme(name)
-  local definition = Theme.themes[name]
+function Theme:setTheme(name)
+  local definition = self.themes[name]
   if not definition then
     warn("[ExodusUi] Tema desconhecido: '" .. tostring(name) .. "'.")
     return nil
   end
   local resolved = resolve(Exodus, definition)
   resolved.Name = name
-  table.clear(Theme.current)
+  table.clear(self.current)
   for key, value in pairs(resolved) do
-    Theme.current[key] = value
+    self.current[key] = value
   end
-  Theme.currentName = name
-  return Theme.current
+  self.currentName = name
+  return self.current
 end
 
-function Theme.getTheme()
-  return Theme.current
+function Theme:getTheme()
+  return self.current
 end
 
 function Theme.borderColor(background, outer, strength)
@@ -293,40 +287,36 @@ function Theme.borderGradient(background, strength, outer)
   )
 end
 
-local blurUnsupported = false
-
--- Blur (acrylic) num GuiObject. Sem suporte, nao faz nada.
-function Theme.blur(surface, lifetime)
-  if not surface or not surface:IsA("GuiObject") then
-    return nil
+function Theme.legibleText(background: Color3, palette)
+  local function linear(channel: number): number
+    if channel <= .04045 then return channel / 12.92 end
+    return ((channel + .055) / 1.055) ^ 2.4
   end
-  local current = Theme.current
-  if current.Blur and current.Blur.Enabled == false then
-    return nil
-  end
-  if blurUnsupported then return nil end
-  local existing = surface:FindFirstChild("ExodusBlur")
-  if existing then
-    return existing
-  end
-  local ok, modifier = pcall(Instance.new, "UIBlur")
-  if not ok or not modifier then
-    blurUnsupported = true
-    return nil
-  end
-  local applied = pcall(function()
-    modifier.Name = "ExodusBlur"
-    modifier.Parent = surface
-  end)
-  if not applied then
-    pcall(function()
-      modifier:Destroy()
-    end)
-    return nil
-  end
-  return modifier
+  local luminance = .2126 * linear(background.R) + .7152 * linear(background.G) + .0722 * linear(background.B)
+  return luminance > .21 and Color3.fromRGB(17, 12, 28) or palette.Text
 end
 
-Theme.setTheme("Exodus")
+function Theme.acrylic(surface, palette)
+  local gradient = surface:FindFirstChild("ExodusAcrylic")
+  if palette.Blur.Enabled == false then
+    if gradient then gradient:Destroy() end
+    return
+  end
+  if not gradient then
+    gradient = Instance.new("UIGradient")
+    gradient.Name = "ExodusAcrylic"
+    gradient.Rotation = 90
+    gradient.Parent = surface
+  end
+  gradient.Transparency = NumberSequence.new(0, math.clamp(palette.Blur.Strength, 0, 1) * .18)
+end
+
+function Theme.new()
+  local theme = setmetatable({ themes = { Exodus = Exodus }, current = {} }, { __index = Theme })
+  theme:setTheme("Exodus")
+  return theme
+end
+
+Theme:setTheme("Exodus")
 
 return Theme

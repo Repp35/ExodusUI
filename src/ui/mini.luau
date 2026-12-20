@@ -4,37 +4,55 @@ local Scope = require(script.Parent.Parent.core.scope)
 local Spec = require(script.Parent.Parent.foundation.spec)
 local State = require(script.Parent.Parent.foundation.state)
 local Theme = require(script.Parent.Parent.theme.theme)
-local Assets = require(script.Parent.Parent.theme.assets)
 local Controls = require(script.Parent.controls)
-local Overlay = require(script.Parent.overlay)
 
 local Mini = {}
 
 function Mini.create(ctx, id, config)
-  config = config or {}
-  local theme = Theme.current
+  if config ~= nil and type(config) ~= "table" then return nil end
+  config = table.clone(config or {})
+  local theme = ctx.theme
+  local Assets, Overlay = ctx.assets, ctx.overlay
   local panel = config.Shape == "panel" or (config.Shape == nil and config.Action == true)
-  local bound = ctx.lib.Options[config.Bind]
+  local function option(binding)
+    local handle = type(binding) == "string" and ctx.lib.Options[binding] or binding
+    if type(handle) == "table" and handle.Id and ctx.lib.Options[handle.Id] == handle and not handle._destroyed then
+      return handle
+    end
+    return nil
+  end
+  local bound = option(config.Bind)
   local choices = config.States
-  if type(choices) ~= "table" or #choices == 0 then choices = nil end
+  if choices ~= nil then
+    if type(choices) ~= "table" or #choices == 0 then return nil end
+    local valueSet, copy = {}, {}
+    for index, choice in ipairs(choices) do
+      if type(choice) ~= "table" or choice.Value == nil or valueSet[choice.Value]
+        or (type(choice.Value) == "number" and not (math.abs(choice.Value) < math.huge)) then return nil end
+      valueSet[choice.Value] = true
+      copy[index] = table.clone(choice)
+    end
+    choices = copy
+  end
   local function choiceIndex(value)
     if choices then
       for index, choice in ipairs(choices) do
         if choice.Value == value then return index end
       end
     end
+    return nil
   end
   if bound and ((choices and not choiceIndex(bound.Value)) or (not choices and type(bound.Value) ~= "boolean")) then
-    bound = nil
+    warn("[ExodusUi] Bind incompatível com a Mini UI " .. id)
+    return nil
   end
+  if config.Bind ~= nil and not bound then return nil end
   local action = config.Action == true
   local stateful = not action and (panel or config.Shape == "pill" or bound ~= nil or choices ~= nil or config.Default ~= nil)
-  -- "circle" e circulo de verdade (tamanho x tamanho), nao uma pilula:
-  -- o padrao sem Shape continua pilula para mini com estado.
   local circle = config.Shape == "circle"
-  local pill = config.Shape == "pill" or (config.Shape ~= "square" and not circle and not panel and stateful)
-  local square = config.Square == true or config.Shape == "square"
-  local size = State.clampNumber(config.Size, 28, 256, 48)
+  local pill = config.Shape == "pill"
+  local square = config.Square == true or not (circle or pill or panel)
+  local size = State.clampNumber(config.Size, 40, 256, Spec.MINI_SIZE)
   local width = panel and size * 3.5 or (pill and size * 3 or size)
   local height = panel and size * 2 or size
   width = State.clampNumber(config.Width, 28, 512, width)
@@ -53,17 +71,16 @@ function Mini.create(ctx, id, config)
   end
   if bound then value = bound.Value end
 
-  local root = Instance.new("CanvasGroup")
+  local root = Instance.new(ctx.animations and "CanvasGroup" or "Frame")
   root.Name = "Mini_" .. tostring(id)
   root.BackgroundColor3 = theme.MiniPanel
   root.BorderSizePixel = 0
   root.Size = UDim2.fromOffset(width * factor, height * factor)
   root.Position = typeof(config.Position) == "UDim2" and config.Position or UDim2.fromOffset(16, 98)
   root.Visible = false
-  root.ZIndex = 12
   local corner = Controls.corner(root, theme.RadiusTable.MiniPanel)
   Motion.outline(root, theme.Outline)
-  root.Parent = ctx.gui
+  root.Parent = ctx.auxiliary
   local scope = Scope.attach(ctx, root)
   local life = scope.lifetime
   -- UMA instancia de Motion para a mini inteira: pressao e reveal
@@ -71,7 +88,7 @@ function Mini.create(ctx, id, config)
   -- nenhum cancelava o tween do outro — o fade era sobrescrito e a
   -- mini ficava presa meio transparente (ou sem fade nenhum).
   local motion = Motion.new(life, ctx.animations)
-  if config.Acrylic ~= false then Theme.blur(root, life) end
+  if config.Acrylic ~= false then Theme.acrylic(root, theme) end
 
   local header
   if panel then
@@ -95,14 +112,13 @@ function Mini.create(ctx, id, config)
   button.Font = Enum.Font.GothamBold
   button.TextTruncate = Enum.TextTruncate.AtEnd
   button.TextScaled = true
-  button.Size = panel and UDim2.new(1, -12, 0.72, -10) or UDim2.fromScale(1, 1)
-  button.Position = panel and UDim2.new(0, 6, 0.28, 4) or UDim2.fromOffset(0, 0)
+  button.Size = panel and UDim2.new(1, -2 * Spec.MINI_PADDING, 0.72, -2 * Spec.MINI_PADDING) or UDim2.fromScale(1, 1)
+  button.Position = panel and UDim2.new(0, Spec.MINI_PADDING, 0.28, Spec.MINI_PADDING) or UDim2.fromOffset(0, 0)
   local buttonCorner = Controls.corner(button, theme.RadiusTable.Control)
   if panel then
     Motion.outline(button, theme.Outline)
+    button:SetAttribute("FeedbackSurface", "Button")
   else
-    -- O botao preenche a mini inteira: contorno proprio, alem do da raiz.
-    Motion.outline(button, theme.Outline)
     button:SetAttribute("FeedbackSurface", "Parent")
   end
   button.Parent = root
@@ -111,18 +127,25 @@ function Mini.create(ctx, id, config)
   textSize.MinTextSize = 9
   textSize.Parent = button
   local icon
-  if config.Icon and not panel and not stateful then
+  local function updateIcon(value)
+    if icon then
+      icon:Destroy()
+      icon = nil
+    end
+    if not value then return end
     icon = Instance.new("Frame")
     icon.BackgroundTransparency = 1
-    icon.AnchorPoint = Vector2.new(0.5, 0.5)
-    icon.Position = UDim2.fromScale(0.5, 0.5)
+    icon.AnchorPoint = Vector2.new(.5, .5)
+    icon.Position = UDim2.fromScale(.5, .5)
     icon.Size = UDim2.fromOffset(24, 24)
+    Assets.createIcon(icon, value)
     icon.Parent = button
-    Assets.createIcon(icon, config.Icon)
   end
+  if not panel and not stateful then updateIcon(config.Icon) end
 
-  local mini = { Id = id, Instance = root, Button = button, Header = header }
+  local mini = { Id = id, Instance = root, Button = button, Header = header, _lifetime = life }
   local shown, held, moved = false, nil, false
+  local pressLife, cancelDrag
   local enabled = true
   local dragging = false
   local settings
@@ -141,7 +164,7 @@ function Mini.create(ctx, id, config)
     if stateful then text = panel and stateText or (caption .. "\n" .. stateText) end
     local oldText = button.Text
     button.Text = icon and "" or text
-    if oldText ~= button.Text and motion.Enabled then button.TextTransparency = 0.25 end
+    if oldText ~= button.Text and motion.Enabled and not invisible then button.TextTransparency = 0.18 end
     local tint = stateColors[value] or color or (selected and selected.Color)
     if typeof(tint) ~= "Color3" then
       tint = stateful and (value == true and theme.MiniButtonOn or theme.MiniButtonOff) or theme.HeaderButton
@@ -158,6 +181,8 @@ function Mini.create(ctx, id, config)
     -- segue clicavel e arrastavel. O contorno some junto (o reveal
     -- respeita NoOutline e nao o reexibe).
     root:SetAttribute("NoOutline", invisible)
+    button:SetAttribute("NoOutline", invisible)
+    if header then header:SetAttribute("NoOutline", invisible) end
     local edgeTransparency = invisible and 1 or (shown and 0.46 or 1)
     local rootEdge = root:FindFirstChildOfClass("UIStroke")
     if rootEdge then rootEdge.Transparency = edgeTransparency end
@@ -176,13 +201,22 @@ function Mini.create(ctx, id, config)
       TextTransparency = invisible and 1 or (enabled and 0 or (theme.TransparencyTable.Disabled or 0.6)),
     })
   end
+  local requestedPosition = root.Position
+  local function place(position, widthOnScreen, heightOnScreen)
+    local viewport = ctx.auxiliary.AbsoluteSize
+    root.Position = UDim2.fromOffset(
+      math.clamp(position.X.Scale * viewport.X + position.X.Offset, 0, math.max(0, viewport.X - widthOnScreen)),
+      math.clamp(position.Y.Scale * viewport.Y + position.Y.Offset, 0, math.max(0, viewport.Y - heightOnScreen)))
+  end
   local function resize()
-    local viewport = ctx.gui.AbsoluteSize
-    local newWidth = math.min(width * factor, math.max(28, viewport.X - 16))
-    local newHeight = math.min(height * factor, math.max(28, viewport.Y - 16))
+    local viewport = ctx.auxiliary.AbsoluteSize
+    if viewport.X <= 0 or viewport.Y <= 0 then return end
+    local newWidth = math.min(width * factor, viewport.X - math.min(16, viewport.X - 1))
+    local newHeight = math.min(height * factor, viewport.Y - math.min(16, viewport.Y - 1))
+    place(requestedPosition, newWidth, newHeight)
     motion:to(root, { Size = UDim2.fromOffset(newWidth, newHeight) })
   end
-  life:connect(ctx.gui:GetPropertyChangedSignal("AbsoluteSize"), resize)
+  life:connect(ctx.auxiliary:GetPropertyChangedSignal("AbsoluteSize"), resize)
   local function appearance()
     -- Raio explicito vence a forma; sem ele, a forma decide: quadrado
     -- usa o raio quadrado, painel o raio do painel, resto e redondo
@@ -200,9 +234,19 @@ function Mini.create(ctx, id, config)
   end
   -- Troca o titulo em runtime (a mini pill mostra titulo + estado).
   function mini:SetText(text)
-    config.Title = text or ""
+    config.Title = tostring(text or "")
     if header then header.Text = config.Title end
     paint()
+  end
+  mini.SetTitle = mini.SetText
+  function mini:SetIcon(value)
+    if panel or stateful or (value ~= nil and type(value) ~= "string") then return false end
+    updateIcon(value)
+    paint()
+    return true
+  end
+  function mini:SetVisible(show)
+    if show == false then self:Hide() else self:Show() end
   end
   -- Desabilita o botao: sem clique e com o texto apagado.
   function mini:SetEnabled(nextEnabled)
@@ -213,16 +257,17 @@ function Mini.create(ctx, id, config)
   function mini:GetState() return value end
   function mini:SetState(nextValue)
     if choices then
-      if not choiceIndex(nextValue) then return end
+      if not choiceIndex(nextValue) then return false end
     else
       nextValue = nextValue == true
     end
     if bound then
-      bound:SetValue(nextValue)
+      return bound:SetValue(nextValue)
     elseif value ~= nextValue then
       value = nextValue
       paint()
     end
+    return true
   end
   function mini:SetColor(nextColor, forState)
     if nextColor ~= nil and typeof(nextColor) ~= "Color3" then return end
@@ -237,7 +282,10 @@ function Mini.create(ctx, id, config)
     paint()
   end
   function mini:SetPosition(position)
-    if typeof(position) == "UDim2" then root.Position = position end
+    if typeof(position) == "UDim2" then
+      requestedPosition = position
+      place(position, root.Size.X.Offset, root.Size.Y.Offset)
+    end
   end
   function mini:SetDimensions(newWidth, newHeight)
     width = State.clampNumber(newWidth, 28, 512, width)
@@ -288,30 +336,35 @@ function Mini.create(ctx, id, config)
   end
   function mini:IsInvisible() return invisible end
 
-  -- Animacao de pressao do hub: ao clicar a mini fica transparente e
-  -- diminui (escala 0.9); ao soltar volta. A entrada/saida com fade e
-  -- escala vem do Motion.reveal em Show()/Hide().
-  local miniPress, miniRelease = Motion.press(motion, root)
+  local miniPress, miniRelease = Motion.press(motion, button, panel and .975 or .955)
 
   local function release()
     if not held then return end
     held = nil
+    if pressLife then
+      pressLife:destroy()
+      pressLife = nil
+    end
     miniRelease()
     if type(config.OnRelease) == "function" then pcall(config.OnRelease) end
   end
   function mini:Show()
-    if life._destroyed or shown then return end
+    if life._destroyed or shown or ctx.window._closing then return end
     shown = true
     button.Interactable = enabled
     -- Entrada com fade + escala 0.96 -> 1 (Motion.Duration.Surface = 0.32).
     Motion.reveal(motion, root, true)
   end
-  function mini:Hide()
-    if not shown then return end
+  function mini:Hide(done)
+    if life._destroyed or (not shown and not root.Visible) then
+      if done then done() end
+      return
+    end
     shown = false
     button.Interactable = false
+    if cancelDrag then cancelDrag() end
     release()
-    Motion.reveal(motion, root, false)
+    Motion.reveal(motion, root, false, done)
   end
   function mini:Toggle()
     if shown then mini:Hide() else mini:Show() end
@@ -320,14 +373,15 @@ function Mini.create(ctx, id, config)
   local input = game:GetService("UserInputService")
   local dragStart, initial
   local function canInteract()
-    return shown and not Overlay.busy() and not life._destroyed
+    return shown and not Overlay.busy() and not life._destroyed and not ctx.window._closing
   end
   -- Arrastar: delta em pixels direto (nao ha UIScale acima da mini; o
   -- AutoScale so escala o painel da janela), travado na tela.
-  local cancelDrag = Controls.drag(life, header or button, function(event)
+  cancelDrag = Controls.drag(life, header or button, function(event)
     moved = false
     if locked or config.Movable == false or not canInteract() then return false end
     dragStart, initial = event.Position, root.Position
+    return true
   end, function(event)
     if not canInteract() then return end
     local dx, dy = event.Position.X - dragStart.X, event.Position.Y - dragStart.Y
@@ -335,15 +389,16 @@ function Mini.create(ctx, id, config)
     moved = true
     dragging = true
     if not panel then release() end
-    local viewport = ctx.gui.AbsoluteSize
+    local viewport = ctx.auxiliary.AbsoluteSize
     local sizeOnScreen = root.AbsoluteSize
     local x = math.clamp(initial.X.Scale * viewport.X + initial.X.Offset + dx, 0, math.max(0, viewport.X - sizeOnScreen.X))
     local y = math.clamp(initial.Y.Scale * viewport.Y + initial.Y.Offset + dy, 0, math.max(0, viewport.Y - sizeOnScreen.Y))
-    root.Position = UDim2.fromOffset(x, y)
-  end, function()
+    requestedPosition = UDim2.fromOffset(x, y)
+    root.Position = requestedPosition
+  end, function(cancelled)
     if not dragging then return end
     dragging = false
-    if type(config.OnDragEnd) == "function" then pcall(config.OnDragEnd, root.Position) end
+    if not cancelled and type(config.OnDragEnd) == "function" then pcall(config.OnDragEnd, root.Position) end
   end)
   function mini:IsDragging() return dragging end
   function mini:SetLocked(enabled)
@@ -356,16 +411,22 @@ function Mini.create(ctx, id, config)
   life:connect(button.InputBegan, function(event)
     local kind = event.UserInputType
     if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch and event.KeyCode ~= Enum.KeyCode.ButtonA then return end
+    if not canInteract() or not enabled or held then return end
     moved = false
-    if not canInteract() or held then return end
     held = event
+    pressLife = life:child()
+    pressLife:connect(input.InputEnded, function(ended)
+      if ended == held or (kind == Enum.UserInputType.MouseButton1 and ended.UserInputType == kind) then release() end
+    end)
+    pressLife:connect(input.WindowFocusReleased, release)
     miniPress()
     if type(config.OnPress) == "function" then pcall(config.OnPress, event) end
   end)
-  life:connect(input.InputEnded, function(event) if event == held then release() end end)
-  life:connect(input.WindowFocusReleased, release)
   life:connect(button.Activated, function()
-    if not canInteract() or moved then moved = false return end
+    if not canInteract() or not enabled or moved then
+      moved = false
+      return
+    end
     if stateful then
       if choices then
         mini:SetState(choices[(choiceIndex(value) or 0) % #choices + 1].Value)
@@ -379,7 +440,7 @@ function Mini.create(ctx, id, config)
   function mini:AddSettings(container, prefix)
     if settings then return settings end
     prefix = prefix or ("Mini." .. tostring(id))
-    local keys = { "Square", "Scale", "Transparency", "Color", "Locked" }
+    local keys = { "Square", "Scale", "Transparency", "Color", "Locked", "Invisible", "CornerRadius", "Width", "Height" }
     for _, key in ipairs(keys) do
       if ctx.lib.Options[prefix .. "." .. key] then
         warn("[ExodusUi] Configuração de mini duplicada: " .. prefix .. "." .. key)
@@ -416,16 +477,22 @@ function Mini.create(ctx, id, config)
 
   if bound then
     life:add(bound:Subscribe(function(nextValue)
-      if not choices or choiceIndex(nextValue) then value = nextValue paint() end
+      if not choices or choiceIndex(nextValue) then
+        value = nextValue
+        paint()
+      end
     end))
   end
-  local visibility = ctx.lib.Options[config.VisibleWhen]
+  local visibility = option(config.VisibleWhen)
   if visibility then
     life:add(visibility:Subscribe(function(visible)
       if visible == true then mini:Show() else mini:Hide() end
     end))
   end
-  scope.paints[1] = function() paint() appearance() end
+  scope.paints[1] = function()
+    paint()
+    appearance()
+  end
   life:onDestroy(release)
   life:onDestroy(function() root:Destroy() end)
   function mini:Destroy() life:destroy() end
@@ -433,6 +500,14 @@ function Mini.create(ctx, id, config)
   if config.TitleColor then mini:SetTextColor(config.TitleColor, "DragHeader") end
   appearance()
   resize()
+  if (visibility and visibility.Value == true) or (not visibility and config.Visible == true) then mini:Show() end
+  if bound and bound._lifetime then
+    local sourceRemoved = function()
+      if not life._destroyed then mini:SetEnabled(false) end
+    end
+    bound._lifetime:onDestroy(sourceRemoved)
+    life:onDestroy(function() bound._lifetime:remove(sourceRemoved) end)
+  end
   return mini
 end
 

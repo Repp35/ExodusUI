@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 INIT = ROOT / "init.luau"
 DIST = ROOT / "dist" / "main.luau"
-VERSION = "1.2.0"
+VERSION_RE = re.compile(r'^Library\.Version = "(?P<version>[^"]+)"$', re.MULTILINE)
 
 REQUIRE_RE = re.compile(
     r"""^(?P<indent>[ \t]*)local\s+(?P<var>[A-Za-z_][A-Za-z0-9_]*)\s*=\s*"""
@@ -94,16 +94,24 @@ def load_module(path: Path):
 def collect(entry: Path):
     """DFS pos-ordem: dependencias antes dos dependentes."""
     ordered = []
-    seen = set()
+    seen, visiting = set(), set()
+    keys = {}
 
     def visit(path: Path):
-        key = module_key(path)
-        if key in seen:
+        if path in visiting:
+            raise ValueError(f"Dependência circular em {path.relative_to(ROOT)}")
+        if path in seen:
             return
-        seen.add(key)
+        key = module_key(path)
+        if key in keys and keys[key] != path:
+            raise ValueError(f"Colisão de módulos: {path} e {keys[key]}")
+        keys[key] = path
+        visiting.add(path)
         _body, _ret, requires = load_module(path)
         for _var, target in requires:
             visit(target)
+        visiting.remove(path)
+        seen.add(path)
         ordered.append(path)
 
     visit(entry)
@@ -124,9 +132,12 @@ def minify_luau(source: str) -> str:
     """
     out = []
     literals = []
+    prefix = "EXODUSLITERAL"
+    while prefix in source:
+        prefix += "_"
 
     def literal(value):
-        token = f"EXODUSLITERAL{len(literals)}TOKEN"
+        token = f"{prefix}{len(literals)}TOKEN"
         literals.append(value)
         return token
 
@@ -184,11 +195,13 @@ def minify_luau(source: str) -> str:
     collapsed = re.sub(r"\s+", " ", "".join(out))
     # Remove espaco ao redor de pontuacao, exceto ao redor de "..".
     result = []
+    merged_tokens = {"--", ">=", "<=", "==", "~=", "//", "::", "->", "[[", "]]",
+                     "+=", "-=", "*=", "/=", "%=", "^="}
     for idx, ch in enumerate(collapsed):
         if ch == " ":
             prev = collapsed[idx - 1] if idx > 0 else ""
             nxt = collapsed[idx + 1] if idx + 1 < len(collapsed) else ""
-            if prev == "." or nxt == ".":
+            if prev == "." or nxt == "." or prev + nxt in merged_tokens:
                 result.append(ch)
                 continue
             if not (prev.isalnum() or prev == "_") or not (nxt.isalnum() or nxt == "_"):
@@ -197,13 +210,12 @@ def minify_luau(source: str) -> str:
         else:
             result.append(ch)
     compact = "".join(result).strip()
-    return re.sub(r"EXODUSLITERAL(\d+)TOKEN", lambda m: literals[int(m.group(1))], compact)
+    return re.sub(rf"{prefix}(\d+)TOKEN", lambda m: literals[int(m.group(1))], compact)
 
 
 def build() -> tuple[str, int, int]:
     ordered = collect(INIT)
     chunks = []
-    total_unminified = 0
     for path in ordered:
         body, ret, _req = load_module(path)
         key = module_key(path)
@@ -212,14 +224,18 @@ def build() -> tuple[str, int, int]:
             continue
         wrapped = f"local __mod_{key}=(function()\n{body}\nreturn {ret}\nend)()"
         chunks.append(wrapped)
-        total_unminified += len(wrapped)
     bundle = "\n".join(chunks) + "\n" + init_body + f"\nreturn ExodusUi\n"
     minified = minify_luau(bundle)
+    version = VERSION_RE.search(init_body)
+    if not version:
+        raise ValueError("Library.Version ausente no entrypoint")
     header = (
-        f"-- ExodusUi v{VERSION} (generated; do not edit by hand)\n"
+        f"-- ExodusUi v{version['version']} (generated; do not edit by hand)\n"
         "-- Gerado por tools/build-dist.py a partir de src/ + init.luau.\n"
     )
-    return header + minified + "\n", total_unminified, len(minified)
+    attribution = (ROOT / "assets/LUCIDE-LICENSE.txt").read_text(encoding="utf-8")
+    header += "-- Stroke geometry from Lucide 0.468.0.\n--[=[\n" + attribution + "]=]\n"
+    return header + minified + "\n", len(bundle.encode("utf-8")), len(minified.encode("utf-8"))
 
 
 def main() -> int:

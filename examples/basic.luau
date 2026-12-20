@@ -1,16 +1,11 @@
-local ExodusUi = loadstring(game:HttpGet(
-    "https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"
-))()
-
-ExodusUi:RegisterAsset("logo", "rbxassetid://123456789", { Recolorable = true })
+-- LocalScript em StarterPlayerScripts.
+local ExodusUi = require(game:GetService("ReplicatedStorage").ExodusUi.init).new()
 
 local Window = ExodusUi:CreateWindow({
     Title = "Exodus",
     SubTitle = "Preferências",
-    Logo = "logo",
     Font = "BuilderSans",
     Animations = true,
-    AutoScale = true,
 })
 
 local Main = Window:AddTab({ Title = "Geral", Icon = "exodus.home" })
@@ -58,3 +53,5 @@ Window:AddFooterButton({
 
 ExodusUi.Options.Enabled:OnChanged(function(value) print("Habilitado:", value) end)
 ExodusUi:Notify({ Title = "Exodus", Content = "Preferências disponíveis.", Duration = 4 })
+
+Main:Select()

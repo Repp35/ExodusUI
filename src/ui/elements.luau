@@ -5,44 +5,27 @@
 -- OnChanged, SetTitle, SetVisible, SetEnabled, Destroy.
 -- Erro de uso da warn e ignora a chamada, nunca quebra a janela.
 
-local Theme = require(script.Parent.Parent.theme.theme)
-local Assets = require(script.Parent.Parent.theme.assets)
 local Spec = require(script.Parent.Parent.foundation.spec)
 local State = require(script.Parent.Parent.foundation.state)
 
 local Scope = require(script.Parent.Parent.core.scope)
 local Motion = require(script.Parent.Parent.core.motion)
 
-local Overlay = require(script.Parent.overlay)
 local Picker = require(script.Parent.picker)
 local Controls = require(script.Parent.controls)
+local Layout = require(script.Parent.layout)
+local Popover = require(script.Parent.popover)
 local Elements = {}
 
-local function currentTheme()
-  return Theme.current
-end
+local corner = Controls.corner
+local stroke = Motion.outline
 
-local function corner(parent, radius)
-  local c = Instance.new("UICorner")
-  c.CornerRadius = UDim.new(0, radius or 8)
-  c.Parent = parent
-  return c
-end
-
-local function stroke(parent, color)
-  return Motion.outline(parent, color or Theme.current.Outline)
-end
-
--- Card base de um elemento: titulo + descricao opcional.
 local function makeCard(ctx, parent, config, height)
-  local theme = currentTheme()
-  local inRow = false
-  pcall(function()
-    inRow = parent:GetAttribute("InRow") == true
-  end)
+  local theme = ctx.theme
+  local inRow = parent:GetAttribute("InRow") == true
   local card = Instance.new("Frame")
   card.Name = "Card"
-  card.BackgroundColor3 = theme.Element
+  card.BackgroundColor3 = ctx.noCardOutline and theme.NestedElement or theme.Element
   card.BackgroundTransparency = theme.TransparencyTable.Element or 0.1
   card.BorderSizePixel = 0
   card.AutomaticSize = Enum.AutomaticSize.Y
@@ -60,7 +43,7 @@ local function makeCard(ctx, parent, config, height)
   -- pai ja cobre o componente. O atributo marca a superficie para o
   -- Motion.feedback nao recriar o contorno no hover/clique.
   local cardStroke
-  if not ctx.noCardOutline then cardStroke = stroke(card) end
+  if not ctx.noCardOutline then cardStroke = stroke(card, theme.Outline) end
   if ctx.noCardOutline then card:SetAttribute("NoOutline", true) end
   local title = Instance.new("TextLabel")
   title.Name = "Title"
@@ -68,32 +51,54 @@ local function makeCard(ctx, parent, config, height)
   title.Text = config.Title or config.Text or ""
   title.TextColor3 = Spec.textColor(title, theme.Text)
   title.Font = Enum.Font.GothamMedium
-  title.TextSize = 13
+  title.TextSize = Spec.TEXT.control
+  title.TextWrapped = true
+  title.AutomaticSize = Enum.AutomaticSize.Y
   title.TextXAlignment = Enum.TextXAlignment.Left
   title.Position = UDim2.fromOffset(12, 6)
   title.Size = UDim2.new(1, -24, 0, 18)
   title.Parent = card
-  local description
-  if config.Description then
-    description = Instance.new("TextLabel")
-    description.Name = "Description"
-    description.BackgroundTransparency = 1
-    description.Text = config.Description
-    description.TextColor3 = Spec.textColor(description, theme.TextMuted)
-    description.TextTransparency = theme.TransparencyTable.SecondaryText or 0.4
-    description.Font = Enum.Font.Gotham
-    description.TextSize = 11
-    description.TextTruncate = Enum.TextTruncate.AtEnd
-    description.TextXAlignment = Enum.TextXAlignment.Left
-    description.Position = UDim2.fromOffset(12, 24)
-    description.Size = UDim2.new(1, -24, 0, 14)
-    description.Parent = card
+  local description = Instance.new("TextLabel")
+  description.Name = "Description"
+  description.BackgroundTransparency = 1
+  description.Text = tostring(config.Description or "")
+  description.Visible = description.Text ~= ""
+  description.TextColor3 = Spec.textColor(description, theme.TextMuted)
+  description.TextTransparency = theme.TransparencyTable.SecondaryText
+  description.Font = Enum.Font.Gotham
+  description.TextSize = Spec.TEXT.caption + 1
+  description.TextWrapped = true
+  description.AutomaticSize = Enum.AutomaticSize.Y
+  description.TextXAlignment = Enum.TextXAlignment.Left
+  description.Parent = card
+  local dynamicContent
+  function ctx.setDescription(text)
+    description.Text = tostring(text or "")
+    description.Visible = description.Text ~= ""
   end
+  local function layoutText()
+    local bottom = title.Position.Y.Offset + math.max(18, title.TextBounds and title.TextBounds.Y or 0)
+    description.Position = UDim2.new(title.Position.X.Scale, title.Position.X.Offset, 0, bottom + 2)
+    description.Size = UDim2.new(title.Size.X.Scale, title.Size.X.Offset, 0, 14)
+    if description.Visible then bottom += math.max(14, description.TextBounds and description.TextBounds.Y or 0) + 2 end
+    if dynamicContent then dynamicContent(bottom) end
+  end
+  function ctx.flowBelow(callback)
+    dynamicContent = callback
+    layoutText()
+  end
+  for _, signal in ipairs({ "AbsoluteSize", "Position", "Size", "TextBounds" }) do
+    ctx.lifetime:connect(title:GetPropertyChangedSignal(signal), layoutText)
+  end
+  for _, signal in ipairs({ "TextBounds", "Visible" }) do
+    ctx.lifetime:connect(description:GetPropertyChangedSignal(signal), layoutText)
+  end
+  layoutText()
   if ctx.paints then
     ctx.paints[#ctx.paints + 1] = function()
-      local t = currentTheme()
+      local t = ctx.theme
       local alert = card:GetAttribute("ExodusAlert")
-      card.BackgroundColor3 = alert == "warn" and t.Warning or (alert == "error" and t.Error or (alert and t.ToastInfo or t.Element))
+      card.BackgroundColor3 = alert == "warn" and t.Warning or (alert == "error" and t.Error or (alert and t.ToastInfo or (ctx.noCardOutline and t.NestedElement or t.Element)))
       card.BackgroundTransparency = card:GetAttribute("CombinedCard") and 1 or (alert and 0.85 or t.TransparencyTable.Element)
       card:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, t.RadiusTable.Card)
       if cardStroke then
@@ -113,7 +118,47 @@ local function makeCard(ctx, parent, config, height)
       end
     end
   end
-  return card, title, description, ctx
+  return card, title, description.Visible and description or nil, ctx
+end
+
+local function fitSideControls(ctx, card, title, controls)
+  card:SetAttribute("ManagesExpandTitle", true)
+  local desktopWidth = title.Size.X
+  local threshold = #controls == 1 and 205 or 238
+  local compact, inset = false, 0
+  local original = {}
+  local updating = false
+  for index, control in ipairs(controls) do
+    original[index] = { Position = control.Position, Size = control.Size, Anchor = control.AnchorPoint }
+  end
+  local function refresh(bottom)
+    if updating then return end
+    updating = true
+    for index, control in ipairs(controls) do
+      local base = original[index]
+      control.AnchorPoint = compact and Vector2.new(1, 0) or base.Anchor
+      control.Position = compact and UDim2.new(base.Position.X.Scale, base.Position.X.Offset, 0, bottom + 6) or base.Position
+      control.Size = compact and UDim2.new(base.Size.X.Scale, base.Size.X.Offset, 0, 38) or base.Size
+    end
+    local height = compact and bottom + 52 or math.max(Spec.CARD_H, bottom + 6)
+    card.Size = UDim2.new(card.Size.X.Scale, card.Size.X.Offset, 0, height)
+    updating = false
+  end
+  local function update()
+    local width = card.AbsoluteSize.X
+    compact = width > 0 and width < threshold
+    inset = card:GetAttribute("ExpandInset") or 0
+    local description = card:FindFirstChild("Description")
+    local y = compact and 9 or (description and description.Visible and 6 or 13)
+    title.Position = UDim2.fromOffset(Spec.BRANCH_INSET + inset, y)
+    title.Size = compact and UDim2.new(1, -24 - inset, 0, 18)
+      or UDim2.new(desktopWidth.Scale, desktopWidth.Offset - inset, 0, 18)
+    title.TextTruncate = compact and Enum.TextTruncate.None or Enum.TextTruncate.AtEnd
+    ctx.flowBelow(refresh)
+  end
+  ctx.lifetime:connect(card:GetPropertyChangedSignal("AbsoluteSize"), update)
+  ctx.lifetime:connect(card:GetAttributeChangedSignal("ExpandInset"), update)
+  update()
 end
 
 -- Handle com o contrato comum. `apply(value)` atualiza o visual.
@@ -125,55 +170,76 @@ local function newHandle(ctx, id, kind, initial, apply, root, titleLabel)
   handle.Kind = kind
   handle.Value = initial
   handle._apply = apply
-  handle._callbacks = {}
+  handle._lifetime = ctx.lifetime
+  local listeners = {}
+  local notifying = false
   function handle:Subscribe(fn)
-    handle:OnChanged(fn)
+    if type(fn) ~= "function" or self._destroyed then return function() end end
+    local entry = { Callback = fn }
+    listeners[#listeners + 1] = entry
     return function()
-      local index = table.find(handle._callbacks,fn)
-      if index then table.remove(handle._callbacks,index) end
+      entry.Callback = nil
+      local index = table.find(listeners, entry)
+      if index then table.remove(listeners, index) end
     end
   end
   handle._enabled = true
   handle._userEnabled = true
   handle._locked = false
   handle._destroyed = false
-  function handle:GetValue()
-    return handle.Value
+  function handle:GetValue() return self.Value end
+  local function same(first, second)
+    if first == second then return true end
+    if type(first) ~= "table" or type(second) ~= "table" or kind ~= "Dropdown" then return false end
+    if #first ~= #second then return false end
+    for index, value in ipairs(first) do
+      if value ~= second[index] then return false end
+    end
+    return true
+  end
+  local function emit(value, previous)
+    notifying = true
+    for _, listener in ipairs(table.clone(listeners)) do
+      if handle._destroyed then break end
+      if listener.Callback then
+        local ok, problem = pcall(listener.Callback, value, previous)
+        if not ok then warn("[ExodusUi] Callback de " .. tostring(id or kind) .. ": " .. tostring(problem)) end
+      end
+    end
+    notifying = false
   end
   function handle:SetValue(value)
-    if handle._destroyed then
-      return
-    end
+    if self._destroyed then return false end
+    if notifying then return same(self.Value, value) end
     local ok, applied, normalized = pcall(apply, value)
     if not ok then
-      return
+      warn("[ExodusUi] Valor inválido para " .. tostring(id or kind) .. ": " .. tostring(applied))
+      return false
     end
-    if applied == false then
-      return
-    end
+    if applied == false then return false end
     if normalized ~= nil then value = normalized end
-    if handle.Value == value then return end
-    handle.Value = value
-    for _, callback in ipairs(handle._callbacks) do
-      pcall(callback, value)
-    end
+    if same(self.Value, value) then return true end
+    local previous = self.Value
+    self.Value = value
+    emit(value, previous)
+    return true
   end
   function handle:OnChanged(fn)
-    if type(fn) == "function" then
-      handle._callbacks[#handle._callbacks + 1] = fn
-    end
-    return handle
+    self:Subscribe(fn)
+    return self
   end
   function handle:SetTitle(text)
-    if titleLabel then
-      titleLabel.Text = text or ""
+    if not self._destroyed and titleLabel then
+      Motion.text(ctx.motion, titleLabel, tostring(text or ""), self._enabled and 0 or ctx.theme.TransparencyTable.Disabled)
     end
+  end
+  function handle:SetDescription(text)
+    if not self._destroyed and ctx.setDescription then ctx.setDescription(text) end
   end
   function handle:SetVisible(visible)
-    if root then
-      Motion.reveal(ctx.motion, root, visible ~= false)
-    end
+    if not self._destroyed then root.Visible = visible ~= false end
   end
+  function handle:_emit() if not self._destroyed and not notifying then emit(self.Value, self.Value) end end
   local badge
   local function updateControl(object)
     if object.Name == "Expand" then return end
@@ -185,11 +251,12 @@ local function newHandle(ctx, id, kind, initial, apply, root, titleLabel)
   end
   ctx.lifetime:connect(root.DescendantAdded, updateControl)
   local function updateAvailability()
+    if handle._destroyed then return end
     handle._enabled = handle._userEnabled and not handle._locked
     root:SetAttribute("Blocked", not handle._enabled)
     if titleLabel then
       ctx.motion:to(titleLabel, {
-        TextTransparency = handle._enabled and 0 or currentTheme().TransparencyTable.Disabled,
+        TextTransparency = handle._enabled and 0 or ctx.theme.TransparencyTable.Disabled,
       })
     end
     for _, object in ipairs(root:GetDescendants()) do updateControl(object) end
@@ -199,105 +266,68 @@ local function newHandle(ctx, id, kind, initial, apply, root, titleLabel)
     handle._userEnabled = enabled ~= false
     updateAvailability()
   end
-  function handle:IsLocked() return handle._locked end
-  function handle:SetLocked(locked)
-    handle._locked = locked == true
-    if handle._locked and handle._onLock then handle._onLock() end
-    -- Bloqueado: uma camada cinza ESCURA por cima do componente INTEIRO,
-    -- com o cadeado centralizado. Os filhos de verdade (os de dentro,
-    -- abertos pelo `^`) trancam junto; a seta de expandir (ZIndex 5)
-    -- fica por cima da camada (ZIndex 4) para continuar clicavel e os
-    -- filhos continuarem visiveis.
-    if handle._locked and not badge then
+  local ownLock, parentLock = false, false
+  function handle:IsLocked() return self._locked end
+  local function updateLock()
+    if handle._destroyed then return end
+    local locked = ownLock or parentLock
+    if handle._locked == locked then return end
+    handle._locked = locked
+    if locked and handle._onLock then handle._onLock() end
+    if locked and not badge then
       badge = Instance.new("Frame")
       badge.Name = "Locked"
-      badge.BackgroundColor3 = Color3.fromRGB(28, 28, 34)
-      badge.BackgroundTransparency = 0.3
+      badge.BackgroundColor3 = ctx.theme.LockedSurface
+      badge.BackgroundTransparency = .78
       badge.BorderSizePixel = 0
       badge.Size = UDim2.fromScale(1, 1)
       badge.ZIndex = 4
-      badge.Parent = root
-      corner(badge, Theme.current.RadiusTable.Card)
-      Motion.outline(badge, Theme.current.Outline)
+      corner(badge, ctx.theme.RadiusTable.Card)
       local lockIcon = Instance.new("Frame")
       lockIcon.Name = "LockIcon"
       lockIcon.BackgroundTransparency = 1
-      lockIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-      lockIcon.Position = UDim2.fromScale(0.5, 0.5)
-      lockIcon.Size = UDim2.fromOffset(24, 24)
+      lockIcon.AnchorPoint = Vector2.new(1, 0)
+      lockIcon.Position = UDim2.new(1, -5, 0, 5)
+      lockIcon.Size = UDim2.fromOffset(13, 13)
       lockIcon.Parent = badge
-      Assets.createIcon(lockIcon, "exodus.lock", { Size = UDim2.fromScale(1, 1) })
+      ctx.assets.createIcon(lockIcon, "exodus.lock")
+      badge.Parent = root
+      ctx.paints[1] = function() badge.BackgroundColor3 = ctx.theme.LockedSurface end
     end
-    if badge then badge.Visible = handle._locked end
-    -- Contorno apagado quando bloqueado, acompanhando o estado: o
-    -- contorno normal some e volta ao destrancar. Vale para o cartao,
-    -- para o selo cinza por cima dele e, quando o componente tem
-    -- filhos, para o contorno do bloco combinado (o wrapper e o
-    -- contorno visivel nesse caso). A pintura do tema le o atributo
-    -- "Locked" e mantem o contorno apagado.
-    root:SetAttribute("Locked", handle._locked)
-    local function dimEdge(edge)
-      if not edge then return end
-      edge.Color = currentTheme().Outline
-      edge.Transparency = handle._locked and 0.75 or 0.46
-    end
-    local combined = root:GetAttribute("CombinedCard") == true
-    if not combined then
-      dimEdge(root:FindFirstChildOfClass("UIStroke"))
-    end
-    if badge then dimEdge(badge:FindFirstChildOfClass("UIStroke")) end
-    if combined and root.Parent then
-      -- Cartao combinado: o contorno visivel e o do wrapper, nao o do
-      -- cartao (que fica escondido); apagar o do wrapper.
-      dimEdge(root.Parent:FindFirstChildOfClass("UIStroke"))
-    end
-    -- Propaga para os filhos de verdade do container dobrado. Filhos
-    -- trancados pelo pai destrancam junto; filho trancado por conta
-    -- propria (_lockedByParent == false) continua trancado.
-    if handle._foldedChildren then
-      for _, child in ipairs(handle._foldedChildren) do
-        if child ~= handle and type(child.SetLocked) == "function" then
-          if locked then
-            child._lockedByParent = true
-            child:SetLocked(true)
-          elseif child._lockedByParent then
-            child:SetLocked(false)
-          end
-        end
-      end
-    end
-    if not locked then handle._lockedByParent = false end
+    if badge then badge.Visible = locked end
+    root:SetAttribute("Locked", locked)
+    local surface = root:GetAttribute("CombinedCard") and root.Parent or root
+    local edge = surface:FindFirstChildOfClass("UIStroke")
+    if edge then edge.Transparency = locked and .72 or .46 end
+    for child in pairs(handle._foldedChildren or {}) do child:_setParentLocked(locked) end
     updateAvailability()
   end
+  function handle:SetLocked(locked)
+    ownLock = locked == true
+    updateLock()
+  end
+  function handle:_setParentLocked(locked)
+    parentLock = locked == true
+    updateLock()
+  end
   function handle:Destroy()
-    if handle._destroyed then
-      return
-    end
-    handle._destroyed = true
-    State.unregister(id, handle)
-    table.clear(handle._callbacks)
+    if self._destroyed then return end
     ctx.lifetime:destroy()
-    pcall(function()
-      if root then
-        root:Destroy()
-      end
-    end)
+    root:Destroy()
   end
   ctx.lifetime:onDestroy(function()
     handle._destroyed = true
-    State.unregister(id, handle)
-    table.clear(handle._callbacks)
+    ctx.lib._state:unregister(id, handle)
+    table.clear(listeners)
   end)
-  if ctx and ctx.registerCallback then
-    ctx.registerCallback(handle)
-  end
+  if ctx.registerCallback then ctx.registerCallback(handle, ctx.lifetime) end
   return handle
 end
 
 -- Registra o handle em Options; se o Id ja existe, avisa e devolve nil.
 -- O chamador deve destruir o card nesse caso.
 local function registerOrWarn(ctx, id, handle, card)
-  if not State.register(id, handle) then
+  if not ctx.lib._state:register(id, handle) then
     if card then
       pcall(function()
         card:Destroy()
@@ -323,10 +353,10 @@ local function connectClick(ctx, button, fn)
   end
 end
 
-function Elements.addToggle(ctx, parent, id, config)
+function Elements.addToggle(owner, parent, id, config)
   config = config or {}
-  local theme = currentTheme()
-  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
+  local theme = owner.theme
+  local card, title, description, ctx = makeCard(owner, parent, config, Spec.CARD_H)
   title.Size = UDim2.new(1, -68, 0, 18)
   title.TextTruncate = Enum.TextTruncate.AtEnd
   if description then description.Size = UDim2.new(1, -68, 0, 18) end
@@ -397,19 +427,19 @@ function Elements.addToggle(ctx, parent, id, config)
     end
   end)
   ctx.paints[#ctx.paints + 1] = function()
-    trackStroke.Color = currentTheme().Outline
-    thumb.BackgroundColor3 = currentTheme().ToggleThumb
+    trackStroke.Color = ctx.theme.Outline
+    thumb.BackgroundColor3 = ctx.theme.ToggleThumb
   end
   return handle
 end
 
-function Elements.addSlider(ctx, parent, id, config)
+function Elements.addSlider(owner, parent, id, config)
   config = config or {}
-  local theme = currentTheme()
+  local theme = owner.theme
   local min = State.clampNumber(config.Min, nil, nil, 0)
   local max = math.max(min, State.clampNumber(config.Max, nil, nil, 100))
   local step = State.clampNumber(config.Step, 0.000001, nil, 1)
-  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.SLIDER_H)
+  local card, title, description, ctx = makeCard(owner, parent, config, Spec.SLIDER_H)
   title.Size = UDim2.new(1, -104, 0, 18)
   title.TextTruncate = Enum.TextTruncate.AtEnd
   if description then description.Size = UDim2.new(1, -104, 0, 18) end
@@ -429,11 +459,18 @@ function Elements.addSlider(ctx, parent, id, config)
   local handle
   local rangeMin, rangeMax = min, max
   local slider = Controls.slider(card, ctx.lifetime, ctx.motion, {
+    Theme = ctx.theme,
     Position = UDim2.fromOffset(12, description and 46 or 36),
     Size = UDim2.new(1, -24, 0, 9),
     Enabled = function() return handle and handle._enabled end,
     Step = function() return step / math.max(step, rangeMax - rangeMin) end,
   })
+  ctx.flowBelow(function(bottom)
+    local inset = card:GetAttribute("ExpandInset") or 0
+    slider.Rail.Position = UDim2.fromOffset(12 + inset, bottom + 13)
+    slider.Rail.Size = UDim2.new(1, -24 - inset, 0, 9)
+    card.Size = UDim2.new(card.Size.X.Scale, card.Size.X.Offset, 0, bottom + 42)
+  end)
   local function formatValue(value)
     return tostring(value) .. (config.Suffix or "")
   end
@@ -463,16 +500,16 @@ function Elements.addSlider(ctx, parent, id, config)
     handle:SetValue(rangeMin + fraction * (rangeMax - rangeMin))
   end)
   ctx.paints[1] = function()
-    valueLabel.TextColor3 = Spec.textColor(valueLabel, currentTheme().Text)
+    valueLabel.TextColor3 = Spec.textColor(valueLabel, ctx.theme.Text)
     slider:Paint()
   end
   return handle
 end
 
-function Elements.addInput(ctx, parent, id, config)
+function Elements.addInput(owner, parent, id, config)
   config = config or {}
-  local theme = currentTheme()
-  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
+  local theme = owner.theme
+  local card, title, description, ctx = makeCard(owner, parent, config, Spec.CARD_H)
   title.Size = UDim2.new(0.45, -24, 0, 18)
   title.TextTruncate = Enum.TextTruncate.AtEnd
   if description then description.Size = UDim2.new(0.45, -24, 0, 18) end
@@ -492,7 +529,9 @@ function Elements.addInput(ctx, parent, id, config)
   box.Size = UDim2.new(0.45, 0, 0, 28)
   box.ClearTextOnFocus = false
   box.Parent = card
-  Controls.field(box)
+  box.Size = UDim2.new(.45, 0, 0, 36)
+  Controls.field(box, ctx.theme)
+  fitSideControls(ctx, card, title, { box })
   local handle
   local function apply(value)
     box.Text = tostring(value or "")
@@ -511,20 +550,20 @@ function Elements.addInput(ctx, parent, id, config)
     else box.Text = tostring(handle.Value) end
   end)
   ctx.paints[#ctx.paints + 1] = function()
-    box.BackgroundColor3 = currentTheme().Input
-    box.TextColor3 = Spec.textColor(box, currentTheme().InputText)
-    box.PlaceholderColor3 = currentTheme().TextMuted
+    box.BackgroundColor3 = ctx.theme.Input
+    box.TextColor3 = Spec.textColor(box, ctx.theme.InputText)
+    box.PlaceholderColor3 = ctx.theme.TextMuted
   end
   return handle
 end
 
-function Elements.addNumber(ctx, parent, id, config)
+function Elements.addNumber(owner, parent, id, config)
   config = config or {}
-  local theme = currentTheme()
+  local theme = owner.theme
   local min = config.Min ~= nil and State.clampNumber(config.Min, nil, nil, 0) or nil
   local max = config.Max ~= nil and State.clampNumber(config.Max, min, nil, min or 100) or nil
   local step = State.clampNumber(config.Step, 0.000001, nil, 1)
-  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
+  local card, title, description, ctx = makeCard(owner, parent, config, Spec.CARD_H)
   title.Size = UDim2.new(1, -114, 0, 18)
   title.TextTruncate = Enum.TextTruncate.AtEnd
   if description then description.Size = UDim2.new(1, -114, 0, 18) end
@@ -542,7 +581,9 @@ function Elements.addNumber(ctx, parent, id, config)
   box.Size = UDim2.new(0, 90, 0, 28)
   box.ClearTextOnFocus = false
   box.Parent = card
-  Controls.field(box)
+  box.Size = UDim2.fromOffset(90, 36)
+  Controls.field(box, ctx.theme)
+  if not config._Stepper then fitSideControls(ctx, card, title, { box }) end
   local handle
   local function apply(value)
     local number = State.clampNumber(value, min, max, config.Default or 0)
@@ -570,18 +611,18 @@ function Elements.addNumber(ctx, parent, id, config)
     end
   end)
   ctx.paints[#ctx.paints + 1] = function()
-    box.BackgroundColor3 = currentTheme().Input
-    box.TextColor3 = Spec.textColor(box, currentTheme().InputText)
+    box.BackgroundColor3 = ctx.theme.Input
+    box.TextColor3 = Spec.textColor(box, ctx.theme.InputText)
   end
-  return handle
+  return handle, ctx, title, box
 end
 
-function Elements.addDropdown(ctx, parent, id, config)
+function Elements.addDropdown(owner, parent, id, config)
   config = config or {}
-  local theme = currentTheme()
+  local theme = owner.theme
   local values = config.Values or {}
   local multi = config.Multi == true
-  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
+  local card, title, description, ctx = makeCard(owner, parent, config, Spec.CARD_H)
   title.Size = UDim2.new(0.45, -24, 0, 18)
   title.TextTruncate = Enum.TextTruncate.AtEnd
   if description then description.Size = UDim2.new(0.45, -24, 0, 18) end
@@ -593,7 +634,9 @@ function Elements.addDropdown(ctx, parent, id, config)
   button.AnchorPoint = Vector2.new(1, 0.5)
   button.Position = UDim2.new(1, -12, 0.5, 0)
   button.Size = UDim2.new(0.5, 0, 0, 28)
+  button.Size = UDim2.new(button.Size.X.Scale, button.Size.X.Offset, 0, 36)
   button.Parent = card
+  fitSideControls(ctx, card, title, { button })
   corner(button, theme.RadiusTable.Control or 8)
   local buttonLabel = Instance.new("TextLabel")
   buttonLabel.Name = "Label"
@@ -613,332 +656,266 @@ function Elements.addDropdown(ctx, parent, id, config)
   chevronHolder.Position = UDim2.new(1, -8, 0.5, 0)
   chevronHolder.Size = UDim2.fromOffset(16, 16)
   chevronHolder.Parent = button
-  Assets.createIcon(chevronHolder, "exodus.chevron")
-  local listSurface = Instance.new(ctx.animations and "CanvasGroup" or "Frame")
-  listSurface.Name = "Choices"
-  listSurface.BackgroundTransparency = 1
-  listSurface.BorderSizePixel = 0
-  listSurface.Position = UDim2.fromOffset(7, Spec.CARD_H)
-  listSurface.Size = UDim2.new(1, -14, 0, 0)
-  listSurface.Visible = false
-  listSurface.Parent = card
-  local list = Instance.new("ScrollingFrame")
-  list.Name = "Options"
-  list.BackgroundColor3 = theme.DropdownHolder
-  list.BorderSizePixel = 0
-  list.Visible = false
-  card.AutomaticSize = Enum.AutomaticSize.None
-  button.Position = UDim2.new(1,-12,0,22)
+  ctx.assets.createIcon(chevronHolder, "exodus.chevron")
   buttonLabel.TextTruncate = Enum.TextTruncate.AtEnd
-  list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-  list.CanvasSize = UDim2.new()
-  list.ScrollBarThickness = Spec.SCROLLBAR
-  list.Position = UDim2.fromOffset(1, 1)
-  list.Size = UDim2.new(1, -2, 1, -2)
-  list.ZIndex = 10
-  list.Parent = listSurface
-  corner(list, theme.RadiusTable.Control or 8)
-  stroke(list)
-  local listLayout = Instance.new("UIListLayout")
-  listLayout.SortOrder = Enum.SortOrder.LayoutOrder
-  -- Respiro entre as opcoes: o contorno de uma nao encosta no da
-  -- outra (antes o gap era so 2px).
-  listLayout.Padding = UDim.new(0, Spec.CARD_GAP)
-  listLayout.Parent = list
-  local padding = Instance.new("UIPadding")
-  -- Padding interno maior: o contorno das opcoes nao encosta no
-  -- contorno da borda da lista.
-  padding.PaddingTop = UDim.new(0, 8)
-  padding.PaddingBottom = UDim.new(0, 8)
-  padding.PaddingLeft = UDim.new(0, 8)
-  padding.PaddingRight = UDim.new(0, 8)
-  padding.Parent = list
-  local handle
-  local currentValues = {}
-  for _, value in ipairs(values) do
-    currentValues[#currentValues + 1] = value
+  local choices = State.choices(values)
+  if not choices then
+    warn("[ExodusUi] Dropdown requer uma lista de textos, números ou booleanos.")
+    ctx.lifetime:destroy()
+    card:Destroy()
+    return nil
   end
-  local function displayText(value)
-    if multi then
-      if type(value) == "table" then
-        local labels = {}
-        for _, item in ipairs(value) do labels[#labels + 1] = tostring(item) end
-        return table.concat(labels, ", ")
-      end
-      return tostring(value or "")
-    end
-    return tostring(value or "")
-  end
-  local opened = false
-  local function expand(show)
-    opened = show
-    -- Altura da lista: n opcoes de 28 + (n-1) gaps de 6 + padding 8+8.
-    local height = math.min(180, #currentValues * 34 + 10)
-    if opened then
-      if not listSurface.Visible and listSurface:IsA("CanvasGroup") then listSurface.GroupTransparency = 1 end
-      listSurface.Visible = true
-      list.Visible = true
-    end
-    list.Interactable = opened
-    ctx.motion:to(chevronHolder, { Rotation = opened and 180 or 0 })
-    ctx.motion:to(card, { Size = UDim2.new(card.Size.X.Scale, card.Size.X.Offset, 0, opened and height + 54 or Spec.CARD_H) }, Motion.Duration.Surface)
-    local properties = { Size = UDim2.new(1, -14, 0, opened and height + 2 or 0) }
-    if listSurface:IsA("CanvasGroup") then properties.GroupTransparency = opened and 0 or 1 end
-    ctx.motion:to(listSurface, properties, Motion.Duration.Surface, function()
-      listSurface.Visible = opened
-      list.Visible = opened
-    end)
-  end
+
+  local popup
   local options = {}
-  local listLifetime
-  local function rebuildList()
-    if listLifetime then listLifetime:destroy() end
-    listLifetime = ctx.lifetime:child()
-    table.clear(options)
-    expand(opened)
-    local listCtx = table.clone(ctx)
-    listCtx.lifetime = listLifetime
-    for _, child in ipairs(list:GetChildren()) do
-      if child:IsA("TextButton") then
-        child:Destroy()
-      end
-    end
-    for _, option in ipairs(currentValues) do
-      local optionButton = Instance.new("TextButton")
-      optionButton.Name = "Option"
-      optionButton.BackgroundColor3 = theme.DropdownOption
-      optionButton.BorderSizePixel = 0
-      optionButton.Text = tostring(option)
-      optionButton.TextColor3 = Spec.textColor(optionButton, theme.DropdownOptionText)
-      optionButton.Font = Enum.Font.Gotham
-      optionButton.TextSize = 12
-      optionButton.TextXAlignment = Enum.TextXAlignment.Left
-      optionButton.TextTruncate = Enum.TextTruncate.AtEnd
-      local inset = Instance.new("UIPadding")
-      inset.PaddingLeft = UDim.new(0, 10)
-      inset.PaddingRight = UDim.new(0, 10)
-      inset.Parent = optionButton
-      optionButton.Size = UDim2.new(1, 0, 0, 28)
-      options[optionButton] = option
-      corner(optionButton, theme.RadiusTable.Control)
-      stroke(optionButton)
-      optionButton.Parent = list
-      connectClick(listCtx, optionButton, function()
-        if not handle._enabled then
-          return
-        end
-        if multi then
-          local selected = {}
-          if type(handle.Value) == "table" then
-            for _, item in ipairs(handle.Value) do
-              selected[#selected + 1] = item
-            end
-          end
-          local foundAt
-          for index, item in ipairs(selected) do
-            if item == option then
-              foundAt = index
-            end
-          end
-          if foundAt then
-            table.remove(selected, foundAt)
-          else
-            selected[#selected + 1] = option
-          end
-          handle:SetValue(selected)
-        else
-          handle:SetValue(option)
-          expand(false)
-        end
-      end)
+  local function paintOptions(value)
+    for option, item in pairs(options) do
+      local selected = (multi and table.find(value, option) ~= nil) or option == value
+      ctx.motion:to(item.Button, { BackgroundColor3 = selected and theme.DropdownSelected or theme.DropdownOption })
     end
   end
   local function apply(value)
     if multi then
       if type(value) ~= "table" then return false end
-      local selected = {}
-      for _, option in ipairs(value) do
-        if table.find(currentValues, option) and not table.find(selected, option) then
+      local selected, labels = {}, {}
+      for _, option in ipairs(choices) do
+        if table.find(value, option) then
           selected[#selected + 1] = option
+          labels[#labels + 1] = tostring(option)
         end
       end
-      value = selected
+      value = table.freeze(selected)
+      buttonLabel.Text = table.concat(labels, ", ")
     else
-      local known = false
-      for _, option in ipairs(currentValues) do
-        if option == value then
-          known = true
-        end
-      end
-      if not known and #currentValues > 0 then
-        warn("[ExodusUi] Dropdown '" .. id .. "': valor fora da lista, ignorado.")
-        return false
-      end
+      if not table.find(choices, value) and (value ~= nil or #choices > 0) then return false end
+      buttonLabel.Text = value == nil and "" or tostring(value)
     end
-    for item, option in pairs(options) do
-      local selected = option == value or (multi and table.find(value,option))
-      ctx.motion:to(item, { BackgroundColor3 = selected and theme.DropdownSelected or theme.DropdownOption })
-      item.TextColor3 = Spec.textColor(item, theme.DropdownOptionText)
-    end
-    buttonLabel.Text = displayText(value)
+    paintOptions(value)
     return true, value
   end
-  local defaultValue = config.Default
+  local default = config.Default
   if multi then
-    defaultValue = type(defaultValue) == "table" and defaultValue or {}
-  elseif defaultValue == nil then
-    defaultValue = currentValues[1]
+    default = type(default) == "table" and default or {}
+  elseif not table.find(choices, default) then
+    default = choices[1]
   end
-  handle = newHandle(ctx, id, "Dropdown", defaultValue, apply, card, title)
-  if not registerOrWarn(ctx, id, handle, card) then
-    return nil
+  local handle = newHandle(ctx, id, "Dropdown", default, apply, card, title)
+  if not registerOrWarn(ctx, id, handle, card) then return nil end
+  handle:OnChanged(config.Callback)
+
+  local function close()
+    if popup then popup.Close() end
   end
-  handle._onLock = function() expand(false) end
-  function handle:SetValues(newValues)
-    currentValues = {}
-    for _, value in ipairs(newValues or {}) do
-      currentValues[#currentValues + 1] = value
-    end
-    rebuildList()
-    apply(handle.Value)
-    if multi then handle:SetValue(handle.Value) end
-    if not multi then
-      local stillValid = false
-      for _, option in ipairs(currentValues) do
-        if option == handle.Value then
-          stillValid = true
-        end
-      end
-      if not stillValid then
-        handle:SetValue(currentValues[1])
+  handle._onLock = close
+  handle._paintInput = function() if not handle._enabled then close() end end
+
+  local function syncOptions()
+    if not popup then return end
+    for value, item in pairs(options) do
+      if not table.find(choices, value) then
+        options[value] = nil
+        item.Life:destroy()
+        item.Button:Destroy()
       end
     end
+    for index, value in ipairs(choices) do
+      local item = options[value]
+      if not item then
+        local choice = Instance.new("TextButton")
+        choice.Name = "Option"
+        choice.Text = tostring(value)
+        choice.Font = Enum.Font.Gotham
+        choice.TextSize = Spec.TEXT.body
+        choice.TextColor3 = theme.DropdownOptionText
+        choice.TextXAlignment = Enum.TextXAlignment.Left
+        choice.TextTruncate = Enum.TextTruncate.AtEnd
+        choice.BackgroundColor3 = theme.DropdownOption
+        choice.BorderSizePixel = 0
+        choice.Size = UDim2.new(1, 0, 0, Spec.HIT)
+        corner(choice, theme.RadiusTable.Control)
+        Layout.padding(choice, 10, 0)
+        choice.Parent = popup.Body
+        item = { Button = choice, Life = popup.Life:child() }
+        options[value] = item
+        Motion.feedback(choice, Motion.new(item.Life, ctx.animations), theme)
+        item.Life:connect(choice.Activated, function()
+          if not popup or not handle._enabled or not ctx.overlay.canInteract(ctx.dialog) then return end
+          if multi then
+            local selected = table.clone(handle.Value)
+            local at = table.find(selected, value)
+            if at then table.remove(selected, at) else selected[#selected + 1] = value end
+            handle:SetValue(selected)
+          else
+            handle:SetValue(value)
+            close()
+          end
+        end)
+      end
+      item.Button.LayoutOrder = index
+    end
+    paintOptions(handle.Value)
+    popup:SetCount(#choices)
   end
-  rebuildList()
-  apply(handle.Value)
-  if type(config.Callback) == "function" then
-    handle:OnChanged(config.Callback)
+
+  function handle:SetValues(nextValues)
+    local nextChoices = State.choices(nextValues or {})
+    if self._destroyed or not nextChoices then return false end
+    choices = nextChoices
+    if multi or table.find(choices, self.Value) then self:SetValue(self.Value)
+    else self:SetValue(choices[1]) end
+    syncOptions()
+    return true
   end
+
   connectClick(ctx, button, function()
-    if handle._enabled then
-      expand(not opened)
+    if popup then
+      close()
+      return
     end
-  end)
-  -- Fecha por clique fora da lista e por Escape (mesmo padrao do modal).
-  local okUis, uis = pcall(function()
-    return game:GetService("UserInputService")
-  end)
-  if okUis and uis then
-    local function inside(object, position)
-      local pos = object.AbsolutePosition
-      local size = object.AbsoluteSize
-      return position.X >= pos.X and position.X <= pos.X + size.X
-        and position.Y >= pos.Y and position.Y <= pos.Y + size.Y
-    end
-    ctx.lifetime:connect(uis.InputBegan, function(input, gameProcessed)
-      if not opened or handle._destroyed then return end
-      if input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB then
-        expand(false)
-        return
-      end
-      local kind = input.UserInputType
-      if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then return end
-      if gameProcessed then return end
-      local position = input.Position
-      if not position then return end
-      -- Clique dentro do card (trigger ou lista) deixa o trigger decidir.
-      if inside(card, position) then return end
-      expand(false)
+    if not handle._enabled or #choices == 0 or not ctx.overlay.canInteract(ctx.dialog) then return end
+    popup = Popover.open(ctx, button, function()
+      popup = nil
+      table.clear(options)
+      ctx.motion:to(chevronHolder, { Rotation = 0 })
     end)
-  end
-  ctx.paints[#ctx.paints + 1] = function()
-    button.BackgroundColor3 = currentTheme().DropdownFrame
-    buttonLabel.TextColor3 = Spec.textColor(buttonLabel, currentTheme().DropdownOptionText)
-    list.BackgroundColor3 = currentTheme().DropdownHolder
+    ctx.motion:to(chevronHolder, { Rotation = 180 })
+    syncOptions()
+  end)
+  ctx.paints[1] = function()
+    button.BackgroundColor3 = theme.DropdownFrame
+    buttonLabel.TextColor3 = Spec.textColor(buttonLabel, theme.DropdownOptionText)
+    if popup then popup.Root.BackgroundColor3 = theme.DropdownHolder end
   end
   return handle
 end
 
-local function addSegments(ctx, parent, id, config, withNumber)
-  local theme = currentTheme()
-  local values = config.Values or {}
-  local card, title, description, ctx = makeCard(ctx, parent, config, withNumber and 76 or Spec.CARD_H)
-  local row = Instance.new("Frame")
+local function addSegments(owner, parent, id, config, withNumber)
+  local theme = owner.theme
+  local choices = State.choices(config.Values or {})
+  if not choices then return nil end
+  local card, title, _, ctx = makeCard(owner, parent, config, Spec.CARD_H)
+  local row = Instance.new("ScrollingFrame")
   row.Name = "Segments"
   row.BorderSizePixel = 0
   row.BackgroundColor3 = theme.SelectionTrack
-  if withNumber then
-    row.Position = UDim2.fromOffset(12, 38)
-    row.Size = UDim2.new(1, -98, 0, 28)
-  else
-    title.Size = UDim2.new(0.45, -24, 0, 18)
-    if description then description.Size = UDim2.new(0.45, -24, 0, 14) end
-    row.AnchorPoint = Vector2.new(1, 0.5)
-    row.Position = UDim2.new(1, -12, 0.5, 0)
-    row.Size = UDim2.new(0.5, 0, 0, 28)
-  end
-  title.TextTruncate = Enum.TextTruncate.AtEnd
+  row.ScrollBarThickness = 2
+  row.ScrollBarImageColor3 = theme.Scrollbar
+  row.ScrollingDirection = Enum.ScrollingDirection.X
+  row.Size = UDim2.new(1, withNumber and -104 or -24, 0, Spec.HIT)
   corner(row, theme.RadiusTable.Control)
-  stroke(row)
+  stroke(row, theme.Outline)
   row.Parent = card
 
-  local count = math.max(#values, 1)
+  local strip = Instance.new("Frame")
+  strip.BackgroundTransparency = 1
+  strip.Size = UDim2.fromScale(1, 1)
+  strip.Parent = row
   local indicator = Instance.new("Frame")
   indicator.Name = "Selection"
   indicator.BorderSizePixel = 0
   indicator.BackgroundColor3 = theme.SelectionThumb
-  indicator.Size = UDim2.new(1 / count, -4, 1, -4)
-  indicator.Visible = #values > 0
   corner(indicator, theme.RadiusTable.Control)
-  stroke(indicator)
-  indicator.Parent = row
+  indicator.Parent = strip
+
+  local valueInput
+  local flowBottom
+  local function layout(bottom)
+    flowBottom = bottom
+    local inset = card:GetAttribute("ExpandInset") or 0
+    local width = card.AbsoluteSize.X
+    local reserved = withNumber and 84 or 0
+    local indexWidth = math.max(Spec.HIT, math.floor((width - 28 - inset - reserved) / math.max(#choices, 1)))
+    local contentWidth = math.max(1, indexWidth * #choices)
+    row.Position = UDim2.fromOffset(12 + inset, bottom + 8)
+    row.Size = UDim2.new(1, -24 - inset - reserved, 0, Spec.HIT)
+    strip.Size = UDim2.new(0, contentWidth, 1, 0)
+    row.CanvasSize = UDim2.fromOffset(contentWidth, 0)
+    card.Size = UDim2.new(card.Size.X.Scale, card.Size.X.Offset, 0, bottom + Spec.HIT + 18)
+    if valueInput then valueInput.Position = UDim2.new(1, -12, 0, bottom + 8) end
+    return indexWidth
+  end
+  ctx.flowBelow(layout)
 
   local buttons = {}
   local function apply(value)
-    local index = table.find(values, value)
-    if not index then return #values == 0 end
-    local colors = config.Colors or {}
-    ctx.motion:to(indicator, {
-      Position = UDim2.new((index - 1) / count, 2, 0, 2),
-      BackgroundColor3 = colors[value] or theme.SelectorColors[value] or theme.SelectionThumb,
-    })
-    for i, button in ipairs(buttons) do
-      ctx.motion:to(button, {
-        TextColor3 = Spec.textColor(button, i == index and theme.Text or theme.TextMuted),
-        TextTransparency = i == index and 0 or theme.TransparencyTable.SecondaryText,
+    local index = table.find(choices, value)
+    if not index and (#choices ~= 0 or value ~= nil) then return false end
+    local cell = layout(flowBottom)
+    indicator.Visible = index ~= nil
+    if index then
+      ctx.motion:to(indicator, {
+        Position = UDim2.fromOffset((index - 1) * cell + 3, 3),
+        Size = UDim2.new(0, cell - 6, 1, -8),
+        BackgroundColor3 = (config.Colors or {})[value] or theme.SelectorColors[value] or theme.SelectionThumb,
       })
     end
-    return true
+    for i, option in ipairs(choices) do
+      local item = buttons[option]
+      if item then
+        item.Button.Size = UDim2.new(0, cell - 6, 1, -8)
+        item.Button.Position = UDim2.fromOffset((i - 1) * cell + 3, 3)
+        item.Button.TextColor3 = Spec.textColor(item.Button, i == index and theme.Text or theme.TextMuted)
+      end
+    end
+    return true, value
   end
 
   local initial = config.Default
-  if not table.find(values, initial) then initial = values[1] end
+  if not table.find(choices, initial) then initial = choices[1] end
   local handle = newHandle(ctx, id, withNumber and "RateSelector" or "Segmented", initial, apply, card, title)
   if not registerOrWarn(ctx, id, handle, card) then return nil end
-  for index, option in ipairs(values) do
-    local button = Instance.new("TextButton")
-    button.Name = "Segment"
-    button.BackgroundTransparency = 1
-    button.BorderSizePixel = 0
-    button.Text = config.Labels and config.Labels[option] or tostring(option)
-    button.TextTruncate = Enum.TextTruncate.AtEnd
-    button.Font = Enum.Font.GothamMedium
-    button.TextSize = 13
-    button.Size = UDim2.new(1 / count, -4, 1, -4)
-    button.Position = UDim2.new((index - 1) / count, 2, 0, 2)
-    button.ZIndex = 2
-    button:SetAttribute("FeedbackSurface", "Parent")
-    corner(button, theme.RadiusTable.Control)
-    button.Parent = row
-    buttons[index] = button
-    connectClick(ctx, button, function()
-      if handle._enabled then handle:SetValue(option) end
-    end)
+
+  local function sync()
+    for value, item in pairs(buttons) do
+      if not table.find(choices, value) then
+        buttons[value] = nil
+        item.Life:destroy()
+        item.Button:Destroy()
+      end
+    end
+    for _, option in ipairs(choices) do
+      local item = buttons[option]
+      if not item then
+        local button = Instance.new("TextButton")
+        button.Name = "Segment"
+        button.BackgroundTransparency = 1
+        button.BorderSizePixel = 0
+        button.TextTruncate = Enum.TextTruncate.AtEnd
+        button.Font = Enum.Font.GothamMedium
+        button.TextSize = Spec.TEXT.body
+        button.ZIndex = 2
+        button:SetAttribute("FeedbackSurface", "None")
+        button.Parent = strip
+        item = { Button = button, Life = ctx.lifetime:child() }
+        buttons[option] = item
+        item.Life:connect(button.Activated, function()
+          if handle._enabled and ctx.overlay.canInteract(ctx.dialog) then handle:SetValue(option) end
+        end)
+      end
+      item.Button.Text = tostring((config.Labels or {})[option] or option)
+    end
+    apply(handle.Value)
   end
+  local function setChoices(nextChoices)
+    if handle._destroyed or not nextChoices then return false end
+    choices = nextChoices
+    if not table.find(choices, handle.Value) then handle:SetValue(choices[1]) end
+    sync()
+    return true
+  end
+  if not withNumber then
+    function handle:SetValues(values) return setChoices(State.choices(values)) end
+  end
+  handle:OnChanged(config.Callback)
   ctx.paints[1] = function() row.BackgroundColor3 = theme.SelectionTrack end
-  apply(handle.Value)
-  if type(config.Callback) == "function" then handle:OnChanged(config.Callback) end
-  return handle, ctx
+  ctx.lifetime:connect(card:GetPropertyChangedSignal("AbsoluteSize"), function() apply(handle.Value) end)
+  ctx.lifetime:connect(card:GetAttributeChangedSignal("ExpandInset"), function() apply(handle.Value) end)
+  sync()
+
+  return handle, ctx, setChoices, function(box)
+    valueInput = box
+    layout(flowBottom)
+  end
 end
 
 function Elements.addSegmented(ctx, parent, id, config)
@@ -947,41 +924,65 @@ end
 
 function Elements.addRateSelector(ctx, parent, id, config)
   config = config or {}
-  local modes, values, labels, colors = {}, {}, {}, {}
-  for _, mode in ipairs(config.Modes or {}) do
-    if type(mode.Value) == "string" and not modes[mode.Value] then
-      modes[mode.Value] = mode
+  local function parse(definitions)
+    if type(definitions) ~= "table" then return nil end
+    local modes, values, labels, colors = {}, {}, {}, {}
+    for _, mode in ipairs(definitions) do
+      if type(mode) ~= "table" or type(mode.Value) ~= "string" or mode.Value == "" or modes[mode.Value] then return nil end
+      modes[mode.Value] = table.clone(mode)
       values[#values + 1] = mode.Value
       labels[mode.Value] = mode.Label
       colors[mode.Value] = mode.Color
     end
+    if #values == 0 then return nil end
+    return modes, values, labels, colors
   end
-  if not values[1] then return nil end
+
+  local modes, values, labels, colors = parse(config.Modes)
+  if not modes then return nil end
   local properties = table.clone(config)
   properties.Values, properties.Labels, properties.Colors = values, labels, colors
-  local handle, scoped = addSegments(ctx, parent, id, properties, true)
+  local handle, scoped, setChoices, putBox = addSegments(ctx, parent, id, properties, true)
   if not handle then return nil end
   local box = Instance.new("TextBox")
   box.Name = "ValueInput"
   box.BorderSizePixel = 0
-  box.Position = UDim2.new(1, -77, 0, 38)
-  box.Size = UDim2.fromOffset(65, 28)
-  Controls.field(box)
+  box.AnchorPoint = Vector2.new(1, 0)
+  box.Size = UDim2.fromOffset(74, Spec.HIT)
+  Controls.field(box, ctx.theme)
   box.Parent = handle.Instance
+  putBox(box)
+
   local function optionFor(mode)
-    return mode and ctx.lib.Options[mode.Option]
+    local option = mode and ctx.lib.Options[mode.Option]
+    return option and type(option.Value) == "number" and option or nil
   end
   local function refresh()
     local mode = modes[handle.Value]
     local option = optionFor(mode)
     box.TextEditable = handle._enabled and option ~= nil and not mode.ReadOnly
-    box.Text = option and tostring(option:GetValue()) or (mode.Label or mode.Value)
+    box.Text = option and tostring(option:GetValue()) or (mode and tostring(mode.Label or mode.Value) or "")
   end
   handle._paintInput = refresh
   handle:OnChanged(refresh)
-  for _, mode in pairs(modes) do
-    local option = optionFor(mode)
-    if option and option.Subscribe then scoped.lifetime:add(option:Subscribe(refresh)) end
+  local subscriptions
+  local function rebind()
+    if subscriptions then subscriptions:destroy() end
+    subscriptions = scoped.lifetime:child()
+    for _, mode in pairs(modes) do
+      local option = optionFor(mode)
+      if option then subscriptions:add(option:Subscribe(refresh)) end
+    end
+    refresh()
+  end
+  function handle:SetModes(nextModes)
+    if self._destroyed then return false end
+    local index, ordered, nextLabels, nextColors = parse(nextModes)
+    if not index then return false end
+    modes, properties.Labels, properties.Colors = index, nextLabels, nextColors
+    setChoices(ordered)
+    rebind()
+    return true
   end
   scoped.lifetime:connect(box.FocusLost, function()
     local mode = modes[handle.Value]
@@ -992,112 +993,102 @@ function Elements.addRateSelector(ctx, parent, id, config)
     end
     refresh()
   end)
-  refresh()
+  rebind()
   return handle
 end
 
-function Elements.addRate(ctx, parent, id, config)
+function Elements.addRate(owner, parent, id, config)
   config = config or {}
-  local theme = currentTheme()
+  local theme = owner.theme
   local max = math.floor(State.clampNumber(config.Max, 1, 20, 5))
-  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
-  -- Igual aos outros componentes: titulo a esquerda, estrelas a
-  -- direita, na mesma linha, como o toggle. Com muitas estrelas, elas
-  -- quebram PRA BAIXO (varias linhas) e o cartao cresce na altura, em
-  -- vez de estourar a largura.
-  local starsWidth = max * 28 + (max - 1) * 4
+  local card, title, _, ctx = makeCard(owner, parent, config, Spec.CARD_H)
+  card:SetAttribute("ManagesExpandTitle", true)
   local row = Instance.new("Frame")
   row.Name = "Stars"
   row.BackgroundTransparency = 1
-  row.AnchorPoint = Vector2.new(1, 0.5)
-  row.Position = UDim2.new(1, -12, 0.5, 0)
-  row.Size = UDim2.fromOffset(starsWidth, 28)
   row.Parent = card
-  local stars = {}
-  local handle
+
+  local stars, icons = {}, {}
   local function apply(value)
-    local number = State.clampNumber(value, 0, max, 0)
+    local number = math.round(State.clampNumber(value, 0, max, 0))
     for index, star in ipairs(stars) do
-      star.Text = index <= number and "★" or "☆"
-      ctx.motion:to(star, { TextColor3 = Spec.textColor(star, index <= number and theme.Accent or theme.Text) })
+      local selected = index <= number
+      ctx.assets.tint(icons[index], selected and theme.Accent or theme.TextMuted)
+      ctx.motion:to(star, { BackgroundTransparency = selected and .12 or 1 })
     end
     return true, number
   end
-  handle = newHandle(ctx, id, "Rate", State.clampNumber(config.Default, 0, max, 0), apply, card, title)
-  if not registerOrWarn(ctx, id, handle, card) then
-    return nil
-  end
+  local handle = newHandle(ctx, id, "Rate", State.clampNumber(config.Default, 0, max, 0), apply, card, title)
+  if not registerOrWarn(ctx, id, handle, card) then return nil end
   for index = 1, max do
     local star = Instance.new("TextButton")
     star.Name = "Star"
     star.BackgroundTransparency = 1
-    star.Text = "☆"
-    star.TextColor3 = Spec.textColor(star, theme.Text)
-    star.Font = Enum.Font.Gotham
-    star.TextSize = 20
-    star.Size = UDim2.fromOffset(28, 28)
-    -- Sem contorno: a estrela e so o glifo, o contorno ficaria uma
-    -- caixa (ou um circulo) em volta do texto. Sem FeedbackSurface:
-    -- o feedback nao recria o contorno no hover (a cor da estrela
-    -- ja muda ao marcar).
+    star.BackgroundColor3 = theme.SelectionTrack
+    star.BorderSizePixel = 0
+    star.Text = ""
+    corner(star, 6)
+    icons[index] = ctx.assets.createIcon(star, "exodus.star", { Size = UDim2.fromOffset(18, 18) })
     star:SetAttribute("FeedbackSurface", "None")
     star.Parent = row
     stars[index] = star
     connectClick(ctx, star, function()
-      if handle._enabled then
-        handle:SetValue(index)
-      end
+      if handle._enabled then handle:SetValue(index) end
     end)
   end
-  -- Layout das estrelas: uma linha a direita quando cabe titulo +
-  -- estrelas no cartao; senao as estrelas vao para baixo do titulo,
-  -- quebrando em varias linhas, e o cartao (AutomaticSize Y) cresce.
-  local function layoutStars()
-    local cardWidth = card.AbsoluteSize.X
-    if cardWidth <= 0 then cardWidth = 400 end
-    local singleLine = (starsWidth + 140) <= cardWidth
-    if singleLine then
-      title.Position = UDim2.fromOffset(12, description and 6 or 13)
-      title.Size = UDim2.new(1, -(starsWidth + 24), 0, 18)
-      title.TextTruncate = Enum.TextTruncate.AtEnd
-      if description then description.Size = UDim2.new(1, -(starsWidth + 24), 0, 18) end
-      row.AnchorPoint = Vector2.new(1, 0.5)
-      row.Position = UDim2.new(1, -12, 0.5, 0)
-      row.Size = UDim2.fromOffset(starsWidth, 28)
-      for index, star in ipairs(stars) do
-        star.Position = UDim2.fromOffset((index - 1) * 32, 0)
-      end
-    else
-      title.Position = UDim2.fromOffset(12, 6)
-      title.Size = UDim2.new(1, -24, 0, 18)
-      title.TextTruncate = Enum.TextTruncate.AtEnd
-      if description then description.Size = UDim2.new(1, -24, 0, 18) end
-      row.AnchorPoint = Vector2.new(0, 0)
-      row.Position = UDim2.new(0, 12, 0, description and 42 or 36)
-      local perRow = math.max(1, math.floor((cardWidth - 24 + 4) / 32))
-      local rows = math.ceil(max / perRow)
-      row.Size = UDim2.fromOffset(perRow * 32 - 4, rows * 28 + (rows - 1) * 4)
-      for index, star in ipairs(stars) do
-        local column = (index - 1) % perRow
-        local line = math.floor((index - 1) / perRow)
-        star.Position = UDim2.fromOffset(column * 32, line * 32)
-      end
+
+  local gap, inset = 3, Spec.BRANCH_INSET
+  local arranging = false
+  local function arrange(textBottom)
+    if arranging then return end
+    arranging = true
+    local width = card.AbsoluteSize.X
+    local ancestor = card.Parent
+    while ancestor and ancestor:IsA("GuiObject") do
+      local scale = ancestor:FindFirstChildOfClass("UIScale")
+      if scale and scale.Scale > 0 then width /= scale.Scale end
+      ancestor = ancestor.Parent
     end
+    if width <= 0 then width = Spec.PANEL_W - Spec.TAB_WIDTH end
+    local reserve = card:GetAttribute("ExpandInset") or 0
+    local usable = math.max(1, width - 2 * inset - reserve)
+    local cell = State.inputMode() == "touch" and 38 or 28
+    local total = max * (cell + gap) - gap
+    local single = usable - total >= 110 + inset
+    local limit = math.min(max, math.max(1, math.floor((usable + gap) / (cell + gap))))
+    local rows = math.ceil(max / limit)
+    local height = rows * cell + (rows - 1) * gap
+    local textWidth = single and -(total + 3 * inset + reserve) or -(2 * inset + reserve)
+    title.Position = UDim2.fromOffset(inset + reserve, inset)
+    title.Size = UDim2.new(1, textWidth, 0, 18)
+    row.AnchorPoint = single and Vector2.new(1, 0) or Vector2.zero
+    row.Position = single and UDim2.new(1, -inset, 0, inset) or UDim2.fromOffset(inset + reserve, textBottom + gap + 3)
+    row.Size = UDim2.fromOffset(math.min(usable, limit * (cell + gap) - gap), height)
+    local cardHeight = single and math.max(cell + inset, textBottom) or (textBottom + gap + 3 + height)
+    card.Size = UDim2.new(card.Size.X.Scale, card.Size.X.Offset, 0, cardHeight + inset)
+    for index, star in ipairs(stars) do
+      star.Size = UDim2.fromOffset(math.min(usable, cell), cell)
+      star.Position = UDim2.fromOffset((index - 1) % limit * (cell + gap), math.floor((index - 1) / limit) * (cell + gap))
+    end
+    arranging = false
   end
-  ctx.lifetime:connect(card:GetPropertyChangedSignal("AbsoluteSize"), layoutStars)
-  layoutStars()
+  local lastBottom
+  ctx.flowBelow(function(bottom)
+    lastBottom = bottom
+    arrange(bottom)
+  end)
+  ctx.lifetime:connect(card:GetPropertyChangedSignal("AbsoluteSize"), function() arrange(lastBottom) end)
+  ctx.lifetime:connect(card:GetAttributeChangedSignal("ExpandInset"), function() arrange(lastBottom) end)
   apply(handle.Value)
-  if type(config.Callback) == "function" then
-    handle:OnChanged(config.Callback)
-  end
+  handle:OnChanged(config.Callback)
   return handle
 end
 
-function Elements.addColorpicker(ctx, parent, id, config)
+function Elements.addColorpicker(owner, parent, id, config)
   config = config or {}
-  local theme = currentTheme()
+  local theme = owner.theme
   local defaultColor = config.Default or Color3.fromRGB(233,240,255)
-  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
+  local card, title, description, ctx = makeCard(owner, parent, config, Spec.CARD_H)
   title.Size = UDim2.new(1, -68, 0, 18)
   title.TextTruncate = Enum.TextTruncate.AtEnd
   if description then description.Size = UDim2.new(1, -68, 0, 18) end
@@ -1112,7 +1103,7 @@ function Elements.addColorpicker(ctx, parent, id, config)
   swatch.Parent = card
   corner(swatch, theme.RadiusTable.Control)
   stroke(swatch)
-  local transparency = config.Transparency or 0
+  local transparency = State.clampNumber(config.Transparency, 0, 1, 0)
   local handle
   local function isColor3(value)
     if typeof(value) == "Color3" then
@@ -1133,19 +1124,24 @@ function Elements.addColorpicker(ctx, parent, id, config)
     return true
   end
   handle = newHandle(ctx, id, "Colorpicker", defaultColor, apply, card, title)
-  if not registerOrWarn(ctx, id, handle, card) then
-    return nil
-  end
-  function handle:SetTransparency(value)
-    local number = tonumber(value)
-    if number then
-      transparency = math.clamp(number, 0, 1)
+  if not registerOrWarn(ctx, id, handle, card) then return nil end
+  local setValue = handle.SetValue
+  function handle:SetValue(value, nextTransparency)
+    if self._destroyed or not isColor3(value) then return false end
+    local oldTransparency = transparency
+    if nextTransparency ~= nil then
+      nextTransparency = State.clampNumber(nextTransparency, 0, 1, nil)
+      if nextTransparency == nil then return false end
+      transparency = nextTransparency
       swatch.BackgroundTransparency = transparency
     end
+    local previous = self.Value
+    local accepted = setValue(self, value)
+    if accepted and previous == self.Value and oldTransparency ~= transparency then self:_emit() end
+    return accepted
   end
-  function handle:GetTransparency()
-    return transparency
-  end
+  function handle:SetTransparency(value) return self:SetValue(self.Value, value) end
+  function handle:GetTransparency() return transparency end
   apply(handle.Value)
   if type(config.Callback) == "function" then
     handle:OnChanged(config.Callback)
@@ -1161,17 +1157,17 @@ function Elements.addColorpicker(ctx, parent, id, config)
   swatch.Selectable = false
   swatch.Interactable = false
   local function open()
-    if handle._enabled and Overlay.canInteract(ctx.dialog) then Picker.open(ctx,handle,title.Text) end
+    if handle._enabled and ctx.overlay.canInteract(ctx.dialog) then Picker.open(ctx,handle,title.Text) end
   end
   connectClick(ctx, trigger, open)
   return handle
 end
 
-function Elements.addKeybind(ctx, parent, id, config)
+function Elements.addKeybind(owner, parent, id, config)
   config = config or {}
-  local theme = currentTheme()
+  local theme = owner.theme
   local mode = config.Mode or "Toggle"
-  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
+  local card, title, description, ctx = makeCard(owner, parent, config, Spec.CARD_H)
   title.Size = UDim2.new(1, -134, 0, 18)
   title.TextTruncate = Enum.TextTruncate.AtEnd
   if description then description.Size = UDim2.new(1, -134, 0, 18) end
@@ -1186,7 +1182,9 @@ function Elements.addKeybind(ctx, parent, id, config)
   button.AnchorPoint = Vector2.new(1, 0.5)
   button.Position = UDim2.new(1, -12, 0.5, 0)
   button.Size = UDim2.new(0, 110, 0, 28)
+  button.Size = UDim2.new(button.Size.X.Scale, button.Size.X.Offset, 0, 36)
   button.Parent = card
+  fitSideControls(ctx, card, title, { button })
   corner(button, theme.RadiusTable.Control or 8)
   local handle
   local capturing = false
@@ -1217,7 +1215,7 @@ function Elements.addKeybind(ctx, parent, id, config)
   -- Segurado: o botao fica com a cor de ativo enquanto a tecla esta
   -- pressionada (modo Hold) ou ativada (modo Toggle).
   local function paintHeld()
-    ctx.motion:to(button, { BackgroundColor3 = held and currentTheme().ToggleToggled or currentTheme().Keybind })
+    ctx.motion:to(button, { BackgroundColor3 = held and ctx.theme.ToggleToggled or ctx.theme.Keybind })
   end
   apply(handle.Value)
   local okUis, uis = pcall(function()
@@ -1225,7 +1223,7 @@ function Elements.addKeybind(ctx, parent, id, config)
   end)
   if okUis and uis then
     ctx.lifetime:connect(uis.InputBegan, function(input, gameProcessed)
-      if not handle._enabled or handle._destroyed or not Overlay.canInteract(ctx.dialog) then return end
+      if not handle._enabled or handle._destroyed or not ctx.overlay.canInteract(ctx.dialog) then return end
       if capturing and input.KeyCode == Enum.KeyCode.Escape then
         capturing = false
         apply(handle.Value)
@@ -1269,16 +1267,16 @@ function Elements.addKeybind(ctx, parent, id, config)
     end
   end)
   ctx.paints[#ctx.paints + 1] = function()
-    button.BackgroundColor3 = held and currentTheme().ToggleToggled or currentTheme().Keybind
-    button.TextColor3 = Spec.textColor(button, currentTheme().Text)
+    button.BackgroundColor3 = held and ctx.theme.ToggleToggled or ctx.theme.Keybind
+    button.TextColor3 = Spec.textColor(button, ctx.theme.Text)
   end
   return handle
 end
 
-function Elements.addReadout(ctx, parent, id, config)
+function Elements.addReadout(owner, parent, id, config)
   config = config or {}
-  local theme = currentTheme()
-  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
+  local theme = owner.theme
+  local card, title, description, ctx = makeCard(owner, parent, config, Spec.CARD_H)
   title.Size = UDim2.new(0.45, -24, 0, 18)
   title.TextTruncate = Enum.TextTruncate.AtEnd
   if description then description.Size = UDim2.new(0.45, -24, 0, 18) end
@@ -1327,18 +1325,18 @@ function Elements.addReadout(ctx, parent, id, config)
     return nil
   end
   ctx.paints[#ctx.paints + 1] = function()
-    valueLabel.BackgroundColor3 = currentTheme().Readout
-    valueLabel.TextColor3 = Spec.textColor(valueLabel, currentTheme().Text)
+    valueLabel.BackgroundColor3 = ctx.theme.Readout
+    valueLabel.TextColor3 = Spec.textColor(valueLabel, ctx.theme.Text)
   end
   return handle
 end
 
-function Elements.addProgressBar(ctx, parent, id, config)
+function Elements.addProgressBar(owner, parent, id, config)
   config = config or {}
-  local theme = currentTheme()
+  local theme = owner.theme
   local min = State.clampNumber(config.Min, nil, nil, 0)
   local max = State.clampNumber(config.Max, min, nil, math.max(min, 100))
-  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
+  local card, title, _, ctx = makeCard(owner, parent, config, Spec.CARD_H)
   local bar = Instance.new("Frame")
   bar.Name = "Bar"
   bar.BackgroundColor3 = theme.SliderRail
@@ -1369,20 +1367,20 @@ function Elements.addProgressBar(ctx, parent, id, config)
   end
   apply(handle.Value)
   ctx.paints[#ctx.paints + 1] = function()
-    bar.BackgroundColor3 = currentTheme().SliderRail
-    fill.BackgroundColor3 = currentTheme().ProgressFill
+    bar.BackgroundColor3 = ctx.theme.SliderRail
+    fill.BackgroundColor3 = ctx.theme.ProgressFill
   end
   return handle
 end
 
-function Elements.addButton(ctx, parent, config)
+function Elements.addButton(owner, parent, config)
   config = config or {}
-  local theme = currentTheme()
+  local theme = owner.theme
   if type(config.Callback) ~= "function" then
     warn("[ExodusUi] AddButton precisa de um Callback.")
     return nil
   end
-  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
+  local card, title, description, ctx = makeCard(owner, parent, config, Spec.CARD_H)
   title.Size = UDim2.new(1, -134, 0, 18)
   title.TextTruncate = Enum.TextTruncate.AtEnd
   if description then description.Size = UDim2.new(1, -134, 0, 14) end
@@ -1405,56 +1403,35 @@ function Elements.addButton(ctx, parent, config)
   actionIcon.Size = UDim2.fromOffset(16,16)
   actionIcon.BackgroundTransparency = 1
   actionIcon.Parent = card
-  Assets.createIcon(actionIcon,config.Icon or "exodus.chevron")
+  ctx.assets.createIcon(actionIcon,config.Icon or "exodus.chevron")
   if not config.Icon then actionIcon.Rotation = -90 end
-  local handle = {}
-  handle.Instance = card
-  handle.Kind = "Button"
-  handle._enabled = true
-  handle.Value = nil
-  handle._destroyed = false
-  function handle:GetValue()
-    return nil
+  local callback = config.Callback
+  local handle = newHandle(ctx, nil, "Button", nil, function() return false end, card, title)
+  function handle:SetCallback(fn)
+    if type(fn) ~= "function" or self._destroyed then return false end
+    callback = fn
+    return true
   end
-  function handle:SetValue(_value)
-  end
-  function handle:OnChanged(fn)
-    return handle
-  end
-  function handle:SetTitle(text)
-    title.Text = text or ""
-    button.Text = text or ""
-  end
-  function handle:SetVisible(visible)
-    card.Visible = visible ~= false
-  end
-  function handle:SetEnabled(enabled)
-    handle._enabled = enabled ~= false
-    title.TextTransparency = handle._enabled and 0 or theme.TransparencyTable.Disabled
-    button.Active = handle._enabled
-  end
-  function handle:Destroy()
-    if handle._destroyed then
-      return
-    end
-    handle._destroyed = true
-    pcall(function()
-      card:Destroy()
-    end)
+  function handle:SetIcon(icon)
+    if self._destroyed then return false end
+    for _, child in ipairs(actionIcon:GetChildren()) do child:Destroy() end
+    ctx.assets.createIcon(actionIcon, icon or "exodus.chevron")
+    actionIcon.Rotation = icon and 0 or -90
+    return true
   end
   connectClick(ctx, button, function()
-    if handle._enabled and not handle._destroyed then pcall(config.Callback) end
+    if handle._enabled and ctx.overlay.canInteract(ctx.dialog) then callback() end
   end)
   ctx.paints[#ctx.paints + 1] = function()
-    button.BackgroundColor3 = currentTheme().HeaderButton
-    button.TextColor3 = Spec.textColor(button, currentTheme().Text)
+    button.BackgroundColor3 = ctx.theme.HeaderButton
+    button.TextColor3 = Spec.textColor(button, ctx.theme.Text)
   end
   return handle
 end
 
 function Elements.addLabel(ctx, parent, config)
   config = config or {}
-  local theme = currentTheme()
+  local theme = ctx.theme
   local label = Instance.new("TextLabel")
   label.Name = "Label"
   label.BackgroundTransparency = 1
@@ -1470,225 +1447,95 @@ function Elements.addLabel(ctx, parent, config)
   label.Parent = parent
   ctx = Scope.attach(ctx, label)
   ctx.paints[1] = function()
-    label.TextColor3 = Spec.textColor(label, currentTheme().TextMuted)
-    label.TextTransparency = currentTheme().TransparencyTable.SecondaryText
+    label.TextColor3 = Spec.textColor(label, ctx.theme.TextMuted)
+    label.TextTransparency = ctx.theme.TransparencyTable.SecondaryText
   end
-  local handle = {}
-  handle.Instance = label
-  handle.Kind = "Label"
-  handle.Value = config.Text or ""
-  function handle:GetValue()
-    return handle.Value
+  ctx.motion = Motion.new(ctx.lifetime, ctx.animations)
+  local function apply(value)
+    local text = tostring(value or "")
+    Motion.text(ctx.motion, label, text, theme.TransparencyTable.SecondaryText)
+    return true, text
   end
-  function handle:SetValue(value)
-    handle.Value = tostring(value or "")
-    label.Text = handle.Value
-  end
-  function handle:OnChanged(fn)
-    return handle
-  end
-  function handle:SetTitle(text)
-    handle:SetValue(text)
-  end
-  function handle:SetVisible(visible)
-    label.Visible = visible ~= false
-  end
-  function handle:SetEnabled(_enabled)
-  end
-  function handle:Destroy()
-    pcall(function()
-      label:Destroy()
-    end)
-  end
+  local handle = newHandle(ctx, nil, "Label", label.Text, apply, label)
+  handle.SetTitle = handle.SetValue
   return handle
 end
 
-function Elements.addParagraph(ctx, parent, config)
+local function addContent(owner, parent, config, kind)
   config = config or {}
-  local theme = currentTheme()
-  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
+  local theme = owner.theme
+  local card, title, _, ctx = makeCard(owner, parent, config, Spec.CARD_H)
+  card:SetAttribute("ManagesExpandContent", true)
   local body = Instance.new("TextLabel")
   body.Name = "Content"
   body.BackgroundTransparency = 1
   body.Text = config.Content or ""
-  body.TextColor3 = Spec.textColor(body, theme.TextMuted)
-  body.TextTransparency = theme.TransparencyTable.SecondaryText
-  body.Font = Enum.Font.Gotham
-  body.TextSize = 12
   body.TextXAlignment = Enum.TextXAlignment.Left
   body.TextYAlignment = Enum.TextYAlignment.Top
   body.TextWrapped = true
   body.AutomaticSize = Enum.AutomaticSize.Y
-  body.Position = UDim2.fromOffset(12, 26)
-  body.Size = UDim2.new(1, -24, 0, 30)
+  body.Font = Enum.Font.Gotham
+  body.TextSize = Spec.TEXT.body
   body.Parent = card
-  ctx.paints[1] = function()
-    body.TextColor3 = Spec.textColor(body, currentTheme().TextMuted)
-    body.TextTransparency = currentTheme().TransparencyTable.SecondaryText
+  local icon = Instance.new("Frame")
+  icon.Name = "IconHolder"
+  icon.BackgroundTransparency = 1
+  icon.AnchorPoint = Vector2.new(1, 0)
+  icon.Position = UDim2.new(1, -12, 0, 8)
+  icon.Size = UDim2.fromOffset(18, 18)
+  icon.Parent = card
+
+  if kind == "Alert" then
+    local level = config.Type or "info"
+    card:SetAttribute("ExodusAlert", level)
+    card.BackgroundColor3 = level == "warn" and theme.Warning or (level == "error" and theme.Error or theme.ToastInfo)
+    card.BackgroundTransparency = .85
   end
-  local handle = {}
-  handle.Instance = card
-  handle.Kind = "Paragraph"
-  handle.Value = config.Content or ""
-  function handle:GetValue()
-    return handle.Value
+  local function paint()
+    body.TextColor3 = Spec.textColor(body, theme.TextMuted)
+    body.TextTransparency = theme.TransparencyTable.BodyText
   end
-  function handle:SetValue(value)
-    handle.Value = tostring(value or "")
-    body.Text = handle.Value
+  ctx.paints[1] = paint
+  paint()
+
+  local function flow(bottom)
+    local inset = card:GetAttribute("ExpandInset") or 0
+    body.Position = UDim2.fromOffset(12 + inset, bottom + 6)
+    body.Size = UDim2.new(1, -(24 + inset), 0, 14)
+    local measured = body.TextBounds and body.TextBounds.Y or 0
+    card.Size = UDim2.new(card.Size.X.Scale, card.Size.X.Offset, 0, bottom + 15 + math.max(14, measured))
   end
-  function handle:OnChanged(fn)
-    return handle
+  local lastBottom
+  ctx.flowBelow(function(bottom)
+    lastBottom = bottom
+    flow(bottom)
+  end)
+  ctx.lifetime:connect(body:GetPropertyChangedSignal("TextBounds"), function() flow(lastBottom) end)
+  local function apply(value)
+    local text = tostring(value or "")
+    Motion.text(ctx.motion, body, text, theme.TransparencyTable.BodyText)
+    return true, text
   end
-  function handle:SetTitle(text)
-    title.Text = text or ""
+  local handle = newHandle(ctx, nil, kind, body.Text, apply, card, title)
+  function handle:SetIcon(name)
+    if self._destroyed or (name ~= nil and type(name) ~= "string") then return false end
+    for _, child in ipairs(icon:GetChildren()) do child:Destroy() end
+    icon.Visible = name ~= nil
+    local inset = card:GetAttribute("ExpandInset") or 0
+    title.Size = UDim2.new(1, -(24 + inset + (name and 24 or 0)), 0, 18)
+    if name then ctx.assets.createIcon(icon, name) end
+    return true
   end
-  function handle:SetVisible(visible)
-    card.Visible = visible ~= false
-  end
-  function handle:SetEnabled(_enabled)
-  end
-  function handle:Destroy()
-    pcall(function()
-      card:Destroy()
-    end)
-  end
-  ctx.paints[#ctx.paints + 1] = function()
-    body.TextColor3 = Spec.textColor(body, currentTheme().TextMuted)
-  end
+  handle:SetIcon(config.Icon)
   return handle
 end
 
-function Elements.addDisplay(ctx, parent, config)
-  config = config or {}
-  local theme = currentTheme()
-  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
-  local body = Instance.new("TextLabel")
-  body.Name = "Content"
-  body.BackgroundTransparency = 1
-  body.Text = config.Content or ""
-  body.TextColor3 = Spec.textColor(body, theme.TextMuted)
-  body.TextTransparency = theme.TransparencyTable.SecondaryText
-  body.Font = Enum.Font.Gotham
-  body.TextSize = 12
-  body.TextXAlignment = Enum.TextXAlignment.Left
-  body.TextYAlignment = Enum.TextYAlignment.Top
-  body.TextWrapped = true
-  body.AutomaticSize = Enum.AutomaticSize.Y
-  body.Position = UDim2.fromOffset(12, 26)
-  body.Size = UDim2.new(1, -24, 0, 30)
-  body.Parent = card
-  ctx.paints[1] = function()
-    body.TextColor3 = Spec.textColor(body, currentTheme().TextMuted)
-    body.TextTransparency = currentTheme().TransparencyTable.SecondaryText
-  end
-  if config.Icon then
-    local holder = Instance.new("Frame")
-    holder.Name = "IconHolder"
-    holder.BackgroundTransparency = 1
-    holder.AnchorPoint = Vector2.new(1, 0)
-    holder.Position = UDim2.new(1, -12, 0, 8)
-    holder.Size = UDim2.fromOffset(18, 18)
-    holder.Parent = card
-    Assets.createIcon(holder, config.Icon)
-  end
-  local handle = {}
-  handle.Instance = card
-  handle.Kind = "Display"
-  handle.Value = config.Content or ""
-  function handle:GetValue()
-    return handle.Value
-  end
-  function handle:SetValue(value)
-    handle.Value = tostring(value or "")
-    body.Text = handle.Value
-  end
-  function handle:OnChanged(fn)
-    return handle
-  end
-  function handle:SetTitle(text)
-    title.Text = text or ""
-  end
-  function handle:SetVisible(visible)
-    card.Visible = visible ~= false
-  end
-  function handle:SetEnabled(_enabled)
-  end
-  function handle:Destroy()
-    pcall(function()
-      card:Destroy()
-    end)
-  end
-  ctx.paints[#ctx.paints + 1] = function()
-    body.TextColor3 = Spec.textColor(body, currentTheme().TextMuted)
-  end
-  return handle
-end
-
-function Elements.addAlert(ctx, parent, config)
-  config = config or {}
-  local theme = currentTheme()
-  local alertType = config.Type or "info"
-  local alertColor = alertType == "warn" and theme.Warning
-    or (alertType == "error" and theme.Error or theme.ToastInfo)
-  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
-  card:SetAttribute("ExodusAlert", alertType)
-  card.BackgroundColor3 = alertColor
-  card.BackgroundTransparency = 0.85
-  local body = Instance.new("TextLabel")
-  body.Name = "Content"
-  body.BackgroundTransparency = 1
-  body.Text = config.Content or ""
-  body.TextColor3 = Spec.textColor(body, theme.TextMuted)
-  body.TextTransparency = theme.TransparencyTable.SecondaryText
-  body.Font = Enum.Font.Gotham
-  body.TextSize = 12
-  body.TextXAlignment = Enum.TextXAlignment.Left
-  body.TextYAlignment = Enum.TextYAlignment.Top
-  body.TextWrapped = true
-  body.AutomaticSize = Enum.AutomaticSize.Y
-  body.Position = UDim2.fromOffset(12, 26)
-  body.Size = UDim2.new(1, -24, 0, 30)
-  body.Parent = card
-  ctx.paints[1] = function()
-    body.TextColor3 = Spec.textColor(body, currentTheme().TextMuted)
-    body.TextTransparency = currentTheme().TransparencyTable.SecondaryText
-  end
-  local handle = {}
-  handle.Instance = card
-  handle.Kind = "Alert"
-  handle.Value = config.Content or ""
-  function handle:GetValue()
-    return handle.Value
-  end
-  function handle:SetValue(value)
-    handle.Value = tostring(value or "")
-    body.Text = handle.Value
-  end
-  function handle:OnChanged(fn)
-    return handle
-  end
-  function handle:SetTitle(text)
-    title.Text = text or ""
-  end
-  function handle:SetVisible(visible)
-    card.Visible = visible ~= false
-  end
-  function handle:SetEnabled(_enabled)
-  end
-  function handle:Destroy()
-    pcall(function()
-      card:Destroy()
-    end)
-  end
-  ctx.paints[#ctx.paints + 1] = function()
-    body.TextColor3 = Spec.textColor(body, currentTheme().TextMuted)
-  end
-  return handle
-end
+function Elements.addParagraph(ctx, parent, config) return addContent(ctx, parent, config, "Paragraph") end
+function Elements.addDisplay(ctx, parent, config) return addContent(ctx, parent, config, "Display") end
+function Elements.addAlert(ctx, parent, config) return addContent(ctx, parent, config, "Alert") end
 
 function Elements.addDivider(ctx, parent)
-  local theme = currentTheme()
+  local theme = ctx.theme
   local line = Instance.new("Frame")
   line.Name = "Divider"
   line.BackgroundColor3 = theme.Divider
@@ -1698,8 +1545,8 @@ function Elements.addDivider(ctx, parent)
   line.Parent = parent
   ctx = Scope.attach(ctx, line)
   ctx.paints[1] = function()
-    line.BackgroundColor3 = currentTheme().Divider
-    line.BackgroundTransparency = line:FindFirstChild("Expand") and 1 or currentTheme().TransparencyTable.Divider
+    line.BackgroundColor3 = ctx.theme.Divider
+    line.BackgroundTransparency = line:FindFirstChild("Expand") and 1 or ctx.theme.TransparencyTable.Divider
   end
   local handle = {}
   handle.Instance = line
@@ -1735,38 +1582,28 @@ function Elements.addCheckbox(ctx, parent, id, config)
   handle.Kind = "Checkbox"
   local track = handle.Instance:FindFirstChild("Track")
   track.Size = UDim2.fromOffset(22, 22)
-  track:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, Theme.current.RadiusTable.Control)
+  track:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, ctx.theme.RadiusTable.Control)
   track:FindFirstChild("Thumb").Visible = false
-  local mark = Instance.new("TextLabel")
+  local mark = ctx.assets.createIcon(track, "exodus.check", {
+    Size = UDim2.fromOffset(15, 15), ImageColor3 = ctx.theme.Checkmark,
+  })
   mark.Name = "Checkmark"
-  mark.BackgroundTransparency = 1
-  mark.Text = "✓"
-  mark.TextSize = 16
-  mark.TextColor3 = Spec.textColor(mark, Theme.current.Checkmark)
-  mark.Size = UDim2.fromScale(1, 1)
-  mark.TextTransparency = handle.Value and 0 or 1
-  mark.Parent = track
+  mark.Visible = handle.Value
   local scoped = Scope.attach(ctx, handle.Instance)
-  scoped.paints[1] = function() mark.TextColor3 = Spec.textColor(mark, Theme.current.Checkmark) end
+  scoped.paints[1] = function() ctx.assets.tint(mark, ctx.theme.Checkmark) end
   local motion = Motion.new(scoped.lifetime, ctx.animations)
-  local markScale = Instance.new("UIScale")
-  markScale.Scale = handle.Value and 1 or 0.75
-  markScale.Parent = mark
-  handle:OnChanged(function(value)
-    motion:to(mark, { TextTransparency = value and 0 or 1 })
-    motion:to(markScale, { Scale = value and 1 or 0.75 })
-  end)
+  handle:OnChanged(function(value) Motion.reveal(motion, mark, value) end)
   return handle
 end
 
 -- Exibe uma imagem (asset registrado ou rbxassetid://...) dentro de um
 -- card, com titulo opcional. Sem estado: nao entra em ExodusUi.Options.
-function Elements.addImage(ctx, parent, config)
+function Elements.addImage(owner, parent, config)
   config = config or {}
   local size = config.Size
   if typeof(size) ~= "UDim2" then size = UDim2.fromOffset(120, 120) end
   local height = Spec.CARD_H + size.Y.Offset
-  local card, title, description, ctx = makeCard(ctx, parent, config, height)
+  local card, title, description, ctx = makeCard(owner, parent, config, height)
   local holder = Instance.new("Frame")
   holder.Name = "Image"
   holder.BackgroundTransparency = 1
@@ -1776,54 +1613,36 @@ function Elements.addImage(ctx, parent, config)
   holder.Size = size
   holder.Parent = card
   local function applyImage(value)
+    if value ~= nil and type(value) ~= "string" then return false end
     for _, child in ipairs(holder:GetChildren()) do child:Destroy() end
-    if type(value) ~= "string" or value == "" then return end
-    if Assets.isRegistered(value) then
-      -- Asset registrado: createIcon resolve e respeita Recolorable (so
-      -- branco vira AccentLight; asset colorido nunca e tingido).
-      Assets.createIcon(holder, value, { Size = UDim2.fromScale(1, 1) })
-    else
-      local image = Instance.new("ImageLabel")
-      image.Name = "Icon"
-      image.BackgroundTransparency = 1
-      image.BorderSizePixel = 0
-      image.Image = value
-      image.ScaleType = Enum.ScaleType.Fit
-      image.Size = UDim2.fromScale(1, 1)
-      image.Parent = holder
+    if value and value ~= "" then
+      ctx.assets.createIcon(holder, value, { Animate = config.Animate ~= false and ctx.animations })
     end
+    return true, value or ""
   end
+  local textBottom = 0
+  local function imageSize()
+    local mediaHeight = math.max(1, size.Y.Offset + size.Y.Scale * ctx.gui.AbsoluteSize.Y)
+    holder.Size = UDim2.new(size.X.Scale, size.X.Offset, 0, mediaHeight)
+    holder.Position = UDim2.new(.5, 0, 0, textBottom + 8)
+    card.Size = UDim2.new(card.Size.X.Scale, card.Size.X.Offset, 0, textBottom + mediaHeight + 16)
+  end
+  ctx.flowBelow(function(bottom)
+    textBottom = bottom
+    imageSize()
+  end)
+  ctx.lifetime:connect(ctx.gui:GetPropertyChangedSignal("AbsoluteSize"), imageSize)
+  local widthLimit = Instance.new("UISizeConstraint")
+  widthLimit.Parent = holder
+  local function constrain()
+    widthLimit.MaxSize = Vector2.new(math.max(1, card.AbsoluteSize.X - 24), math.huge)
+  end
+  ctx.lifetime:connect(card:GetPropertyChangedSignal("AbsoluteSize"), constrain)
+  constrain()
   applyImage(config.Image)
-  local handle = {}
-  handle.Instance = card
-  handle.Kind = "Image"
-  handle.Value = config.Image or ""
-  function handle:GetValue()
-    return handle.Value
-  end
-  function handle:SetValue(value)
-    handle.Value = tostring(value or "")
-    applyImage(handle.Value)
-  end
-  function handle:SetImage(imageValue)
-    handle:SetValue(imageValue)
-  end
-  function handle:OnChanged(fn)
-    return handle
-  end
-  function handle:SetTitle(text)
-    title.Text = text or ""
-  end
-  function handle:SetVisible(visible)
-    card.Visible = visible ~= false
-  end
-  function handle:SetEnabled(_enabled)
-  end
-  function handle:Destroy()
-    pcall(function()
-      card:Destroy()
-    end)
-  end
+  local handle = newHandle(ctx, nil, "Image", config.Image or "", applyImage, card, title)
+  handle.SetImage = handle.SetValue
+  handle.SetIcon = handle.SetValue
   return handle
 end
 
@@ -1872,41 +1691,44 @@ end
 
 -- Number entry plus deterministic +/- steps; no per-frame repeat loop.
 function Elements.addStepper(ctx, parent, id, config)
-  config = config or {}
-  local handle = Elements.addNumber(ctx, parent, id, config)
+  config = table.clone(config or {})
+  config._Stepper = true
+  local handle, scoped, title, box = Elements.addNumber(ctx, parent, id, config)
   if not handle then return nil end
   handle.Kind = "Stepper"
   local card = handle.Instance
-  local scoped = Scope.attach(ctx, card)
-  local box = card:FindFirstChild("Number")
   -- Respiro de 8px entre os botoes e o campo: menos (-138..-110),
   -- campo (-102..-48), mais (-40..-12).
   box.Position = UDim2.new(1, -48, 0.5, 0)
-  box.Size = UDim2.fromOffset(54, 28)
+  box.Size = UDim2.fromOffset(54, 36)
   box.TextXAlignment = Enum.TextXAlignment.Center
   card:FindFirstChild("Title").Size = UDim2.new(1, -156, 0, 18)
+  local positionControls = { box }
   local step = State.clampNumber(config.Step, 0.001, nil, 1)
   for index, delta in ipairs({ -step, step }) do
     local button = Instance.new("TextButton")
     button.Name = index == 1 and "Decrease" or "Increase"
-    button.Text = index == 1 and "−" or "+"
+    button.Text = ""
     button.TextSize = 16
-    button.TextColor3 = Spec.textColor(button, Theme.current.Text)
-    button.BackgroundColor3 = Theme.current.HeaderButton
+    button.TextColor3 = Spec.textColor(button, ctx.theme.Text)
+    button.BackgroundColor3 = ctx.theme.HeaderButton
     button.BorderSizePixel = 0
     button.AnchorPoint = Vector2.new(1, 0.5)
     button.Position = UDim2.new(1, index == 1 and -110 or -12, 0.5, 0)
-    button.Size = UDim2.fromOffset(28, 28)
+    button.Size = UDim2.fromOffset(28, 36)
+    ctx.assets.createIcon(button, index == 1 and "exodus.minimize" or "exodus.plus", { Size = UDim2.fromOffset(14, 14) })
     button.Parent = card
-    corner(button, Theme.current.RadiusTable.Control)
+    positionControls[#positionControls + 1] = button
+    corner(button, ctx.theme.RadiusTable.Control)
     connectClick(scoped, button, function()
       if handle._enabled then handle:SetValue(handle.Value + delta) end
     end)
     scoped.paints[1] = function()
-      button.TextColor3 = Spec.textColor(button, Theme.current.Text)
-      button.BackgroundColor3 = Theme.current.HeaderButton
+      button.TextColor3 = Spec.textColor(button, ctx.theme.Text)
+      button.BackgroundColor3 = ctx.theme.HeaderButton
     end
   end
+  fitSideControls(scoped, card, title, positionControls)
   return handle
 end
 

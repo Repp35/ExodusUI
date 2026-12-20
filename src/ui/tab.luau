@@ -2,47 +2,26 @@
 -- Tab, Section, Group e Row da ExodusUi.
 -- Tab cria o botao da nav + a pagina. Section/Group/Row agrupam elementos.
 
-local Theme = require(script.Parent.Parent.theme.theme)
-local Assets = require(script.Parent.Parent.theme.assets)
 local Spec = require(script.Parent.Parent.foundation.spec)
 local Elements = require(script.Parent.elements)
 
 local Scope = require(script.Parent.Parent.core.scope)
 
 local Motion = require(script.Parent.Parent.core.motion)
+local Layout = require(script.Parent.layout)
+local Controls = require(script.Parent.controls)
 local Tab = {}
 
-local function stack(root)
-  local layout = Instance.new("UIListLayout")
-  layout.SortOrder = Enum.SortOrder.LayoutOrder
-  layout.Padding = UDim.new(0, Spec.CARD_GAP)
-  layout.Parent = root
-end
-
-local function corner(parent, radius)
-  local c = Instance.new("UICorner")
-  c.CornerRadius = UDim.new(0, radius or 8)
-  c.Parent = parent
-  return c
-end
-
-local function stroke(parent, color)
-  return Motion.outline(parent, color or Theme.current.Outline)
-end
-
--- Container com lista vertical de elementos.
-local function makeContainer(parent, fade)
-  local container = Instance.new(fade and "CanvasGroup" or "Frame")
+local function makeContainer(parent, inset)
+  local container = Instance.new("Frame")
   container.Name = "Container"
   container.LayoutOrder = 1
   container.BackgroundTransparency = 1
   container.AutomaticSize = Enum.AutomaticSize.Y
   container.Size = UDim2.new(1, 0, 0, 0)
+  Layout.stack(container)
+  if inset then Layout.padding(container, Spec.BRANCH_INSET, Spec.BRANCH_PADDING) end
   container.Parent = parent
-  local layout = Instance.new("UIListLayout")
-  layout.SortOrder = Enum.SortOrder.LayoutOrder
-  layout.Padding = UDim.new(0, Spec.CARD_GAP)
-  layout.Parent = container
   return container
 end
 
@@ -50,87 +29,43 @@ end
 local function makeAdder(ctx, parent)
   local adder = {}
   local order = 0
-  local unfiltered = setmetatable({}, { __mode = "k" })
-  function adder:AddCheckbox(id, config)
-    return Elements.addCheckbox(ctx, parent, id, config)
+  local entries = {}
+  local query = ""
+  local theme = ctx.theme
+  local visibilityMotion = Motion.new(ctx.lifetime, ctx.animations)
+  local function onScreen(instance)
+    local node = instance
+    while node and node:IsA("GuiObject") do
+      if not node.Visible then return false end
+      node = node.Parent
+    end
+    return true
   end
-  function adder:AddStepper(id, config)
-    return Elements.addStepper(ctx, parent, id, config)
-  end
-  function adder:SetFilter(query)
-    query = string.lower(tostring(query or ""))
-    for _, child in ipairs(parent:GetChildren()) do
-      if child:IsA("GuiObject") then
-        local title = (child:FindFirstChild("Card") or child):FindFirstChild("Title")
-        if title and title:IsA("TextLabel") then
-          if unfiltered[child] == nil then unfiltered[child] = child.Visible end
-          child.Visible = unfiltered[child] and (query == "" or string.find(string.lower(title.Text), query, 1, true) ~= nil)
-          if query == "" then unfiltered[child] = nil end
-        end
-      end
+  local function applyFilter(entry, animated)
+    if entry.Removing then return end
+    local matches = query == "" or not entry.Title or entry.Title.Text:lower():find(query, 1, true) ~= nil
+    local show = entry.Visible and matches
+    if show == entry.Target then return end
+    entry.Target = show
+    if entry.Root.Visible ~= show or entry.Root:FindFirstChild("Reveal") then
+      Motion.reveal(visibilityMotion, entry.Root, show, nil, not animated or not onScreen(entry.Root.Parent))
     end
   end
-  function adder:AddToggle(id, config)
-    return Elements.addToggle(ctx, parent, id, config)
+  function adder:SetFilter(text)
+    query = string.lower(tostring(text or ""))
+    for _, entry in pairs(entries) do applyFilter(entry) end
   end
-  function adder:AddSlider(id, config)
-    return Elements.addSlider(ctx, parent, id, config)
-  end
-  function adder:AddInput(id, config)
-    return Elements.addInput(ctx, parent, id, config)
-  end
-  function adder:AddNumber(id, config)
-    return Elements.addNumber(ctx, parent, id, config)
-  end
-  function adder:AddDropdown(id, config)
-    return Elements.addDropdown(ctx, parent, id, config)
-  end
-  function adder:AddSegmented(id, config)
-    return Elements.addSegmented(ctx, parent, id, config)
-  end
-  function adder:AddRateSelector(id, config)
-    return Elements.addRateSelector(ctx, parent, id, config)
-  end
-  function adder:AddRate(id, config)
-    return Elements.addRate(ctx, parent, id, config)
-  end
-  function adder:AddColorpicker(id, config)
-    return Elements.addColorpicker(ctx, parent, id, config)
-  end
-  function adder:AddKeybind(id, config)
-    return Elements.addKeybind(ctx, parent, id, config)
-  end
-  function adder:AddReadout(id, config)
-    return Elements.addReadout(ctx, parent, id, config)
-  end
-  function adder:AddProgressBar(id, config)
-    return Elements.addProgressBar(ctx, parent, id, config)
-  end
-  function adder:AddButton(config)
-    return Elements.addButton(ctx, parent, config)
-  end
-  function adder:AddLabel(config)
-    return Elements.addLabel(ctx, parent, config)
-  end
-  function adder:AddParagraph(config)
-    return Elements.addParagraph(ctx, parent, config)
-  end
-  function adder:AddDisplay(config)
-    return Elements.addDisplay(ctx, parent, config)
-  end
-  function adder:AddAlert(config)
-    return Elements.addAlert(ctx, parent, config)
-  end
-  function adder:AddDivider()
-    return Elements.addDivider(ctx, parent)
-  end
-  function adder:AddImage(config)
-    return Elements.addImage(ctx, parent, config)
-  end
-  function adder:AddSpacer(config)
-    return Elements.addSpacer(ctx, parent, config)
+
+  for _, kind in ipairs({
+    "Checkbox", "Stepper", "Toggle", "Slider", "Input", "Number", "Dropdown", "Segmented", "RateSelector",
+    "Rate", "Colorpicker", "Keybind", "Readout", "ProgressBar", "Button", "Label", "Paragraph",
+    "Display", "Alert", "Divider", "Image", "Spacer",
+  }) do
+    local create = Elements["add" .. kind]
+    adder["Add" .. kind] = function(_, ...) return create(ctx, parent, ...) end
   end
   function adder:AddRow()
+    if ctx.lifetime._destroyed then return nil end
     local row = Tab.createRow(ctx, parent)
     order += 1
     row.Instance.LayoutOrder = order
@@ -150,16 +85,16 @@ local function makeAdder(ctx, parent)
   function adder:AddPair()
     local pair = Instance.new("Frame")
     pair.Name = "Pair"
-    pair.BackgroundColor3 = Theme.current.Element
-    pair.BackgroundTransparency = Theme.current.TransparencyTable.Element or 0.1
+    pair.BackgroundColor3 = theme.Element
+    pair.BackgroundTransparency = theme.TransparencyTable.Element or 0.1
     pair.BorderSizePixel = 0
     pair.AutomaticSize = Enum.AutomaticSize.Y
     local inRow = false
     pcall(function() inRow = parent:GetAttribute("InRow") == true end)
     pair.Size = inRow and UDim2.new(0.5, -4, 0, 0) or UDim2.new(1, 0, 0, 0)
     pair.Parent = parent
-    corner(pair, Theme.current.RadiusTable.Card or 10)
-    stroke(pair)
+    Controls.corner(pair, theme.RadiusTable.Card)
+    Motion.outline(pair, theme.Outline)
     local function slot(anchorX, offsetX)
       local frame = Instance.new("Frame")
       frame.Name = "Slot"
@@ -171,10 +106,23 @@ local function makeAdder(ctx, parent)
       return frame
     end
     -- Dentro do par, os componentes nao tem contorno proprio.
-    local slotCtx = table.clone(ctx)
+    local slotCtx = Scope.attach(ctx, pair)
     slotCtx.noCardOutline = true
-    local left = makeAdder(slotCtx, slot(0, 0))
-    local right = makeAdder(slotCtx, slot(0.5, 3))
+    local leftSlot, rightSlot = slot(0, 0), slot(.5, 3)
+    leftSlot.LayoutOrder, rightSlot.LayoutOrder = 1, 2
+    Layout.stack(leftSlot)
+    Layout.stack(rightSlot)
+    local stacking = Layout.stack(pair)
+    local function flow()
+      local compact = pair.AbsoluteSize.X < 420
+      stacking.FillDirection = compact and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
+      local width = compact and UDim2.fromScale(1, 0) or UDim2.new(.5, -3, 0, 0)
+      leftSlot.Size, rightSlot.Size = width, width
+    end
+    slotCtx.lifetime:connect(pair:GetPropertyChangedSignal("AbsoluteSize"), flow)
+    flow()
+    local left = makeAdder(slotCtx, leftSlot)
+    local right = makeAdder(slotCtx, rightSlot)
     local handle = { Instance = pair, Left = left, Right = right }
     function handle:Destroy() pcall(function() pair:Destroy() end) end
     return handle
@@ -185,13 +133,56 @@ local function makeAdder(ctx, parent)
     adder[name] = function(self,...)
       if ctx.lifetime._destroyed then return nil end
       local args = table.pack(...)
+      local options = args.n == 2 and args[2] or nil
+      if options ~= nil and type(options) ~= "table" then
+        warn("[ExodusUi] Configuração inválida em " .. name)
+        return nil
+      end
       local handle = create(self,...)
       if not handle then return nil end
       local card = handle.Instance
       order += 1
       card.LayoutOrder = order
       local title = card:FindFirstChild("Title")
-      if title and not card:FindFirstChild("Description") and card.Size.Y.Offset == Spec.CARD_H
+      local entry = { Root = card, Visible = card.Visible, Target = card.Visible, Title = title }
+      entries[card] = entry
+      card.Destroying:Connect(function() entries[card] = nil end)
+      function handle:SetOrder(nextOrder)
+        if type(nextOrder) ~= "number" or not (math.abs(nextOrder) < math.huge) or not card.Parent then return false end
+        entry.Root.LayoutOrder = math.floor(nextOrder)
+        return true
+      end
+      function handle:SetVisible(show)
+        if not card.Parent then return end
+        entry.Visible = show ~= false
+        applyFilter(entry, true)
+      end
+      function handle:Remove()
+        if entry.Removing or not card.Parent then return end
+        entry.Removing = true
+        if onScreen(entry.Root) then
+          Motion.reveal(visibilityMotion, entry.Root, false, function() self:Destroy() end)
+        else
+          self:Destroy()
+        end
+      end
+      local setTitle = handle.SetTitle
+      if setTitle then
+        function handle:SetTitle(text)
+          if not card.Parent then return false end
+          local result = setTitle(self, text)
+          applyFilter(entry)
+          return result
+        end
+      end
+      applyFilter(entry)
+      if card:IsA("Frame") and card.BackgroundTransparency < 1 and onScreen(card) then
+        local resting = card.BackgroundTransparency
+        visibilityMotion:to(card, { BackgroundTransparency = math.min(1, resting + .22) }, 0)
+        visibilityMotion:to(card, { BackgroundTransparency = resting }, Motion.Duration.Control)
+      end
+      local description = card:FindFirstChild("Description")
+      if title and (not description or not description.Visible) and card.Size.Y.Offset == Spec.CARD_H
         and not card:FindFirstChild("Content") and not card:FindFirstChild("Bar") then
         title.Position = UDim2.fromOffset(12,13)
       end
@@ -203,8 +194,7 @@ local function makeAdder(ctx, parent)
         if config.TitleColor then handle:SetTextColor(config.TitleColor, "Title") end
         if config.DescriptionColor then handle:SetTextColor(config.DescriptionColor, "Description") end
       end
-      local expanded = false
-      local folded, inline, combined, wrapper, branch, motion
+      local folded, inline, combined, wrapper, branch, expansion
       local function ensureWrapper()
         if wrapper then return end
         wrapper = Instance.new("Frame")
@@ -214,14 +204,15 @@ local function makeAdder(ctx, parent)
         wrapper.Size = UDim2.new(card.Size.X.Scale, card.Size.X.Offset, 0, 0)
         wrapper.Visible = card.Visible
         wrapper.LayoutOrder = card.LayoutOrder
-        stack(wrapper)
+        Layout.stack(wrapper)
         wrapper.Parent = parent
         card.Size = UDim2.new(1, 0, card.Size.Y.Scale, card.Size.Y.Offset)
         card.LayoutOrder = 0
         card.Visible = true
         card.Parent = wrapper
         branch = Scope.attach(ctx, wrapper)
-        motion = Motion.new(branch.lifetime, ctx.animations)
+        entry.Root = wrapper
+        entry.Target = nil
         branch.lifetime:connect(card.Destroying, function() if wrapper.Parent then wrapper:Destroy() end end)
         local destroy = handle.Destroy
         function handle:Destroy()
@@ -229,38 +220,25 @@ local function makeAdder(ctx, parent)
           destroy(self)
           wrapper:Destroy()
         end
-        function handle:SetVisible(show) Motion.reveal(motion, wrapper, show ~= false) end
+        applyFilter(entry)
       end
-      local function childContainer(alwaysVisible, parents)
-        local body = makeContainer(wrapper, not alwaysVisible and ctx.animations)
-        body.Name = alwaysVisible and "InlineChildren" or "Children"
-        body.LayoutOrder = alwaysVisible and 4 or 3
-        body.Visible = alwaysVisible
-        local indent = Instance.new("UIPadding")
-        indent.PaddingLeft = UDim.new(0, 18)
-        indent.PaddingRight = UDim.new(0, 18)
-        -- Sem margem extra no fim: o gap entre o ultimo filho e o
-        -- proximo componente e o CARD_GAP do layout da secao, igual ao
-        -- gap entre quaisquer dois componentes.
-        indent.PaddingTop = UDim.new(0, 0)
-        indent.PaddingBottom = UDim.new(0, 0)
-        indent.Parent = body
-        -- Filhos de verdade (os de dentro, abertos pelo `^`): quando o
-        -- pai e trancado, eles trancam junto. Os sempre-visiveis podem
-        -- pertencer a mais de um pai e ficam como estao.
+      local function childContainer(alwaysVisible, parents, body)
+        body = body or makeContainer(wrapper, true)
+        if alwaysVisible then
+          body.Name = "InlineChildren"
+          body.LayoutOrder = 4
+        end
         local containerHandles = {}
-        local childCtx = table.clone(branch)
-        -- Filhos nao tem contorno proprio: o contorno do pai (o bloco
-        -- combinado) ja cobre. Vale para o dobravel e o sempre visivel.
+        local childCtx = Scope.attach(branch, body)
         childCtx.noCardOutline = true
         if not alwaysVisible then
-          childCtx.registerCallback = function(childHandle)
-            containerHandles[#containerHandles + 1] = childHandle
-            if handle._locked then
-              childHandle._lockedByParent = true
-              childHandle:SetLocked(true)
-            end
+          childCtx.registerCallback = function(childHandle, life)
+            containerHandles[childHandle] = true
+            life:onDestroy(function() containerHandles[childHandle] = nil end)
+            if handle._locked then childHandle:_setParentLocked(true) end
           end
+        else
+          childCtx.registerCallback = nil
         end
         local children = makeAdder(childCtx, body)
         children._handles = containerHandles
@@ -285,26 +263,27 @@ local function makeAdder(ctx, parent)
       local function ensureCombined(withSeam)
         if not combinedStyled then
           combinedStyled = true
-          wrapper.BackgroundColor3 = Theme.current.Element
-          wrapper.BackgroundTransparency = Theme.current.TransparencyTable.Element
-          corner(wrapper, Theme.current.RadiusTable.Card)
+          wrapper.BackgroundColor3 = theme.Element
+          wrapper.BackgroundTransparency = theme.TransparencyTable.Element
+          Controls.corner(wrapper, theme.RadiusTable.Card)
           -- Dentro de um par (ou outro container sem contorno), o
           -- contorno do cartao combinado ja cobre: o wrapper nao ganha
           -- contorno proprio.
           local edge
-          if not ctx.noCardOutline then edge = stroke(wrapper) end
+          if not ctx.noCardOutline then edge = Motion.outline(wrapper, theme.Outline) end
           branch.paints[1] = function()
             local locked = card:GetAttribute("Locked") == true
-            wrapper.BackgroundColor3 = Theme.current.Element
-            wrapper.BackgroundTransparency = Theme.current.TransparencyTable.Element
+            wrapper.BackgroundColor3 = theme.Element
+            wrapper.BackgroundTransparency = theme.TransparencyTable.Element
             if edge then
-              edge.Color = Theme.current.Outline
+              edge.Color = theme.Outline
               edge.Transparency = locked and 0.75 or 0.46
             end
             card.BackgroundTransparency = 1
             local cardEdge = card:FindFirstChildOfClass("UIStroke")
             if cardEdge then cardEdge.Transparency = 1 end
           end
+          wrapper:SetAttribute("NoOutline", ctx.noCardOutline == true)
           card:SetAttribute("CombinedCard", true)
           card.BackgroundTransparency = 1
           local cardEdge = card:FindFirstChildOfClass("UIStroke")
@@ -314,8 +293,8 @@ local function makeAdder(ctx, parent)
           combinedSeam = true
           local seam = Instance.new("Frame")
           seam.Name = "InlineDivider"
-          seam.BackgroundColor3 = Theme.current.Divider
-          seam.BackgroundTransparency = Theme.current.TransparencyTable.Divider
+          seam.BackgroundColor3 = theme.Divider
+          seam.BackgroundTransparency = theme.TransparencyTable.Divider
           seam.BorderSizePixel = 0
           seam.LayoutOrder = 1
           seam.Size = UDim2.new(1, 0, 0, 1)
@@ -332,7 +311,7 @@ local function makeAdder(ctx, parent)
         combined.Instance.LayoutOrder = 2
         return combined
       end
-      function handle:IsExpanded() return expanded end
+      function handle:IsExpanded() return expansion ~= nil and expansion:IsOpen() end
       function handle:AddChildren(options)
         if not card.Parent then return nil end
         options = options or {}
@@ -348,98 +327,37 @@ local function makeAdder(ctx, parent)
         end
         ensureCombined(false)
         if folded then return folded end
-        local life = branch.lifetime
-        local arrow = Instance.new("TextButton")
-        arrow.Name = "Expand"
-        arrow.Text = ""
-        arrow.BackgroundTransparency = 1
-        arrow.Size = UDim2.fromOffset(40,40)
-        arrow.Position = UDim2.fromOffset(0,2)
+        local header = card
         if handle.Kind == "Label" or handle.Kind == "Divider" then
-          card.Size = UDim2.new(1, 0, 0, Spec.CARD_H)
-          if handle.Kind == "Label" then
-            local pad = Instance.new("UIPadding")
-            pad.PaddingLeft = UDim.new(0,42)
-            pad.Parent = card
-            arrow.Position = UDim2.fromOffset(-42,2)
-          else
-            local line = Instance.new("Frame")
-            line.BorderSizePixel = 0
-            line.BackgroundColor3 = Theme.current.Divider
-            line.Position = UDim2.fromOffset(42,22)
-            line.Size = UDim2.new(1,-42,0,1)
-            line.Parent = card
-            card.BackgroundTransparency = 1
+          header = Instance.new("Frame")
+          header.Name = "BranchHeader"
+          header.BackgroundTransparency = 1
+          header.AutomaticSize = Enum.AutomaticSize.Y
+          header.Size = UDim2.new(1, 0, 0, Spec.HIT)
+          header.LayoutOrder = 0
+          header.Parent = wrapper
+          card.Parent = header
+          card.Size = UDim2.new(1, -Spec.HIT, 0, handle.Kind == "Label" and Spec.HIT or 1)
+          card.Position = UDim2.fromOffset(Spec.HIT, handle.Kind == "Label" and 0 or math.floor(Spec.HIT / 2))
+          if handle.Kind == "Divider" then
+            card.BackgroundTransparency = theme.TransparencyTable.Divider
+            card.BackgroundColor3 = theme.Divider
           end
         end
-        arrow.ZIndex = 5
-        -- Sem contorno na seta: ela e so o chevron, o contorno ficaria
-        -- uma caixa em volta dele. O giro do chevron ja mostra o estado.
-        arrow:SetAttribute("FeedbackSurface", "None")
-        arrow.Parent = card
-        local icon = Instance.new("Frame")
-        icon.BackgroundTransparency = 1
-        icon.Position = UDim2.fromOffset(12,12)
-        icon.Size = UDim2.fromOffset(16,16)
-        icon.Parent = arrow
-        Assets.createIcon(icon,"exodus.chevron")
-        for _,child in ipairs(card:GetChildren()) do
-          if child.Name == "Title" or child.Name == "Description" or child.Name == "Button" or child.Name == "OpenColor" or child.Name == "Rail" or child.Name == "Bar" or child.Name == "Content" or child.Name == "Stars" or (child.Name == "Segments" and handle.Kind == "RateSelector") then
-            child.Position += UDim2.fromOffset(36,0)
-            child.Size -= UDim2.fromOffset(36,0)
+        expansion = Layout.expander(branch, wrapper, "Children", 3, options.Expanded == true)
+        expansion:Bind(header)
+        card:SetAttribute("ExpandInset", Spec.HIT - 4)
+        for _, child in ipairs(card:GetChildren()) do
+          if child:IsA("GuiObject") and (child.Name == "Title" and not card:GetAttribute("ManagesExpandTitle")
+            or child.Name == "Button" or child.Name == "OpenColor"
+            or child.Name == "Bar" or (child.Name == "Content" and not card:GetAttribute("ManagesExpandContent"))) then
+            child.Position += UDim2.fromOffset(Spec.HIT - 4, 0)
+            child.Size -= UDim2.fromOffset(Spec.HIT - 4, 0)
           end
         end
-        folded = childContainer(false)
+        folded = childContainer(false, nil, expansion.Body)
         handle._foldedChildren = folded._handles
-        function handle:SetExpanded(show)
-          show = show == true
-          if expanded == show then return end
-          expanded = show
-          motion:to(icon, { Rotation = expanded and 180 or 0 })
-          -- Abrir e fechar com a MESMA duracao e o MESMO movimento:
-          -- a altura anima junto com o fade (antes a altura pulava
-          -- aberta na hora e so o fade demorava para fechar).
-          local body = folded.Instance
-          body.ClipsDescendants = true
-          local sizeConstraint = body:FindFirstChildOfClass("UISizeConstraint")
-          if not sizeConstraint then
-            sizeConstraint = Instance.new("UISizeConstraint")
-            sizeConstraint.Name = "ExpandSize"
-            sizeConstraint.MinSize = Vector2.new(0, 0)
-            sizeConstraint.MaxSize = Vector2.new(math.huge, 0)
-            sizeConstraint.Parent = body
-          end
-          local layout = body:FindFirstChildOfClass("UIListLayout")
-          local contentHeight = 0
-          if layout then
-            local ok, size = pcall(function() return layout.AbsoluteContentSize end)
-            if ok and size then contentHeight = size.Y or 0 end
-          end
-          if contentHeight <= 0 and layout then
-            -- Sem layout medido ainda: soma a altura dos filhos.
-            local padding = layout.Padding and layout.Padding.Offset or 0
-            local total, count = 0, 0
-            for _, child in ipairs(body:GetChildren()) do
-              if child:IsA("GuiObject") and child.Size and child.Size.Y then
-                total += child.Size.Y.Offset or 0
-                count += 1
-              end
-            end
-            if count > 0 then contentHeight = total + padding * (count - 1) end
-          end
-          if contentHeight <= 0 then
-            contentHeight = body.AbsoluteSize and body.AbsoluteSize.Y or 0
-          end
-          if show then
-            sizeConstraint.MaxSize = Vector2.new(math.huge, 0)
-            body.Visible = true
-            motion:to(sizeConstraint, { MaxSize = Vector2.new(math.huge, contentHeight) }, Motion.Duration.Surface)
-          else
-            motion:to(sizeConstraint, { MaxSize = Vector2.new(math.huge, 0) }, Motion.Duration.Surface)
-          end
-          Motion.reveal(motion, body, show)
-        end
-        life:connect(arrow.Activated,function() handle:SetExpanded(not expanded) end)
+        function handle:SetExpanded(show) expansion.SetOpen(show) end
         return folded
       end
       return handle
@@ -461,7 +379,20 @@ function Tab.createRow(ctx, parent)
   layout.FillDirection = Enum.FillDirection.Horizontal
   layout.SortOrder = Enum.SortOrder.LayoutOrder
   layout.Padding = UDim.new(0, Spec.CARD_GAP)
+  layout.Wraps = true
   layout.Parent = row
+  local function fit()
+    local compact = row.AbsoluteSize.X < 420
+    layout.FillDirection = compact and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
+    for _, child in ipairs(row:GetChildren()) do
+      if child:IsA("GuiObject") then
+        child.Size = UDim2.new(compact and 1 or .5, compact and 0 or -3, child.Size.Y.Scale, child.Size.Y.Offset)
+      end
+    end
+  end
+  ctx.lifetime:connect(row:GetPropertyChangedSignal("AbsoluteSize"), fit)
+  ctx.lifetime:connect(row.ChildAdded, fit)
+  fit()
   local rowHandle = makeAdder(ctx, row)
   rowHandle.Instance = row
   rowHandle.Kind = "Row"
@@ -474,170 +405,92 @@ function Tab.createRow(ctx, parent)
   return rowHandle
 end
 
-function Tab.createGroup(ctx, parent, config)
-  config = config or {}
-  local theme = Theme.current
-  local group = Instance.new("Frame")
-  group.Name = "Group"
-  group.BackgroundColor3 = theme.Surface
-  group.BackgroundTransparency = 0.2
-  group.BorderSizePixel = 0
-  group.AutomaticSize = Enum.AutomaticSize.Y
-  group.Size = UDim2.new(1, 0, 0, 0)
-  group.Parent = parent
-  ctx = Scope.attach(ctx, group)
-  stack(group)
-  corner(group, theme.RadiusTable.Card or 10)
-  local groupStroke = stroke(group)
-  ctx.paints[1] = function()
-    group.BackgroundColor3 = Theme.current.Surface
-    groupStroke.Color = Theme.current.Outline
+local function createBlock(ctx, parent, config, section)
+  local theme = ctx.theme
+  local root = Instance.new("Frame")
+  root.Name = section and "Section" or "Group"
+  root.BackgroundColor3 = theme.Surface
+  root.BackgroundTransparency = section and 1 or .14
+  root.BorderSizePixel = 0
+  root.AutomaticSize = Enum.AutomaticSize.Y
+  root.Size = UDim2.new(1, 0, 0, 0)
+  root.Parent = parent
+  ctx = Scope.attach(ctx, root)
+  Layout.stack(root)
+  if not section then
+    Layout.padding(root, Spec.BRANCH_PADDING, Spec.BRANCH_PADDING)
+    Controls.corner(root, theme.RadiusTable.Card)
   end
-  local groupPadding = Instance.new("UIPadding")
-  groupPadding.PaddingTop = UDim.new(0, Spec.GAP)
-  groupPadding.PaddingBottom = UDim.new(0, Spec.GAP)
-  groupPadding.PaddingLeft = UDim.new(0, Spec.GAP)
-  groupPadding.PaddingRight = UDim.new(0, Spec.GAP)
-  groupPadding.Parent = group
-  local title
-  if config.Title then
-    title = Instance.new("TextLabel")
-    title.Name = "Title"
-    title.BackgroundTransparency = 1
-    title.Text = config.Title
-    title.TextColor3 = Spec.textColor(title, theme.Text)
-    title.Font = Enum.Font.GothamMedium
-    title.TextSize = 12
-    title.TextXAlignment = Enum.TextXAlignment.Left
-    -- Titulo do grupo quebra pra linha de baixo e o grupo cresce
-    -- (AutomaticSize Y); nunca sai da tela.
-    title.TextWrapped = true
-    title.AutomaticSize = Enum.AutomaticSize.Y
-    title.Size = UDim2.new(1, 0, 0, 18)
-    title.Parent = group
-  end
-  local container = makeContainer(group,config.Collapsible and ctx.animations)
-  -- Dentro de Group colapsavel, os componentes nao tem contorno
-  -- proprio: o contorno do Group ja cobre.
-  local adderCtx = ctx
+  local edge = not section and Motion.outline(root, theme.Outline) or nil
+  local header = Instance.new("Frame")
+  header.Name = "GroupHeader"
+  header.BackgroundTransparency = 1
+  header.AutomaticSize = Enum.AutomaticSize.Y
+  header.Size = UDim2.new(1, 0, 0, config.Collapsible and Spec.HIT or 20)
+  header.Parent = root
+  local title = Instance.new("TextLabel")
+  title.Name = section and "Heading" or "Title"
+  title.BackgroundTransparency = 1
+  title.Text = config.Title or ""
+  title.TextWrapped = true
+  title.TextXAlignment = Enum.TextXAlignment.Left
+  title.AutomaticSize = Enum.AutomaticSize.Y
+  title.TextSize = section and Spec.SECTION_TEXT_SIZE + 1 or Spec.TEXT.control
+  title.Font = Enum.Font.GothamBold
+  title.Size = UDim2.new(1, 0, 0, config.Collapsible and Spec.HIT or 20)
+  header.Visible = config.Collapsible or title.Text ~= ""
   if config.Collapsible then
-    adderCtx = table.clone(ctx)
-    adderCtx.noCardOutline = true
+    title.Position = UDim2.fromOffset(Spec.HIT, 0)
+    title.Size = UDim2.new(1, -Spec.HIT, 0, Spec.HIT)
   end
-  local groupHandle = makeAdder(adderCtx, container)
-  groupHandle.Instance = group
-  groupHandle.Kind = "Group"
-  local groupMotion = Motion.new(ctx.lifetime,ctx.animations)
-  local collapsed = false
-  local chevronIcon
-  function groupHandle:SetCollapsed(value)
-    collapsed = value == true
-    -- Mesmo chevron do filho: gira conforme abre/fecha.
-    if chevronIcon then
-      groupMotion:to(chevronIcon, { Rotation = collapsed and 0 or 180 })
-    end
-    Motion.reveal(groupMotion,container,not collapsed)
+  title.Parent = header
+  local expansion = Layout.expander(ctx, root, "GroupBody", 2, not config.Collapsed, section or not config.Collapsible)
+  if config.Collapsible then
+    expansion:Bind(header)
+    ctx.noCardOutline = true
   end
-  function groupHandle:IsCollapsed() return collapsed end
-  if config.Collapsible and title then
-    local click = Instance.new("TextButton")
-    click.BackgroundTransparency = 1
-    click.Text = ""
-    click.Size = UDim2.fromScale(1, 1)
-    click.Name = "Collapse"
-    -- Sem contorno: o botao e invisivel e do tamanho do titulo; o
-    -- contorno ficaria desenhado em volta do texto.
-    click:SetAttribute("FeedbackSurface", "None")
-    click.Parent = title
-    chevronIcon = Instance.new("Frame")
-    chevronIcon.Name = "Chevron"
-    chevronIcon.BackgroundTransparency = 1
-    chevronIcon.AnchorPoint = Vector2.new(1, 0.5)
-    chevronIcon.Position = UDim2.new(1, -4, 0.5, 0)
-    chevronIcon.Size = UDim2.fromOffset(16, 16)
-    chevronIcon.Rotation = config.Collapsed and 0 or 180
-    chevronIcon.Parent = title
-    Assets.createIcon(chevronIcon, "exodus.chevron")
-    ctx.lifetime:connect(click.Activated, function() groupHandle:SetCollapsed(not collapsed) end)
-    groupHandle:SetCollapsed(config.Collapsed == true)
+  local function paint()
+    title.TextColor3 = Spec.textColor(title, section and theme.TextMuted or theme.Text)
+    root.BackgroundColor3 = theme.Surface
+    if edge then edge.Color = theme.Outline end
   end
-  function groupHandle:SetTextColor(color, role) Spec.setTextColor(group, color, role) end
-  if config.TextColor then groupHandle:SetTextColor(config.TextColor) end
-  function groupHandle:SetTitle(text)
-    if title then
-      title.Text = text or ""
-    end
+  ctx.paints[1] = paint
+  paint()
+
+  local handle = makeAdder(ctx, expansion.Body)
+  handle.Instance = root
+  handle.Kind = section and "Section" or "Group"
+  function handle:SetCollapsed(collapse) expansion.SetOpen(not collapse) end
+  function handle:IsCollapsed() return not expansion:IsOpen() end
+  function handle:SetVisible(show) root.Visible = show ~= false end
+  function handle:SetOrder(order)
+    if type(order) == "number" and math.abs(order) < math.huge then root.LayoutOrder = math.floor(order) end
   end
-  function groupHandle:Destroy()
+  function handle:SetTextColor(color, role) Spec.setTextColor(root, color, role) end
+  function handle:SetTitle(text)
+    title.Text = tostring(text or "")
+    header.Visible = config.Collapsible or title.Text ~= ""
+  end
+  function handle:Destroy()
     ctx.lifetime:destroy()
-    pcall(function()
-      group:Destroy()
-    end)
+    root:Destroy()
   end
-  return groupHandle
+  if config.TextColor then handle:SetTextColor(config.TextColor) end
+  return handle
 end
 
-function Tab.createSection(ctx, parent, titleText)
-  local theme = Theme.current
-  local section = Instance.new("Frame")
-  section.Name = "Section"
-  section.BackgroundTransparency = 1
-  section.AutomaticSize = Enum.AutomaticSize.Y
-  section.Size = UDim2.new(1, 0, 0, 0)
-  section.Parent = parent
-  ctx = Scope.attach(ctx, section)
-  stack(section)
-  local heading = Instance.new("TextLabel")
-  heading.Name = "Heading"
-  heading.BackgroundTransparency = 1
-  heading.Text = titleText or ""
-  heading.TextColor3 = Spec.textColor(heading, theme.TextMuted)
-  heading.TextTransparency = theme.TransparencyTable.SectionText
-  heading.Font = Enum.Font.GothamBold
-  heading.TextSize = Spec.SECTION_TEXT_SIZE
-  heading.TextXAlignment = Enum.TextXAlignment.Left
-  -- Titulo da secao quebra pra linha de baixo e a secao cresce
-  -- (AutomaticSize Y); nunca sai da tela.
-  heading.TextWrapped = true
-  heading.AutomaticSize = Enum.AutomaticSize.Y
-  heading.Size = UDim2.new(1, 0, 0, 16)
-  heading.Parent = section
-  local inset = Instance.new("UIPadding")
-  inset.PaddingLeft = UDim.new(0, 12)
-  inset.Parent = heading
-  -- Sem barrinha ao lado do titulo: o titulo fica so com o texto.
-  ctx.paints[1] = function()
-    heading.TextColor3 = Spec.textColor(heading, Theme.current.TextMuted)
-    heading.TextTransparency = Theme.current.TransparencyTable.SectionText
-  end
-  local container = makeContainer(section)
-  local sectionHandle = makeAdder(ctx, container)
-  sectionHandle.Instance = section
-  sectionHandle.Kind = "Section"
-  local sectionMotion = Motion.new(ctx.lifetime,ctx.animations)
-  local collapsed = false
-  function sectionHandle:SetCollapsed(value)
-    collapsed = value == true
-    Motion.reveal(sectionMotion,container,not collapsed)
-  end
-  function sectionHandle:IsCollapsed() return collapsed end
-  function sectionHandle:SetTextColor(color, role) Spec.setTextColor(section, color, role) end
-  function sectionHandle:SetTitle(text)
-    heading.Text = text or ""
-  end
-  function sectionHandle:Destroy()
-    ctx.lifetime:destroy()
-    pcall(function()
-      section:Destroy()
-    end)
-  end
-  return sectionHandle
+function Tab.createGroup(ctx, parent, config)
+  return createBlock(ctx, parent, config or {}, false)
+end
+
+function Tab.createSection(ctx, parent, title)
+  return createBlock(ctx, parent, type(title) == "table" and title or { Title = title }, true)
 end
 
 -- Cria uma Tab: botao da nav + pagina. `navButton` e criado pela Window.
 function Tab.create(ctx, pageParent, navButton, config)
   config = config or {}
-  local theme = Theme.current
+  local theme = ctx.theme
   local page = Instance.new("ScrollingFrame")
   page.Name = "Page"
   page.BackgroundTransparency = 1
@@ -651,17 +504,17 @@ function Tab.create(ctx, pageParent, navButton, config)
   page.Visible = false
   page.Parent = pageParent
   ctx = Scope.attach(ctx, page)
-  ctx.paints[1] = function() page.ScrollBarImageColor3 = Theme.current.Scrollbar end
-  local pagePadding = Instance.new("UIPadding")
-  pagePadding.PaddingTop = UDim.new(0, Spec.PAD)
-  pagePadding.PaddingBottom = UDim.new(0, Spec.PAD)
-  pagePadding.PaddingLeft = UDim.new(0, Spec.PAD)
-  pagePadding.PaddingRight = UDim.new(0, Spec.PAD)
-  pagePadding.Parent = page
-  local pageLayout = Instance.new("UIListLayout")
-  pageLayout.SortOrder = Enum.SortOrder.LayoutOrder
-  pageLayout.Padding = UDim.new(0, Spec.BLOCK_GAP)
-  pageLayout.Parent = page
+  ctx.paints[1] = function() page.ScrollBarImageColor3 = theme.Scrollbar end
+  local body = Layout.scroll(page, ctx.lifetime, Spec.BLOCK_GAP, Spec.PAD)
+  local header = Instance.new("Frame")
+  header.Name = "PageHeader"
+  header.BackgroundTransparency = 1
+  header.Size = UDim2.fromScale(1, 0)
+  header.AutomaticSize = Enum.AutomaticSize.Y
+  header.LayoutOrder = -2
+  Layout.stack(header, 3)
+  Layout.padding(header, Spec.BRANCH_INSET, 4)
+  header.Parent = body
 
   local function heading(name,text,order,size,font)
     local label = Instance.new("TextLabel")
@@ -671,12 +524,13 @@ function Tab.create(ctx, pageParent, navButton, config)
     label.Text = text
     label.Font = font
     label.TextSize = size
+    label.TextXAlignment = Enum.TextXAlignment.Left
     local token = name == "PageTitle" and "PageTitle" or "TextMuted"
     label.TextColor3 = Spec.textColor(label, theme[token])
     label.Size = UDim2.new(1,0,0,size+4)
     label.TextWrapped = true
     label.AutomaticSize = Enum.AutomaticSize.Y
-    label.Parent = page
+    label.Parent = header
     local function paint()
       label.TextColor3 = Spec.textColor(label, theme[token])
       if name == "PageDescription" then label.TextTransparency = theme.TransparencyTable.PageDescription end
@@ -686,9 +540,8 @@ function Tab.create(ctx, pageParent, navButton, config)
     return label
   end
   local pageTitle = heading("PageTitle",config.Title or "Tab",-2,17,Enum.Font.GothamBold)
-  if config.Description then
-    heading("PageDescription",config.Description,-1,12,Enum.Font.Gotham)
-  end
+  local description = heading("PageDescription", config.Description or "", -1, Spec.TEXT.body, Enum.Font.Gotham)
+  description.Visible = description.Text ~= ""
   local tab = {}
   tab.Instance = page
   function tab:SetTextColor(color, role)
@@ -712,17 +565,22 @@ function Tab.create(ctx, pageParent, navButton, config)
       window._selectedTab = nil
       if not window._destroyed then
         for _, other in ipairs(window._tabs) do
-          if other.NavButton.Visible then window:SelectTab(other) break end
+          if other.NavButton.Visible then
+          window:SelectTab(other)
+          break
+        end
         end
       end
     end
   end)
 
   function tab:AddSection(title)
-    return Tab.createSection(ctx, page, title)
+    if destroyed then return nil end
+    return Tab.createSection(ctx, body, title)
   end
   function tab:AddGroup(config)
-    return Tab.createGroup(ctx, page, config)
+    if destroyed then return nil end
+    return Tab.createGroup(ctx, body, config)
   end
   function tab:Select()
     if ctx.window and ctx.window.SelectTab then
@@ -739,8 +597,17 @@ function Tab.create(ctx, pageParent, navButton, config)
       end
     end
   end
+  function tab:SetDescription(text)
+    description.Text = tostring(text or "")
+    description.Visible = description.Text ~= ""
+  end
+  function tab:SetOrder(order)
+    if type(order) == "number" and math.abs(order) < math.huge then navButton.LayoutOrder = math.floor(order) end
+  end
   function tab:SetIcon(icon)
-    if destroyed or not navButton then return end
+    if destroyed or not navButton or (icon ~= nil and icon ~= false and type(icon) ~= "string") then return false end
+    if tab.Header == "Info" and not icon then icon = "exodus.information" end
+    tab.Icon = icon
     local previous = navButton:FindFirstChild("IconHolder")
     if previous then previous:Destroy() end
 
@@ -752,7 +619,7 @@ function Tab.create(ctx, pageParent, navButton, config)
       holder.AnchorPoint = Vector2.new(0, 0.5)
       holder.Position = UDim2.new(0, 10, 0.5, 0)
       holder.Size = UDim2.fromOffset(18, 18)
-      hasIcon = Assets.createIcon(holder, icon) ~= nil
+      hasIcon = ctx.assets.createIcon(holder, icon) ~= nil
       if hasIcon then holder.Parent = navButton else holder:Destroy() end
     end
 
@@ -762,6 +629,8 @@ function Tab.create(ctx, pageParent, navButton, config)
       label.Position = UDim2.fromOffset(inset, 0)
       label.Size = UDim2.new(1, -inset - 8, 1, 0)
     end
+    ctx.window:_headers()
+    return true
   end
   function tab:SetVisible(visible)
     local show = visible ~= false
@@ -774,7 +643,10 @@ function Tab.create(ctx, pageParent, navButton, config)
       if ctx.window._selectedTab == tab then
         ctx.window._selectedTab = nil
         for _, other in ipairs(ctx.window._tabs) do
-          if other.NavButton.Visible then other:Select() break end
+          if other.NavButton.Visible then
+            other:Select()
+            break
+          end
         end
       end
     elseif not ctx.window._selectedTab then tab:Select() end

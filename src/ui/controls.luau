@@ -12,8 +12,8 @@ function Controls.corner(surface, radius)
   return corner
 end
 
-function Controls.field(box)
-  local theme = Theme.current
+function Controls.field(box, theme)
+  theme = theme or Theme.current
   box.BackgroundColor3 = theme.Input
   box.TextColor3 = Spec.textColor(box, theme.InputText)
   box.PlaceholderColor3 = theme.TextMuted
@@ -23,36 +23,47 @@ function Controls.field(box)
   box.TextTruncate = Enum.TextTruncate.AtEnd
   box.ClearTextOnFocus = false
   Controls.corner(box, theme.RadiusTable.Control)
-  Motion.outline(box)
+  Motion.outline(box, theme.Outline)
 end
 
 function Controls.drag(life, area, start, changed, finish)
   local input = game:GetService("UserInputService")
-  local pointer
-  local function release(event)
-    if pointer and (not event or event == pointer) then
-      pointer = nil
-      if finish then finish() end
-    end
+  local pointer, gesture
+  local function release(cancelled)
+    if not pointer then return end
+    pointer = nil
+    gesture:destroy()
+    gesture = nil
+    if finish then finish(cancelled) end
   end
   life:connect(area.InputBegan, function(event)
     local kind = event.UserInputType
     if pointer or (kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch) then return end
-    if start(event) ~= false then pointer = event end
+    if start(event) == false or life._destroyed then return end
+    pointer = event
+    gesture = life:child()
+    gesture:connect(input.InputChanged, function(movement)
+      if movement == pointer or (kind == Enum.UserInputType.MouseButton1
+        and movement.UserInputType == Enum.UserInputType.MouseMovement) then
+        changed(movement)
+      end
+    end)
+    gesture:connect(input.InputEnded, function(ended)
+      if ended == pointer or (kind == Enum.UserInputType.MouseButton1 and ended.UserInputType == kind) then
+        release(false)
+      end
+    end)
+    gesture:connect(input.WindowFocusReleased, function() release(true) end)
+    gesture:connect(event.Changed, function()
+      if event.UserInputState == Enum.UserInputState.Cancel then release(true) end
+    end)
   end)
-  life:connect(input.InputChanged, function(event)
-    if pointer and (event == pointer or (pointer.UserInputType == Enum.UserInputType.MouseButton1
-      and event.UserInputType == Enum.UserInputType.MouseMovement)) then
-      changed(event)
-    end
-  end)
-  life:connect(input.InputEnded, release)
-  life:connect(input.WindowFocusReleased, function() release() end)
-  return function() release() end
+  life:onDestroy(function() release(true) end)
+  return function() release(true) end
 end
 
 function Controls.slider(parent, life, motion, spec)
-  local theme = Theme.current
+  local theme = spec.Theme or Theme.current
   local rail = Instance.new("Frame")
   rail.Name = spec.Name or "Rail"
   rail.BorderSizePixel = 0
@@ -60,7 +71,7 @@ function Controls.slider(parent, life, motion, spec)
   rail.Size = spec.Size
   rail.BackgroundColor3 = theme.SliderRail
   Controls.corner(rail, theme.RadiusTable.Pill)
-  local outline = Motion.outline(rail)
+  local outline = Motion.outline(rail, theme.Outline)
   rail.Parent = parent
 
   local fill = Instance.new("Frame")
@@ -70,10 +81,12 @@ function Controls.slider(parent, life, motion, spec)
   fill.BackgroundColor3 = theme.SliderFill
   fill.Parent = rail
   Controls.corner(fill, theme.RadiusTable.Pill)
-  Motion.outline(fill)
+  if not spec.TrackOnly then Motion.outline(fill, theme.Outline) end
+  fill.Visible = not spec.TrackOnly
 
   local thumb = Instance.new("Frame")
   thumb.Name = "Thumb"
+  thumb.ZIndex = 4
   thumb.BorderSizePixel = 0
   thumb.BackgroundColor3 = theme.SliderThumb
   thumb.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -81,16 +94,17 @@ function Controls.slider(parent, life, motion, spec)
   thumb.Size = UDim2.fromOffset(14, 14)
   thumb.Parent = rail
   Controls.corner(thumb, theme.RadiusTable.Pill)
-  Motion.outline(thumb)
+  Motion.outline(thumb, theme.Outline)
 
   local hit = Instance.new("TextButton")
   hit.Name = "SliderHit"
   hit.Text = ""
   hit.AutoButtonColor = false
   hit.BackgroundTransparency = 1
-  hit.Size = UDim2.new(1, 0, 1, 20)
-  hit.Position = UDim2.fromOffset(0, -10)
-  hit.ZIndex = 3
+  hit.AnchorPoint = Vector2.new(0, .5)
+  hit.Size = UDim2.new(1, 0, 0, spec.HitHeight or Spec.HIT)
+  hit.Position = UDim2.fromScale(0, .5)
+  hit.ZIndex = 5
   hit:SetAttribute("FeedbackSurface", "Parent")
   hit.Parent = rail
   Motion.feedback(hit, motion, theme)
@@ -105,8 +119,10 @@ function Controls.slider(parent, life, motion, spec)
     return true
   end
   Controls.drag(life, hit, function(event)
-    if not update(event) then return false end
     dragging = true
+    if update(event) then return true end
+    dragging = false
+    return false
   end, update, function() dragging = false end)
   life:connect(hit.InputBegan, function(event)
     if spec.Enabled and not spec.Enabled() then return end
@@ -118,12 +134,12 @@ function Controls.slider(parent, life, motion, spec)
     end
   end)
 
-  local slider = { Rail = rail, Fill = fill }
+  local slider = { Rail = rail, Fill = fill, Thumb = thumb }
   function slider:SetValue(value)
     fraction = value
     -- Keep pointer tracking direct. Clicks and programmatic changes use a tween.
     local duration = dragging and 0 or Motion.Duration.Control
-    motion:to(fill, { Size = UDim2.fromScale(value, 1) }, duration)
+    if not spec.TrackOnly then motion:to(fill, { Size = UDim2.fromScale(value, 1) }, duration) end
     motion:to(thumb, { Position = UDim2.fromScale(value, 0.5) }, duration)
   end
   function slider:OnChanged(callback)

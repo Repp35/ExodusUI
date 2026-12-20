@@ -1,8 +1,8 @@
--- Run as a LocalScript with the library installed as ModuleScripts, or use dist.
-local ExodusUi = require(script.Parent.Parent.init)
+-- LocalScript em StarterPlayerScripts.
+local ExodusUi = require(game:GetService("ReplicatedStorage").ExodusUi.init).new()
 local window = ExodusUi:CreateWindow({
   Title = "Exodus",
-  SubTitle = "Components · v1.1",
+  SubTitle = "Catálogo de componentes",
   Font = "BuilderSans",
   Animations = true,
 })
@@ -32,3 +32,5 @@ window:AddFooterButton({
   end,
 })
 ExodusUi:Notify({ Title = "ExodusUi", Content = "Ready to review.", Duration = 4 })
+
+tab:Select()

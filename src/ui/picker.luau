@@ -1,141 +1,184 @@
 --!optimize 2
-local Overlay = require(script.Parent.overlay)
-local Theme = require(script.Parent.Parent.theme.theme)
 local Controls = require(script.Parent.controls)
 local Motion = require(script.Parent.Parent.core.motion)
 local Spec = require(script.Parent.Parent.foundation.spec)
+
 local Picker = {}
 
+local function gradient(parent, rotation, color, transparency)
+  local gradientObject = Instance.new("UIGradient")
+  gradientObject.Rotation = rotation
+  if color then gradientObject.Color = color end
+  if transparency then gradientObject.Transparency = transparency end
+  gradientObject.Parent = parent
+  return gradientObject
+end
+
+local function layer(parent, name, color, z)
+  local frame = Instance.new("Frame")
+  frame.Name = name
+  frame.BackgroundColor3 = color
+  frame.BorderSizePixel = 0
+  frame.Size = UDim2.fromScale(1, 1)
+  frame.ZIndex = z
+  frame.Parent = parent
+  return frame
+end
+
+local function checker(parent, theme, columns, rows, radius)
+  local board = Instance.new("CanvasGroup")
+  board.Name = "Checkerboard"
+  board.BackgroundColor3 = theme.CheckerDark
+  board.BorderSizePixel = 0
+  board.Size = UDim2.fromScale(1, 1)
+  board.Parent = parent
+  board.ClipsDescendants = true
+  Controls.corner(board, radius)
+  for y = 0, rows - 1 do
+    for x = y % 2, columns - 1, 2 do
+      local tile = layer(board, "Tile", theme.CheckerLight, 1)
+      tile.Position = UDim2.fromScale(x / columns, y / rows)
+      tile.Size = UDim2.fromScale(1 / columns, 1 / rows)
+    end
+  end
+  return board
+end
+
 function Picker.open(ctx, handle, title)
-  local theme = Theme.current
-  local draft, alpha = handle.Value, handle:GetTransparency()
-  local h,s,v = draft:ToHSV()
+  local theme = ctx.theme
+  local draft, transparency = handle.Value, handle:GetTransparency()
+  local hueValue, saturation, value = draft:ToHSV()
   local validate
-  local function render(box, life)
-    local function field(kind,name,x,y,width,height)
-      local frame = Instance.new(kind)
+
+  local function render(body, life)
+    local motion = Motion.new(life, ctx.animations)
+    local root = Instance.new("Frame")
+    root.Name = "ColorFields"
+    root.BackgroundTransparency = 1
+    root.Size = UDim2.new(1, 0, 0, 282)
+    root.Parent = body
+
+    local function field(class, name, position, size)
+      local frame = Instance.new(class)
       frame.Name = name
       frame.BorderSizePixel = 0
-      frame.Position = UDim2.fromOffset(x,y)
-      frame.Size = UDim2.fromOffset(width,height)
+      frame.Position = position
+      frame.Size = size
       frame.BackgroundColor3 = theme.Input
-      frame.Parent = box
+      frame.Parent = root
       return frame
     end
-    local sv = field("Frame","SV",18,46,160,160)
-    local motion = Motion.new(life, ctx.animations)
-    local preview = field("Frame","Preview",194,46,148,72)
-    Controls.corner(preview, theme.RadiusTable.Control)
+
+    local radius = theme.RadiusTable.Control
+    local white = Color3.new(1, 1, 1)
+    local sv = field("Frame", "SV", UDim2.fromOffset(9, 8), UDim2.new(.53, -15, 0, 150))
+    Controls.corner(sv, radius)
+    Motion.outline(sv, theme.Outline)
+    local saturationLayer = layer(sv, "Saturation", white, 1)
+    Controls.corner(saturationLayer, radius)
+    gradient(saturationLayer, 0, nil, NumberSequence.new(0, 1))
+    local valueLayer = layer(sv, "Value", Color3.new(0, 0, 0), 2)
+    Controls.corner(valueLayer, radius)
+    gradient(valueLayer, 90, nil, NumberSequence.new(1, 0))
+
+    local cursor = layer(sv, "ColorCursor", theme.ColorCursor, 4)
+    cursor.AnchorPoint = Vector2.new(.5, .5)
+    cursor.Size = UDim2.fromOffset(12, 12)
+    Controls.corner(cursor, theme.RadiusTable.Pill)
+    Motion.outline(cursor, theme.Panel)
+
+    local preview = field("Frame", "Preview", UDim2.new(.53, 4, 0, 8), UDim2.new(.47, -13, 0, 81))
+    local previewBoard = checker(preview, theme, 8, 5, radius)
+    local sample = layer(previewBoard, "Sample", draft, 2)
+    Controls.corner(sample, radius)
+    Controls.corner(preview, radius)
     Motion.outline(preview, theme.Outline)
-    local hex = field("TextBox","Hex",194,130,148,36)
-    Controls.field(hex)
-    local function caption(name, x, y, width)
-      local label = field("TextLabel", name, x, y, width, 17)
+
+    local hex = field("TextBox", "Hex", UDim2.new(.53, 4, 0, 102), UDim2.new(.47, -13, 0, Spec.HIT))
+    Controls.field(hex, theme)
+    local function caption(name, y, text)
+      local label = field("TextLabel", name, UDim2.fromOffset(9, y), UDim2.new(1, -18, 0, 18))
       label.BackgroundTransparency = 1
-      label.TextColor3 = Spec.textColor(label, theme.TextMuted)
+      label.TextColor3 = theme.TextMuted
       label.TextTransparency = theme.TransparencyTable.SecondaryText
-      label.TextSize = 12
+      label.TextSize = Spec.TEXT.body
+      label.Text = text
       label.TextXAlignment = Enum.TextXAlignment.Left
       return label
     end
-    local opacity = caption("Opacity", 18, 261, 324)
-    caption("HueCaption", 18, 214, 324).Text = "Matiz"
-    local hue = Controls.slider(box, life, motion, {
-      Name = "Hue", Position = UDim2.fromOffset(18, 239), Size = UDim2.fromOffset(324, 9),
-    })
-    local alphaSlider = Controls.slider(box, life, motion, {
-      Name = "Alpha", Position = UDim2.fromOffset(18, 286), Size = UDim2.fromOffset(324, 9),
-    })
-    Controls.corner(sv, theme.RadiusTable.Control)
-    Motion.outline(sv, theme.Outline)
-    local function gradient(parent,rotation,colors,fade)
-      local g = Instance.new("UIGradient")
-      g.Rotation = rotation
-      if colors then g.Color = colors end
-      if fade then g.Transparency = NumberSequence.new(0,1) end
-      g.Parent = parent
+    caption("HueCaption", 170, "Matiz")
+    local opacity = caption("Opacity", 226, "Opacidade")
+    local function slider(name, y)
+      return Controls.slider(root, life, motion, {
+        Theme = theme, TrackOnly = true, Name = name,
+        Position = UDim2.fromOffset(10, y), Size = UDim2.new(1, -20, 0, 12),
+      })
     end
-    local white = Color3.new(1,1,1)
-    local function layer(color,rotation)
-      local f = Instance.new("Frame")
-      f.BackgroundColor3 = color
-      f.BorderSizePixel = 0
-      f.Size = UDim2.fromScale(1,1)
-      f.Parent = sv
-      Controls.corner(f, theme.RadiusTable.Control)
-      gradient(f,rotation,nil,true)
-    end
-    layer(white,0)
-    layer(Color3.new(0,0,0),270)
+    local hue = slider("Hue", 199)
+    local alpha = slider("Alpha", 253)
     local keys = {}
-    for i=0,6 do keys[i+1] = ColorSequenceKeypoint.new(i/6,Color3.fromHSV(i/6,1,1)) end
+    for index = 0, 6 do keys[index + 1] = ColorSequenceKeypoint.new(index / 6, Color3.fromHSV(index / 6, 1, 1)) end
     hue.Rail.BackgroundColor3 = white
-    hue.Fill.BackgroundTransparency = 1
     gradient(hue.Rail, 0, ColorSequence.new(keys))
-    local function cursor(parent,w,height)
-      local mark = Instance.new("Frame")
-      mark.Size = UDim2.fromOffset(w,height)
-      mark.AnchorPoint = Vector2.new(.5,.5)
-      mark.BackgroundColor3 = theme.ColorCursor
-      mark.BorderColor3 = theme.Panel
-      mark.Parent = parent
-      return mark
-    end
-    local point = cursor(sv, 10, 10)
-    Controls.corner(point, theme.RadiusTable.Pill)
+    local track = checker(alpha.Rail, theme, 20, 2, theme.RadiusTable.Pill)
+    local opacityColor = layer(track, "OpacityColor", draft, 2)
+    Controls.corner(opacityColor, theme.RadiusTable.Pill)
+    gradient(opacityColor, 0, nil, NumberSequence.new(1, 0))
+
     local function refresh()
-      sv.BackgroundColor3 = Color3.fromHSV(h,1,1)
-      point.Position = UDim2.fromScale(s,1-v)
-      hue:SetValue(h)
-      alphaSlider:SetValue(1 - alpha)
-      preview.BackgroundColor3 = draft
-      preview.BackgroundTransparency = alpha
-      alphaSlider.Fill.BackgroundColor3 = draft
-      opacity.Text = "Opacidade "..math.round((1-alpha)*100).."%"
-      hex.Text = "#"..draft:ToHex():upper()
+      sv.BackgroundColor3 = Color3.fromHSV(hueValue, 1, 1)
+      cursor.Position = UDim2.fromScale(saturation, 1 - value)
+      hue:SetValue(hueValue)
+      alpha:SetValue(1 - transparency)
+      sample.BackgroundColor3 = draft
+      sample.BackgroundTransparency = transparency
+      opacityColor.BackgroundColor3 = draft
+      opacity.Text = "Opacidade " .. math.round((1 - transparency) * 100) .. "%"
+      hex.Text = "#" .. draft:ToHex():upper()
       hex.TextColor3 = Spec.textColor(hex, theme.Text)
     end
     validate = function()
       local raw = hex.Text:match("^#?(%x%x%x%x%x%x)$")
-      if not raw then hex.TextColor3 = theme.Error return false end
+      if not raw then
+        hex.TextColor3 = theme.Error
+        return false
+      end
       if raw:upper() ~= draft:ToHex():upper() then
         draft = Color3.fromHex(raw)
-        h,s,v = draft:ToHSV()
+        hueValue, saturation, value = draft:ToHSV()
       end
       refresh()
       return true
     end
-    life:connect(hex.FocusLost,validate)
+    life:connect(hex.FocusLost, validate)
     local function update(event)
       local pos, size = sv.AbsolutePosition, sv.AbsoluteSize
-      s = math.clamp((event.Position.X - pos.X) / math.max(1, size.X), 0, 1)
-      v = 1 - math.clamp((event.Position.Y - pos.Y) / math.max(1, size.Y), 0, 1)
-      draft = Color3.fromHSV(h, s, v)
+      saturation = math.clamp((event.Position.X - pos.X) / math.max(1, size.X), 0, 1)
+      value = 1 - math.clamp((event.Position.Y - pos.Y) / math.max(1, size.Y), 0, 1)
+      draft = Color3.fromHSV(hueValue, saturation, value)
       refresh()
     end
     sv.Active = true
     Controls.drag(life, sv, update, update)
-    hue:OnChanged(function(value)
-      h = value
-      draft = Color3.fromHSV(h, s, v)
+    hue:OnChanged(function(nextHue)
+      hueValue = nextHue
+      draft = Color3.fromHSV(hueValue, saturation, value)
       refresh()
     end)
-    alphaSlider:OnChanged(function(value)
-      alpha = 1 - value
+    alpha:OnChanged(function(opacityValue)
+      transparency = 1 - opacityValue
       refresh()
     end)
     refresh()
   end
-  return Overlay.dialog(ctx.lifetime,{
-    Title = title, Height = 356, Render = render, _ParentDialog = ctx.dialog,
+  return ctx.overlay.dialog(ctx.lifetime, {
+    Title = title, Height = 410, RenderBody = render, _ParentDialog = ctx.dialog, _Owner = ctx.window,
     Buttons = {
-      {Title="Aplicar",Validate=function() return handle._enabled and validate() end,Callback=function()
-        handle:SetTransparency(alpha)
-        handle:SetValue(draft)
-      end},
-      {Title="Cancelar"},
+      { Title = "Aplicar", Validate = function() return handle._enabled and validate() end,
+        Callback = function() handle:SetValue(draft, transparency) end },
+      { Title = "Cancelar" },
     },
-  },ctx.lib._lifetime,ctx.currentFont(),ctx.animations)
+  }, ctx.currentFont(), ctx.animations)
 end
 
 return Picker
