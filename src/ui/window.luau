@@ -289,6 +289,7 @@ function WindowModule.create(lib, config)
     lifetime = lifetime,
     paints = window._paints,
     font = font,
+    currentFont = function() return selectedFont end,
     animations = config.Animations ~= false,
     gui = gui,
   }
@@ -615,7 +616,7 @@ function WindowModule.create(lib, config)
         if gameProcessed then
           return
         end
-        if State.isBlocked() then
+        if Overlay.busy() or State.isBlocked() then
           return
         end
         if input.KeyCode == minimizeKey then

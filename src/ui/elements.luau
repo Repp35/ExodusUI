@@ -13,6 +13,8 @@ local State = require(script.Parent.Parent.foundation.state)
 local Scope = require(script.Parent.Parent.core.scope)
 local Motion = require(script.Parent.Parent.core.motion)
 
+local Overlay = require(script.Parent.overlay)
+local Picker = require(script.Parent.picker)
 local Elements = {}
 
 local function currentTheme()
@@ -917,89 +919,18 @@ function Elements.addColorpicker(ctx, parent, id, config)
     handle:OnChanged(config.Callback)
   end
   handle:SetTransparency(transparency)
-  -- Editor simples: 3 sliders RGB num popup dentro do card.
-  local editor = Instance.new("Frame")
-  editor.Name = "Editor"
-  editor.BackgroundColor3 = theme.DropdownHolder
-  editor.BorderSizePixel = 0
-  editor.Visible = false
-  editor.AutomaticSize = Enum.AutomaticSize.Y
-  editor.Position = UDim2.fromOffset(8, 44)
-  editor.Size = UDim2.new(1, -16, 0, 0)
-  editor.ZIndex = 10
-  editor.Parent = card
-  corner(editor, 8)
-  local editorLayout = Instance.new("UIListLayout")
-  editorLayout.SortOrder = Enum.SortOrder.LayoutOrder
-  editorLayout.Padding = UDim.new(0, 6)
-  editorLayout.Parent = editor
-  local editorPadding = Instance.new("UIPadding")
-  editorPadding.PaddingTop = UDim.new(0, 8)
-  editorPadding.PaddingBottom = UDim.new(0, 8)
-  editorPadding.PaddingLeft = UDim.new(0, 8)
-  editorPadding.PaddingRight = UDim.new(0, 8)
-  editorPadding.Parent = editor
-  local channels = { "R", "G", "B" }
-  for channelIndex, channel in ipairs(channels) do
-    local channelRow = Instance.new("Frame")
-    channelRow.Name = channel
-    channelRow.BackgroundTransparency = 1
-    channelRow.Size = UDim2.new(1, 0, 0, 20)
-    channelRow.Parent = editor
-    local channelLabel = Instance.new("TextLabel")
-    channelLabel.BackgroundTransparency = 1
-    channelLabel.Text = channel
-    channelLabel.TextColor3 = theme.Text
-    channelLabel.Font = Enum.Font.GothamMedium
-    channelLabel.TextSize = 12
-    channelLabel.Size = UDim2.fromOffset(16, 20)
-    channelLabel.Parent = channelRow
-    local channelRail = Instance.new("Frame")
-    channelRail.Active = true
-    channelRail.BackgroundColor3 = theme.SliderRail
-    channelRail.BorderSizePixel = 0
-    channelRail.AnchorPoint = Vector2.new(0, 0.5)
-    channelRail.Position = UDim2.new(0, 20, 0.5, 0)
-    channelRail.Size = UDim2.new(1, -20, 0, 6)
-    channelRail.Parent = channelRow
-    corner(channelRail, 999)
-    local channelFill = Instance.new("Frame")
-    channelFill.BackgroundColor3 = theme.SliderFill
-    channelFill.BorderSizePixel = 0
-    channelFill.Size = UDim2.new(0, 0, 1, 0)
-    channelFill.Parent = channelRail
-    corner(channelFill, 999)
-    local function refreshFill()
-      local r, g, b = handle.Value.R, handle.Value.G, handle.Value.B
-      local component = channelIndex == 1 and r or (channelIndex == 2 and g or b)
-      channelFill.Size = UDim2.new(component, 0, 1, 0)
-    end
-    refreshFill()
-    handle:OnChanged(refreshFill)
-    bindDrag(ctx, channelRail, function(fraction)
-      if not handle._enabled then
-        return
-      end
-      local r, g, b = handle.Value.R, handle.Value.G, handle.Value.B
-      if channelIndex == 1 then
-        r = fraction
-      elseif channelIndex == 2 then
-        g = fraction
-      else
-        b = fraction
-      end
-      handle:SetValue(Color3.new(r, g, b))
-      refreshFill()
-    end)
+  local trigger = Instance.new("TextButton")
+  trigger.Name = "OpenColor"
+  trigger.Text = ""
+  trigger.BackgroundTransparency = 1
+  trigger.Size = UDim2.fromScale(1,1)
+  trigger.Parent = card
+  swatch.Selectable = false
+  local function open()
+    if handle._enabled and not Overlay.busy() then Picker.open(ctx,handle,title.Text) end
   end
-  connectClick(ctx, swatch, function()
-    if handle._enabled then
-      editor.Visible = not editor.Visible
-    end
-  end)
-  ctx.paints[#ctx.paints + 1] = function()
-    editor.BackgroundColor3 = currentTheme().DropdownHolder
-  end
+  connectClick(ctx, trigger, open)
+  connectClick(ctx, swatch, open)
   return handle
 end
 
@@ -1056,7 +987,7 @@ function Elements.addKeybind(ctx, parent, id, config)
   end)
   if okUis and uis then
     ctx.lifetime:connect(uis.InputBegan, function(input, gameProcessed)
-      if not handle._enabled or handle._destroyed or State.isBlocked() then return end
+      if not handle._enabled or handle._destroyed or Overlay.busy() or State.isBlocked() then return end
       if gameProcessed then
         return
       end

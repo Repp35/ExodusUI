@@ -5,7 +5,7 @@ local Motion = {}
 function Motion.new(lifetime, enabled)
   local active = {}
   local motion = { Enabled = enabled ~= false }
-  function motion:to(object, properties, duration)
+  function motion:to(object, properties, duration, done)
     if lifetime._destroyed then return end
     local previous = active[object]
     if previous then
@@ -16,6 +16,7 @@ function Motion.new(lifetime, enabled)
     end
     if not motion.Enabled then
       for key, value in pairs(properties) do object[key] = value end
+      if done then done() end
       return
     end
     local ok, tween = pcall(function()
@@ -24,6 +25,7 @@ function Motion.new(lifetime, enabled)
     end)
     if not ok then
       for key, value in pairs(properties) do object[key] = value end
+      if done then done() end
       return
     end
     local record = { tween = tween }
@@ -31,6 +33,7 @@ function Motion.new(lifetime, enabled)
       record.connection:Disconnect()
       if active[object] == record then active[object] = nil end
       tween:Destroy()
+      if done and not lifetime._destroyed then done() end
     end)
     active[object] = record
     tween:Play()

@@ -10,6 +10,7 @@ local Spec = require(script.Parent.Parent.foundation.spec)
 local Motion = require(script.Parent.Parent.core.motion)
 
 local Overlay = {}
+local activeDialog
 
 local function own(parent, root, font, animations)
   local lifetime = parent and parent:child() or Lifetime.new()
@@ -43,6 +44,7 @@ local function getOverlayGui(lifetime)
   gui.ResetOnSpawn = false
   gui.IgnoreGuiInset = true
   gui.DisplayOrder = 100
+  gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
   gui.Parent = parent
   overlayGui = gui
   if lifetime then
@@ -182,6 +184,8 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     return nil
   end
   local theme = Theme.current
+  if activeDialog then activeDialog:Close(true) end
+  local height = config.Height or 180
   local holder = Instance.new("Frame")
   holder.Name = "DialogHolder"
   holder.BackgroundColor3 = theme.DialogHolder
@@ -189,18 +193,40 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   holder.BorderSizePixel = 0
   holder.Size = UDim2.fromScale(1, 1)
   holder.Active = true
+  holder.ZIndex = 20
   holder.Parent = gui
   lifetime = own(lifetime, holder, font, false)
+  local outside = Instance.new("TextButton")
+  outside.Name = "Backdrop"
+  outside.Text = ""
+  outside.BackgroundTransparency = 1
+  outside.Size = UDim2.fromScale(1,1)
+  outside.Selectable = false
+  outside.Parent = holder
   local box = Instance.new("Frame")
+  box.Active = true
+  box.ZIndex = 2
   box.Name = "Dialog"
   box.BackgroundColor3 = theme.Dialog
   box.BackgroundTransparency = theme.TransparencyTable.Dialog or 0.02
   box.BorderSizePixel = 0
   box.AnchorPoint = Vector2.new(0.5, 0.5)
   box.Position = UDim2.fromScale(0.5, 0.5)
-  box.Size = UDim2.fromOffset(360, 180)
+  box.Size = UDim2.fromOffset(360, height)
   box.Parent = holder
-  own(lifetime, box, font, animations)
+  local motion = Motion.new(lifetime, animations)
+  local scale = Instance.new("UIScale")
+  scale.Parent = box
+  local function fit()
+    local size = gui.AbsoluteSize
+    local goal = math.clamp(math.min((size.X-20)/360,(size.Y-20)/height),.1,1)
+    scale.Scale = goal*.94
+    motion:to(scale,{Scale=goal})
+  end
+  fit()
+  lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"),fit)
+  holder.BackgroundTransparency = 1
+  motion:to(holder,{BackgroundTransparency=theme.TransparencyTable.DialogHolder})
   local corner = Instance.new("UICorner")
   corner.CornerRadius = UDim.new(0, theme.RadiusTable.Card or 10)
   corner.Parent = box
@@ -234,17 +260,34 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   contentLabel.Parent = box
   local buttons = config.Buttons or { { Title = "OK" } }
   local destroyed = false
-  local dialog = {}
-  function dialog:Close()
-    if destroyed then
-      return
-    end
+  local dialog = { Instance = box }
+  activeDialog = dialog
+  local input = game:GetService("UserInputService")
+  local focus = input:GetFocusedTextBox()
+  if focus then focus:ReleaseFocus() end
+  local service = game:GetService("GuiService")
+  local previous = service.SelectedObject
+  lifetime:onDestroy(function()
     destroyed = true
-    pcall(function()
-      holder:Destroy()
-    end)
+    if activeDialog == dialog then
+      activeDialog = nil
+      service.SelectedObject = previous
+    end
+  end)
+  function dialog:Close(immediate)
+    if immediate then lifetime:destroy() return end
+    if destroyed then return end
+    destroyed = true
+    motion:to(scale,{Scale=scale.Scale*.94},.1)
+    motion:to(holder,{BackgroundTransparency=1},.1,function() lifetime:destroy() end)
   end
-  local buttonWidth = 100
+  lifetime:connect(outside.Activated,function() dialog:Close() end)
+  lifetime:connect(input.InputBegan,function(key)
+    if key.KeyCode == Enum.KeyCode.Escape or key.KeyCode == Enum.KeyCode.ButtonB then dialog:Close() end
+  end)
+  if config.Render then config.Render(box,lifetime,dialog) end
+  if #buttons == 0 then buttons = {{Title="OK"}} end
+  local buttonWidth = math.min(110, math.floor(336/#buttons)-8)
   local totalWidth = #buttons * buttonWidth + (#buttons - 1) * 8
   local startX = 360 - totalWidth - 16
   for index, buttonConfig in ipairs(buttons) do
@@ -256,14 +299,16 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     button.TextColor3 = theme.Text
     button.Font = Enum.Font.GothamMedium
     button.TextSize = 13
-    button.Position = UDim2.fromOffset(startX + (index - 1) * (buttonWidth + 8), 132)
+    button.Position = UDim2.fromOffset(startX + (index - 1) * (buttonWidth + 8), height-48)
     button.Size = UDim2.fromOffset(buttonWidth, 32)
     button.Parent = box
+    if index == 1 and (previous or input.GamepadEnabled) then service.SelectedObject = button end
     local buttonCorner = Instance.new("UICorner")
     buttonCorner.CornerRadius = UDim.new(0, theme.RadiusTable.Control or 8)
     buttonCorner.Parent = button
     if lifetime then
       lifetime:connect(button.Activated, function()
+        if destroyed or (buttonConfig.Validate and not buttonConfig.Validate()) then return end
         local callback = buttonConfig.Callback
         dialog:Close()
         if type(callback) == "function" then
@@ -279,5 +324,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   end
   return dialog
 end
+
+function Overlay.busy() return activeDialog ~= nil end
 
 return Overlay

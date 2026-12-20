@@ -42,7 +42,7 @@ function Config.snapshot(options)
       end)
       if ok then
         if typeof(value) == "Color3" then
-          value = { __exodusType = "Color3", R = value.R, G = value.G, B = value.B }
+          value = { __exodusType = "Color3", R = value.R, G = value.G, B = value.B, Transparency = handle:GetTransparency() }
         elseif typeof(value) == "EnumItem" then
           value = { __exodusType = "KeyCode", Name = value.Name }
         end
@@ -88,6 +88,7 @@ function Config.apply(options, saved)
     if type(handle) == "table" and type(handle.SetValue) == "function" then
       if type(value) == "table" and value.__exodusType == "Color3" then
         if type(value.R) == "number" and type(value.G) == "number" and type(value.B) == "number" then
+          if handle.SetTransparency then handle:SetTransparency(value.Transparency) end
           value = Color3.new(value.R, value.G, value.B)
         end
       elseif type(value) == "table" and value.__exodusType == "KeyCode" then
