@@ -1,33 +1,40 @@
-name: Validate ExodusUI
+name: Build dist
+
+# Regenera dist/main.luau (minificado) a partir de src/ + init.luau
+# sempre que o codigo-fonte muda, e commita de volta na main.
+# O commit gerado usa [skip ci] e so toca dist/, entao nao dispara
+# este workflow de novo (o filtro de paths tambem ignora dist/).
 
 on:
   push:
     branches: [main]
-  pull_request:
+    paths:
+      - "src/**"
+      - "init.luau"
+      - "tools/build-dist.py"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  source-and-bundle:
+  build-dist:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Set up Luau
+      - name: Build dist
+        run: python3 tools/build-dist.py
+
+      - name: Commit dist if changed
         run: |
-          curl --fail --location --silent --show-error --retry 3 \
-            https://github.com/luau-lang/luau/releases/download/0.722/luau-ubuntu.zip \
-            -o "$RUNNER_TEMP/luau.zip"
-          unzip -q "$RUNNER_TEMP/luau.zip" -d "$RUNNER_TEMP/luau"
-          echo "$RUNNER_TEMP/luau" >> "$GITHUB_PATH"
-
-      - name: Compile the sources and examples
-        run: git ls-files -z '*.luau' | xargs -0 luau-compile --null
-
-      - name: Verify the generated bundle
-        run: python3 tools/build-dist.py --check
-
-      - name: Run source and bundle contract tests
-        run: python3 tools/test.py
+          if git diff --quiet -- dist/main.luau; then
+            echo "dist/main.luau ja estava atualizado."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add dist/main.luau
+          git commit -m "chore: rebuild dist [skip ci]"
+          git push

@@ -1,123 +1,266 @@
-# ExodusUI 1.3
+# ExodusUi — API (v1.2)
 
-## Biblioteca e instalação
+`ExodusUi` é a instância retornada por `init.luau` ou `dist/main.luau`. Chamadas inválidas geram `warn` e são ignoradas.
 
-Use `require` em um LocalScript de uma experiência própria. O módulo retorna uma instância padrão e expõe `ExodusUI.new(options?)` para criar instâncias independentes. Cada instância tem seus próprios registros de opções, temas, assets e overlays. A API de entrada exporta os tipos Luau `RuntimeConfig`, `WindowConfig`, `StorageProvider`, `AssetOptions`, `AssetAnimation` e `ValueHandle<T>`.
+## Library (`ExodusUi`)
 
-| Método ou campo | Contrato |
-| --- | --- |
-| `ui:CreateWindow(config?)` | Retorna a janela montada e inicialmente recolhida. |
-| `ui.Options[id]`, `ui.Version` | Handle de um controle registrado e versão da biblioteca. Cada ID é único dentro de uma instância. |
-| `ui:CreateTheme(name, tokens)`, `ui:SetTheme(name)`, `ui:GetTheme()` | Registra um tema, aplica à instância e lê os tokens ativos. |
-| `ui:RegisterAsset(name, image, options?)`, `ui:SetAsset(name, image?, options?)`, `ui:GetAsset(name)`, `ui:GetAssetNames()` | Registra aliases próprios, consulta o catálogo e atualiza os usos de um nome. O registro carrega a imagem no primeiro uso. O prefixo `exodus.` é reservado. Use `SetAsset` para uma substituição explícita. |
-| `ui:SetLogo(asset?)`, `ui:SetFont(font)` | Defaults das próximas janelas. `nil` na logo restaura a marca padrão. |
-| `ui:Notify(config)` | Abre notificação no canto ou toast. |
-| `ui:SetStorage(provider?)`, `ui:SetConfigFolder(folder)` | Configura o armazenamento e o namespace das preferências. |
-| `ui:SaveConfig(name?)`, `ui:LoadConfig(name?)` | Salva o JSON de preferências e aplica os valores aceitos. Retornos `boolean` e contagem, respectivamente. |
-| `ui:Restart(build?)` | Encerra a instância e executa a função com uma nova instância. Sem função explícita, usa as receitas `Build` de todas as janelas atuais. Retorna se iniciou uma operação. |
-| `ui:Destroy(immediate?)` | Encerra com transição. Use `true` para limpeza síncrona quando a experiência ou o host já está desmontando a interface. |
+```lua
+ExodusUi.Version                  -- "1.2.0"
+ExodusUi.Options                  -- { [Id] = elementHandle }
 
-O construtor aceita `Animations`, `ReducedMotion` e `Storage`. Chamadas de criação com parâmetros inválidos ou IDs em uso podem retornar `nil` e emitir `warn`. Em uma mudança de valor rejeitada, `SetValue` retorna `false`.
+ExodusUi:CreateWindow(config)     -- -> Window
+ExodusUi:CreateTheme(name, tokens) -- registra tema, não aplica
+ExodusUi:SetTheme(name)           -- aplica a todas as janelas abertas -> Theme
+ExodusUi:GetTheme()               -- -> Theme (nome + tokens)
+ExodusUi:RegisterAsset(name, image, opts) -- opts = { Recolorable = false }
+ExodusUi:SetAsset(name, image, opts)      -- troca asset já registrado
+ExodusUi:GetAsset(name)           -- -> { Image, Recolorable }
+ExodusUi:SetLogo(image)           -- logo default de janelas novas
+ExodusUi:SetFont(font)            -- fonte default de janelas novas
+ExodusUi:Notify({ Title, Content, Duration = 5, Icon, Animations = true, Channel = "corner" })
+ExodusUi:SaveConfig(name)         -- salva Options em <Folder>/<name>.json
+ExodusUi:LoadConfig(name)         -- carrega e aplica; sem arquivo, não faz nada
+ExodusUi:SetConfigFolder(folder)  -- default "ExodusUi"
+ExodusUi:Destroy()                -- fecha tudo, desconecta tudo, limpa Options
+```
 
-## Janela e páginas
+## Window
 
-```luau
-local window = ui:CreateWindow({
-  Title = "Exodus", SubTitle = "Preferências",
-  Size = UDim2.fromOffset(580, 460),
-  MinSize = Vector2.new(350, 260), MaxSize = Vector2.new(1100, 850),
-  TabWidth = 160, NavLimit = 8, FooterLimit = 4,
-  Theme = "Exodus", Font = "BuilderSans", Logo = "exodus.logo",
-  LauncherShape = "square", LauncherContent = "logo",
-  Animations = true, ReducedMotion = false, Resizable = true, Acrylic = true,
-  MinimizeKey = Enum.KeyCode.LeftControl,
-  DefaultPages = { Info = true, Config = true },
-  Build = function(window, ui)
-    window:AddTab({ Title = "Geral", Description = "Preferências", Icon = "exodus.home" })
-  end,
+```lua
+ExodusUi:CreateWindow({
+    Title = "Exodus",             -- obrigatório
+    SubTitle = nil,
+    Logo = nil,                   -- asset registrado ou rbxassetid://...
+    Font = Enum.Font.Gotham,      -- default; inválido -> Gotham
+    Theme = "Exodus",             -- tema padrão
+    Size = UDim2.fromOffset(580, 460),
+    TabWidth = 160,
+    NavLimit = 8,                 -- botões visíveis na nav; resto rola
+    FooterLimit = 4,              -- botões de baixo visíveis; resto vai pra "..."
+    Animations = true,            -- false aplica o estado final sem tween
+    AutoScale = true,             -- ajusta a janela ao viewport; false mantém escala 1
+    Acrylic = true,               -- blur atrás (desliga se o executor não suporta)
+    MinimizeKey = Enum.KeyCode.LeftControl,
+    Folder = "ExodusUi",          -- pasta de config desta janela
+    Visible = false,               -- inicia mostrando apenas o lançador
+    LauncherShape = "circle",      -- "circle" (48x48), "square" (48x48) ou "pill" (72x48)
+    LauncherContent = "logo",      -- "logo" (logo do hub) ou "letter" (1ª letra do título)
+    TextColor = nil,               -- Color3 opcional para os textos da janela
+    TitleColor = nil,
+    DescriptionColor = nil,
+})
+
+Window:AddTab({ Title, Icon, Description, Header }) -- -> Tab (botão da nav + página)
+Window:SelectTab(tab | index)
+Window:SetNavLimit(n)
+Window:AddFooterButton({ Id, Title, Icon, Callback }) -- -> FooterButton
+Window:SetFooterButtons({ {...}, {...} })         -- substitui todos os de baixo
+Window:RemoveFooterButton(id)
+Window:SetLogo(image)
+Window:SetFont(font)
+Window:SetTextColor(color, role)
+Window:AddMini(id, config)      -- -> Mini
+Window:Dialog({ Title, Content, Buttons = { { Title, Callback } } }) -- -> Dialog
+Window:Show() / Window:Hide() / Window:Toggle()
+Window:Close()                    -- encerra com transição
+Window:Destroy()                  -- encerra e libera recursos imediatamente
+```
+
+### FooterButtons
+
+O cabeçalho traz `minimize`. As abas chamadas `Config` e `Info` recebem atalhos no topo. Use `Header = "Config"` ou `Header = "Info"` para associar outro título ao atalho. O rodapé alinha as ações do script à direita e rola na horizontal quando os botões não cabem — sem limite prático de quantidade (o `FooterLimit` continua controlando quantos vão para o "..."). Uma linha separa o rodapé da nav e da página.
+
+```lua
+Window:AddFooterButton({
+    Id = "close", Title = "Close", Icon = "exodus.close",
+    Callback = function() Window:Destroy() end,
+})
+Window:AddFooterButton({
+    Id = "reload", Title = "Reload", Icon = "exodus.settings",
+    Callback = function() print("reload do jogo") end,
 })
 ```
 
-A interface respeita a área segura do `PlayerGui`. Em janelas estreitas a navegação passa para uma faixa horizontal. Arraste pelo título ou pela borda. Na borda, mantenha o ponteiro parado para entrar em resize. `Resizable = false` desativa as áreas de resize. `MinimizeKey = false` desativa o atalho. `ReducedMotion = true` ou `Animations = false` aplica os estados finais sem tween. A preferência de movimento reduzido do Roblox também é respeitada. `Acrylic` controla o acabamento translúcido da superfície.
+Apenas `minimize` possui callback padrão. Outros botões precisam de um `Callback`.
 
-| Método | Contrato |
-| --- | --- |
-| `Show()`, `Hide()`, `Toggle()`, `IsOpen()` | Controlam a abertura e o recolhimento, preservando os controles. |
-| `Close()`, `Destroy(immediate?)` | Encerram esta janela e seus recursos. |
-| `RequestClose()`, `RequestRestart()` | Abrem a confirmação das ações da topbar. Fechar encerra a instância. Reiniciar usa `Build` ou o handler de reinício. |
-| `SetRestartHandler(fn?)` | Define `function(nextUi)` para reconstruir as janelas quando o cliente usa montagem imperativa. `OnRestart` aceita a mesma função na criação. |
-| `SetTitle(text)`, `SetDescription(text)`, `SetLogo(asset)`, `SetFont(font)`, `SetTextColor(color, role?)` | Atualizam a apresentação da janela. |
-| `SetSize(size)`, `SetPosition(position)` | Ajustam a dimensão e a posição do centro da janela dentro da área segura. |
-| `AddTab(config)`, `SelectTab(tabOuIndex)`, `GetPage(idOuTítulo)`, `SetNavLimit(n)` | Criam e localizam páginas, selecionam a página ativa e limitam quantas abas a navegação exibe antes de rolar. |
-| `AddFooterButton(config)`, `SetFooterButtons(list)`, `RemoveFooterButton(id)` | Gerenciam ações opcionais do rodapé. Ações excedentes ficam no menu de overflow. |
-| `AddMini(id, config)`, `Dialog(config)`, `Confirm(config)`, `Own(resource)` | Criam auxiliares ou registram um recurso com `Destroy` ou `Disconnect` para limpeza junto da janela. |
+Os handles de FooterButton oferecem `SetTitle(t)`, `SetIcon(icon)`, `SetVisible(b)`, `SetEnabled(b)` e `Destroy()`.
 
-`window.Instance` é o painel. `window.Gui` é o ScreenGui principal. As Mini UIs, o lançador e os overlays possuem hosts próprios. Para alterar a ordem das páginas use `tab:SetOrder(n)`, e para atualizar a apresentação use `SetTitle`, `SetDescription`, `SetIcon`, `SetVisible` e `SetTextColor`. A página Info compartilha o mesmo asset com o atalho da topbar.
+### Instância e estado
 
-`DefaultPages = false` desabilita Info e Config. Uma página pode ser desabilitada individualmente ou receber uma função `function(page, window, ui)` que acrescenta conteúdo. Abas próprias com `Header = "Info"` ou `Header = "Config"` assumem o lugar do padrão. As páginas padrão são disponibilizadas depois do `Build` da janela. O botão Reiniciar fica disponível quando existe uma receita para cada janela da instância ou um handler explícito.
+Um novo load destrói a instância anterior, incluindo janelas, minis, notificações, conexões e `Options`. `Destroy()` também limpa o registro global.
 
-Os botões do rodapé recebem `Id`, `Title`, `Icon`, `Style`, `Callback` e oferecem `SetTitle`, `SetIcon`, `SetVisible`, `SetEnabled` e `Destroy`.
+Acesse elementos com estado por `ExodusUi.Options[Id]` ou pelo handle retornado na criação.
 
-## Contêineres e filhos
+## Tab / Section / Group / Row
 
-`tab:AddSection(titleOuConfig)` e `tab:AddGroup(config)` retornam contêineres. `config` aceita `Title`, `Collapsible`, `Collapsed` e `TextColor`. Use `SetCollapsed` e `IsCollapsed` para controle por código. Use `SetTitle`, `SetOrder`, `SetVisible` e `Destroy` para mutações.
+```lua
+Tab:AddSection(title)             -- -> Section
+Tab:AddGroup({ Title, Collapsible = false, Collapsed = false }) -- -> Group
+Tab:Select()
+Tab:SetTitle(t) / Tab:SetIcon(icon) / Tab:SetVisible(b)
+Tab:Destroy()
 
-`container:AddRow()` agrupa controles numa linha adaptativa. `container:AddPair()` retorna `Left` e `Right` num cartão com contorno compartilhado, com empilhamento em larguras estreitas. `SetFilter(query)` pesquisa os títulos dos itens diretos e preserva a visibilidade solicitada no item.
+Section:AddToggle(id, config)     -- e todos os Add* abaixo
+Section:AddRow()                  -- -> Row; elementos dentro ficam lado a lado
+Section:AddPair()                 -- -> Pair; dois elementos no mesmo cartão (Left/Right)
+Section:SetTitle(t) / Section:Destroy()
+Section:SetFilter(query)          -- filtra títulos dos elementos diretos; "" restaura
+Section:SetCollapsed(b) / Section:IsCollapsed() -- também em Group
+Group:SetFilter(query) / Row:SetFilter(query)
+```
 
-`handle:AddChildren({ Expanded = true })` cria filhos recolhíveis, com `SetExpanded` e `IsExpanded`. `AddChildren({ AlwaysVisible = true, Parents = {...} })` cria filhos sempre visíveis dentro do cartão principal. `GetParents` e `AddParent` descrevem os vínculos adicionais. `AddInline()` acrescenta uma faixa de controles no mesmo cartão. O bloqueio herdado afeta os filhos recolhíveis e preserva o bloqueio próprio de cada filho.
+`SetFilter(query)` busca trechos do título sem diferenciar maiúsculas e minúsculas, nos elementos diretos do container. Uma string vazia restaura a visibilidade registrada antes da filtragem.
 
-## Controles
+`Tab:AddGroup({ Collapsible = true })` permite recolher o conteúdo ao clicar no título. `Collapsed = true` define o estado inicial nesse modo; `SetCollapsed` permite controlar o conteúdo por script.
 
-| Criação | Principais opções |
-| --- | --- |
-| `AddToggle(id, config)`, `AddCheckbox(id, config)` | `Default` booleano e `Callback(value)`. |
-| `AddSlider(id, config)`, `AddNumber(id, config)`, `AddStepper(id, config)` | `Min`, `Max`, `Step`, `Default`. O slider também suporta `Suffix` e `SetRange(min, max)`. |
-| `AddInput(id, config)` | `Default` e `Placeholder`. |
-| `AddDropdown(id, config)`, `AddSegmented(id, config)` | `Values`, `Default` e `SetValues(values)`. Dropdown aceita `Multi`. Segmented aceita `Labels` e `Colors` por valor. |
-| `AddRateSelector(id, config)` | `Modes = { { Value, Label?, Option?, ReadOnly?, Min?, Max?, Color? } }`. `Option` aponta ao ID de um controle numérico. `SetModes(modes)` troca as opções. |
-| `AddRate(id, config)` | `Max` de 1 a 20 e `Default` de 0 a `Max`. |
-| `AddColorpicker(id, config)` | `Default` de tipo `Color3`, `Transparency` de 0 a 1, `SetTransparency(t)` e `GetTransparency()`. `SetValue(color, t?)` aplica cor e transparência em uma única alteração. |
-| `AddKeybind(id, config)` | `Default` de tipo `Enum.KeyCode`, `Mode = "Hold" \| "Toggle"`, `Callback(active)` e `GetState()`. |
-| `AddReadout(id, config)`, `AddProgressBar(id, config)` | `Default`. O progresso aceita `Min`, `Max` e `Suffix`. |
-| `AddButton(config)` | `Title`, `Description`, `Icon` e `Callback` obrigatório. `SetIcon` e `SetCallback` atualizam o botão. |
-| `AddLabel(config)`, `AddParagraph(config)`, `AddDisplay(config)`, `AddAlert(config)` | `Text` no Label. `Title`, `Content`, `Icon` e `SetValue(text)` nos cartões de conteúdo. Alert aceita `Type = "info" \| "warn" \| "error"`. |
-| `AddImage(config)` | `Title`, `Image`, `Size`, `Animate` e `SetImage(asset)`. |
-| `AddDivider()`, `AddSpacer(config)` | Separador e espaço. Spacer aceita `Height` e `SetHeight(px)`. |
+## Par (dois componentes no mesmo cartão)
 
-Use `Title`, `Description`, `Color`, `TextColor`, `TitleColor`, `DescriptionColor` e `Locked` nos componentes que apresentam esses atributos. Handles disponibilizam `Instance`, `Kind`, `SetTitle`, `SetDescription` onde há descrição, `SetOrder`, `SetVisible`, `SetTextColor` e `Destroy`. `Remove()` executa a saída do cartão antes da limpeza. Controles de entrada também têm `SetEnabled` e `SetLocked`.
+```lua
+local pair = Section:AddPair()
+pair.Left:AddRate("Rating", { Title = "Avaliação", Default = 4, Max = 5 })
+pair.Right:AddToggle("Active", { Title = "Ativo", Default = true })
+```
 
-`Value` e `GetValue()` leem o valor. Alterações via `SetValue` e interações emitem `OnChanged(fn)` e as assinaturas de `Subscribe(fn)` após uma mudança aceita. `OnChanged` devolve o handle. `Subscribe` devolve a função de remoção da inscrição. O callback recebe o valor novo e o anterior. Mudanças equivalentes de seleção múltipla são deduplicadas. A lista é somente leitura e segue a ordem de `Values`. Durante a notificação, uma nova escrita no mesmo handle é rejeitada para evitar reentrada. Use `task.defer` se precisar agendar outra alteração.
+Algoritmo fixo, sem variação: slot esquerdo ocupa a metade esquerda do cartão (escala 0.5, −3px), slot direito a metade direita (escala 0.5, +3px); gap fixo de 6px (`CARD_GAP`) entre eles; ordem fixa (esquerdo, depois direito); altura do cartão = a do filho mais alto (`AutomaticSize` Y); UM contorno só, no cartão combinado — os componentes de dentro não têm contorno próprio (mesma regra do `AddInline`/filhos). Qualquer componente pode ir em qualquer slot, nos dois lados. O par aceita `Destroy()`; os filhos conservam ID, callbacks e estado.
 
-## Mini UIs
+## Filhos por componente
 
-```luau
-local mini = window:AddMini("audio", {
-  Title = "Som", Bind = "Sound", VisibleWhen = "ShowQuickControls",
-  Shape = "square", Size = 48, CornerRadius = 13,
-  Position = UDim2.fromOffset(16, 96), Movable = true,
+```lua
+local parent = Section:AddToggle("Mode", { Title = "Modo" })
+local children = parent:AddChildren()
+children:AddStepper("Level", { Title = "Nível", Min = 1, Max = 5 })
+parent:SetExpanded(true)
+print(parent:IsExpanded())
+```
+
+`AddChildren()` retorna o mesmo container a cada chamada. `AddChildren({ AlwaysVisible = true, Parents = { outroHandle } })` cria um container sempre visível dentro do cartão do pai. O filho SEMPRE renderiza DENTRO do cartão do pai, que cresce pra baixo igual dropdown — sem variação solta: o dobrável (`^`) abre/fecha dentro do pai; o sempre visível fica sempre aberto dentro do pai. O container renderiza uma vez e expõe `AddParent(handle)` e `GetParents()` para registrar e consultar os vínculos. O contorno é UM só, no cartão combinado; os filhos não têm contorno próprio.
+
+`AddInline()` retorna um container dentro do mesmo cartão. O toque do controle principal fica na própria área e cada controle inserido conserva ID, callbacks e estado. Use `AddChildren()` para áreas recolhíveis e `AddInline()` para controles que devem ficar disponíveis no cartão.
+
+O chevron alterna os filhos sem alterar o valor do pai. Eles começam recolhidos. Em controles com ID, `SaveConfig` guarda a expansão junto do valor. Cada filho com estado precisa de um ID único.
+
+## Elementos
+
+Todo handle tem: `Value`, `GetValue()`, `SetValue(v)`, `OnChanged(fn)`, `SetTitle(t)`, `SetVisible(b)`, `SetEnabled(b)`, `Destroy()`. `Callback` na criação e `OnChanged` depois recebem o valor normalizado quando ele muda. Em `Keybind`, `Callback` recebe o estado booleano de ativação; `OnChanged` recebe a tecla. Valores numéricos são limitados e ajustados ao passo antes de entrar em `Options`. Destruir um container remove seus elementos de `Options`.
+
+```lua
+-- Com estado (Id obrigatório, entram em ExodusUi.Options)
+Section:AddCheckbox(id,  { Title, Description, Default = false, Callback })
+Section:AddStepper(id,   { Title, Default = 0, Min, Max, Step = 1, Callback })
+Section:AddToggle(id,    { Title, Description, Default = false, Callback })
+Section:AddSlider(id,    { Title, Default = 0, Min = 0, Max = 100, Step = 1, Suffix, Callback })
+Section:AddInput(id,     { Title, Default = "", Placeholder = "", Callback })
+Section:AddNumber(id,    { Title, Default = 0, Min, Max, Step = 1, Callback })
+Section:AddDropdown(id,  { Title, Values = {}, Default, Multi = false, Callback })
+Section:AddSegmented(id, { Title, Values = { "Hold", "Toggle", "Auto" }, Default, Callback })
+Section:AddRateSelector(id, { Title, Modes = {
+    { Value = "CPS", Option = "RatePerSecond" },
+    { Value = "MS", Option = "RateInterval" },
+    { Value = "Auto", ReadOnly = true },
+}, Default, Callback })
+Section:AddRate(id,      { Title, Default = 0, Max = 5, Callback }) -- Max de 1 a 20; com muitas estrelas elas quebram pra baixo e o cartão cresce
+Section:AddColorpicker(id, { Title, Default = Color3.fromRGB(233,240,255), Transparency = 0, Callback })
+Section:AddKeybind(id,   { Title, Default = Enum.KeyCode.Unknown, Mode = "Toggle", Callback })
+Section:AddReadout(id,   { Title, Default = "" })
+Section:AddProgressBar(id, { Title, Default = 0, Min = 0, Max = 100 })
+
+-- Sem estado
+Section:AddButton({ Title, Description, Icon, Callback })  -- Callback obrigatório
+Section:AddLabel({ Text })
+Section:AddParagraph({ Title, Content })
+Section:AddDisplay({ Title, Content, Icon })
+Section:AddAlert({ Title, Content, Type = "info" })        -- "info" | "warn" | "error"
+Section:AddDivider()
+Section:AddImage({ Title, Image, Size })                   -- Image: asset registrado ou "rbxassetid://..."; Size: UDim2
+Section:AddSpacer({ Height = 12 })                        -- espaço vazio, sem texto nem estado
+```
+
+Os controles com estado aceitam `Locked = true`, `SetLocked(bool)` e `IsLocked()`. Bloqueado, o componente inteiro fica coberto por uma camada cinza com o cadeado centralizado — sem interação no controle principal. Filhos continuam visíveis e disponíveis, e scripts podem restaurar o valor por `SetValue()`.
+
+O dropdown fecha por clique fora da lista ou por Escape, igual ao modal de cor.
+
+`AddSegmented` aceita duas, três ou mais opções. `AddRateSelector` associa cada modo editável ao ID de um valor numérico em `Options`. Use `ReadOnly` em modos sem valor editável. Os nomes dos modos são livres.
+
+Config salva valores simples, seleções múltiplas, cores (`Color3`) e teclas (`Enum.KeyCode`). Sem suporte a arquivos, `SaveConfig` retorna `false` e `LoadConfig` retorna `0`.
+
+Clicar no cartão de cor abre o seletor HSV. Edite o hexadecimal `#RRGGBB` ou a opacidade e confirme com Aplicar. Cancelar, Escape e clique fora descartam a edição. A transparência é o inverso da opacidade e integra a config.
+
+`handle:Subscribe(fn)` acompanha um valor de `Options` e retorna uma função para cancelar a inscrição.
+
+Extras por tipo: `Dropdown:SetValues(values)`; `Keybind:GetState()`; `Colorpicker:SetTransparency(t)` / `GetTransparency()`; `Slider:SetRange(min, max)`.
+
+## Mini (floating, fora da janela principal)
+
+```lua
+Window:AddMini(id, {
+    Title, Icon,
+    Shape = "circle",             -- "circle", "square", "pill" ou "panel"
+    Size = 48, Scale = 1,         -- Scale de 0.5 a 2
+    Width = nil, Height = nil, Position = nil,
+    CornerRadius = nil,           -- raio do canto em px; sem ele, a forma decide
+    Invisible = false,            -- invisível visualmente, mas segue clicável
+    Square = false, Transparency = 0, Color = nil, TextColor = nil,
+    Movable = true, Locked = false, Acrylic = true,
+    Bind = nil, VisibleWhen = nil, Default = false,
+    States = nil,                 -- { { Value, Text, Color } }
+    Action = false, ActionText = nil, OnPress = nil, OnRelease = nil,
+    OnDragEnd = nil,              -- chamado com a posição ao soltar o arrastar
+    Config = nil,                 -- true: já vem com a config padrão; ou um container (Section/Group/Tab)
+    Callback,                     -- executado após ativar
+})
+Mini:Show() / Mini:Hide() / Mini:Toggle()
+Mini:SetPosition(udim2) / Mini:SetSize(n) / Mini:SetDimensions(w, h)
+Mini:SetScale(n) / Mini:SetSquare(b) / Mini:SetTransparency(n)
+Mini:SetCornerRadius(n) / Mini:SetInvisible(b) / Mini:IsInvisible()
+Mini:SetColor(color, state) / Mini:SetTextColor(color, role)
+Mini:SetText(t) / Mini:SetEnabled(b) / Mini:IsEnabled()
+Mini:SetState(v) / Mini:GetState()
+Mini:SetLocked(b) / Mini:IsLocked() / Mini:IsDragging() / Mini:Destroy()
+Mini:AddSettings(container, prefix)
+```
+
+A mini começa oculta. Use `Show()`, `Toggle()` ou um toggle ligado por `VisibleWhen`. Arraste o botão compacto ou o cabeçalho do painel com mouse ou toque. `Bind` sincroniza o valor com uma opção existente. `States` percorre os estados declarados. Com `Action = true`, o botão chama `Callback` e pode avisar o script ao pressionar e soltar através de `OnPress` e `OnRelease`.
+
+Forma totalmente configurável: `Shape` escolhe o formato (`"pill"` é só uma das opções — retângulo bem arredondado), `Width`/`Height` mudam altura e largura, `CornerRadius` muda o quão arredondado é o canto (em px; sem ele, a forma decide: `"circle"` e `"pill"` são redondos, `"square"` usa 5px, `"panel"` usa o raio do painel). `SetCornerRadius(nil)` volta a deixar a forma decidir. `Invisible = true` some com a mini visualmente (fundo, texto, ícone e contorno) mas a hitbox continua — dá pra clicar e arrastar. `Locked = true` trava a mini no lugar: dá pra usar normalmente, só não dá pra mover enquanto o lock está ativo.
+
+`Config = true` faz a mini já vir com a config padrão: tamanho (`Scale`, `Width`, `Height`), cor, transparência, invisível, forma (`Square`, `CornerRadius`) e trava (`Locked`) — os controles vão para um grupo na primeira aba (se ainda não há aba, vão para a primeira criada). `Config = container` põe a config no container indicado. `AddSettings` insere os mesmos ajustes na seção ou grupo indicado. As opções ficam em `Options` sob o prefixo indicado, para salvamento e carregamento com as outras preferências.
+
+## Reabrir o menu
+
+O lançador (botão flutuante de reabrir) fica SEMPRE visível: com o hub aberto ele fica menor e transparente; com o hub fechado volta ao tamanho e à opacidade normais. Clique nele para abrir/fechar o hub (ou arraste para mover). O conteúdo é o logo do hub, ou a primeira letra do título com `LauncherContent = "letter"`. `Window:Hide()`, o botão `minimize` e a `MinimizeKey` minimizam a janela; clique no lançador ou pressione a tecla novamente para reabrir.
+
+## Dialog / Notify
+
+```lua
+ExodusUi:Notify({ Title, Content, Duration = 5, Icon, Animations = true, Channel = "corner" })
+Window:Dialog({ Title, Content, Buttons = { { Title, Callback } } })
+Dialog:Close()
+Notification.Close()              -- handle retornado por Notify
+```
+
+`Channel = "toast"` centraliza a notificação embaixo. `"corner"` usa o canto inferior direito. `Duration = 0` mantém o cartão até o fechamento manual.
+
+`Window:Dialog` aceita `Width`, `Height` e `Build(dialog)`. Use `dialog:AddSection(title)` e `dialog:AddGroup(config)` para colocar controles da página no conteúdo rolável. IDs criados no diálogo ficam em `Options` até ele fechar. Um seletor de cor dentro do diálogo retorna ao diálogo pai.
+
+`dialog:AddButton({ Title, Icon, Style, TextColor, KeepOpen, Validate, Callback })` aceita os estilos `"primary"`, `"secondary"` e `"danger"`. `Icon` (opcional, asset registrado) põe um ícone no botão: só ícone fica quadrado e pequeno (36x32); ícone + texto fica com o ícone ao lado do texto; só texto fica como antes. Botões excedentes rolam na horizontal. `Validate()` deve retornar verdadeiro para executar a ação. `KeepOpen` mantém o diálogo aberto depois do clique. Escape, botão B ou clique no fundo fecham o diálogo ativo. `Render(box, lifetime, dialog)` continua disponível para conteúdo com layout próprio.
+
+Notificações e diálogos aceitam `TextColor`, `TitleColor` e `ContentColor`. Os handles oferecem `SetTitle(text)`, `SetText(text)` e `SetTextColor(color, role)`. Janela, aba, seção, grupo, componente e mini também oferecem `SetTextColor`. Omita `role` para todo o texto do elemento, ou indique o nome do texto, como `"Title"`, `"PageDescription"` ou `"ActionButton"`.
+
+## Tema e assets
+
+```lua
+ExodusUi:CreateTheme("MeuTema", {
+    Background, Surface, Accent, AccentLight, Text, TextMuted,
+    Outline, Success, Warning, Error, Radius, Transparency,
 })
 ```
 
-`Bind` e `VisibleWhen` aceitam um ID já criado ou o handle correspondente. A Mini compartilha o valor da opção vinculada, com feedback local. Para uma Mini autônoma use `Default` ou uma lista `States = { { Value, Text?, Color? } }`. Use `Action = true` para um botão de ação com `Callback`, `OnPress` e `OnRelease`. Formatos `square`, `pill`, `circle` e `panel` seguem disponíveis. `Visible = true` pode abrir a Mini junto do lançador.
+O tema padrão é `Exodus`. Chaves desconhecidas e valores de tipo incompatível são ignorados. Tema controla apenas cores, transparência, blur, contornos e raios; estrutura, tamanho, fonte e lógica são independentes.
 
-Operações disponíveis incluem `Show`, `Hide`, `Toggle`, `SetVisible`, `GetState`, `SetState`, `SetTitle`, `SetIcon` na Mini compacta de ação, `SetColor`, `SetTextColor`, `SetPosition`, `SetSize`, `SetDimensions`, `SetScale`, `SetCornerRadius`, `SetSquare`, `SetTransparency`, `SetInvisible`, `SetLocked`, `SetEnabled` e `Destroy`. `SetInvisible` preserva a hitbox. `Config = true` ou `mini:AddSettings(container, prefix?)` cria controles de aparência e posição.
+`Background` define a cor do painel; `Surface`, as superfícies; `Accent`, os destaques dos controles. Tokens específicos, como `Panel` ou `SliderFill`, têm prioridade quando fornecidos junto dos tokens semânticos.
 
-## Diálogos, notificações e recursos
+Fontes aceitas: `Enum.Font`, `Font` e nomes `"Gotham"`, `"BuilderSans"`, `"Montserrat"` ou `"SourceSans"`. `CreateWindow({ Font })` define a fonte da janela, `Window:SetFont(font)` aplica a seus textos e controles, e `ExodusUi:SetFont(font)` define o padrão para janelas novas.
 
-`window:Dialog({ Title, Content, Width, Height, Buttons, Build })` monta um shell rolável. `Build(dialog)` pode chamar `dialog:AddSection` e `dialog:AddGroup`. IDs do diálogo existem enquanto ele estiver montado. `dialog:AddButton({ Title, Icon, Style, Validate, KeepOpen, Callback })` aceita `primary`, `secondary` e `danger`. Use `RenderBody(body, scope, dialog)` para montar conteúdo próprio na região rolável. `Render(box, scope, dialog)` continua disponível para composição manual.
+Marque apenas imagens brancas com `Recolorable = true` para receber `AccentLight`. Imagens coloridas usam `false` por padrão. Ícones monocromáticos embutidos usam `Icon`, inclusive os vetores. `exodus.emblem` é o fantasma monocromático padrão. `exodus.logo` usa o PNG colorido quando disponível e o desenho vetorial como alternativa. `Icon` aceita nomes registrados e URLs `rbxassetid://...`.
 
-`window:Confirm({ Title, Content, Accept, Cancel, Danger, Callback })` executa o callback ao aceitar. Escape, ButtonB e clique no fundo fecham o diálogo ativo. `ui:Notify({ Title, Content, Duration, Icon, Type, Channel })` aceita `Channel = "corner" | "toast"`. Notificações e diálogos oferecem `SetTitle`, `SetText`, `SetTextColor` e `Close`.
-
-Os tokens semânticos incluem `Background`, `Surface`, `NestedElement`, `Accent`, `Text`, `TextMuted`, `Outline`, `FocusRing`, `RadiusTable` e `TransparencyTable`. Tokens específicos têm prioridade sobre seus aliases. Consulte [a documentação do catálogo](../assets/README.md) para logo, atlas, cores e fallback.
-
-## Migração da 1.2
-
-| Uso anterior | Uso atual |
-| --- | --- |
-| Executar a distribuição remotamente | Instale o ModuleScript e use `require` no cliente. |
-| `Visible = true` e `AutoScale` | A janela monta recolhida em layout adaptativo. Use `Show()` para abri-la por código. |
-| Fechar e Reiniciar adicionados ao rodapé pelo exemplo | Use as ações da topbar. Forneça `Build` ou `SetRestartHandler` para reconstrução. |
-| `Destroy()` imediato | `Destroy()` anima a saída. Use `Destroy(true)` quando precisar de desmontagem síncrona. |
-| Novo carregamento automático via registro global | Use `ui:Restart(build)` para a troca sequencial, ou `ExodusUI.new()` para uma instância independente. |
-| Configuração em pasta local de executor | Implemente `Save(self, folder, name, json)` e `Load(self, folder, name)` em um provedor. É possível importar JSONs antigos pelo provedor. |
-| Mini vinculada com formato de pílula implícito | A forma compacta padrão é quadrada arredondada. Use `Shape = "pill"` para a forma anterior. |
+Assets embutidos: `exodus.emblem`, `exodus.document`, `exodus.lock`, `exodus.adjust`, `exodus.globe`, `exodus.logo`, `exodus.close`, `exodus.check`, `exodus.information`, `exodus.home`, `exodus.settings`, `exodus.chevron`, `exodus.minimize`.
