@@ -84,7 +84,7 @@ local function makeCard(ctx, parent, config, height)
     description.Name = "Description"
     description.BackgroundTransparency = 1
     description.Text = config.Description
-    description.TextColor3 = theme.Text
+    description.TextColor3 = theme.TextMuted
     description.TextTransparency = theme.TransparencyTable.SecondaryText or 0.4
     description.Font = Enum.Font.Gotham
     description.TextSize = 11
@@ -104,7 +104,8 @@ local function makeCard(ctx, parent, config, height)
       cardStroke.Color = Theme.borderColor(t.Element)
       title.TextColor3 = t.Text
       if description then
-        description.TextColor3 = t.Text
+        description.TextColor3 = t.TextMuted
+        description.TextTransparency = t.TransparencyTable.SecondaryText
       end
     end
   end
@@ -886,7 +887,7 @@ end
 function Elements.addColorpicker(ctx, parent, id, config)
   config = config or {}
   local theme = currentTheme()
-  local defaultColor = config.Default or Color3.new(1, 1, 1)
+  local defaultColor = config.Default or Color3.fromRGB(233,240,255)
   local card, title, description, ctx = makeCard(ctx, parent, config, 44)
   title.Size = UDim2.new(1, -68, 0, 18)
   title.TextTruncate = Enum.TextTruncate.AtEnd

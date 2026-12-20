@@ -138,6 +138,7 @@ function Overlay.notify(lifetime, config, font)
   contentLabel.BackgroundTransparency = 1
   contentLabel.Text = content
   contentLabel.TextColor3 = theme.NotificationText
+  contentLabel.TextTransparency = theme.TransparencyTable.BodyText
   contentLabel.Font = Enum.Font.Gotham
   contentLabel.TextSize = 12
   contentLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -283,7 +284,8 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   contentLabel.Name = "Content"
   contentLabel.BackgroundTransparency = 1
   contentLabel.Text = config.Content or ""
-  contentLabel.TextColor3 = theme.Text
+  contentLabel.TextColor3 = theme.TextMuted
+  contentLabel.TextTransparency = theme.TransparencyTable.BodyText
   contentLabel.Font = Enum.Font.Gotham
   contentLabel.TextSize = 12
   contentLabel.TextXAlignment = Enum.TextXAlignment.Left

@@ -355,7 +355,7 @@ function Tab.createSection(ctx, parent, titleText)
   heading.Name = "Heading"
   heading.BackgroundTransparency = 1
   heading.Text = titleText or ""
-  heading.TextColor3 = theme.Text
+  heading.TextColor3 = theme.TextMuted
   heading.TextTransparency = theme.TransparencyTable.SectionText
   heading.Font = Enum.Font.GothamBold
   heading.TextSize = Spec.SECTION_TEXT_SIZE
@@ -373,7 +373,7 @@ function Tab.createSection(ctx, parent, titleText)
   bar.Size = UDim2.fromOffset(2,11)
   bar.Parent = heading
   ctx.paints[1] = function()
-    heading.TextColor3 = Theme.current.Text
+    heading.TextColor3 = Theme.current.TextMuted
     bar.BackgroundColor3 = Theme.current.SectionAccent
     heading.TextTransparency = Theme.current.TransparencyTable.SectionText
   end
@@ -437,18 +437,23 @@ function Tab.create(ctx, pageParent, navButton, config)
     label.Text = text
     label.Font = font
     label.TextSize = size
-    local token = name == "PageTitle" and "PageTitle" or "Text"
+    local token = name == "PageTitle" and "PageTitle" or "TextMuted"
     label.TextColor3 = theme[token]
     label.Size = UDim2.new(1,0,0,size+4)
     label.TextWrapped = true
     label.AutomaticSize = Enum.AutomaticSize.Y
     label.Parent = page
-    ctx.paints[1] = function() label.TextColor3 = theme[token] end
+    local function paint()
+      label.TextColor3 = theme[token]
+      if name == "PageDescription" then label.TextTransparency = theme.TransparencyTable.PageDescription end
+    end
+    ctx.paints[1] = paint
+    paint()
     return label
   end
   local pageTitle = heading("PageTitle",config.Title or "Tab",-2,17,Enum.Font.GothamBold)
   if config.Description then
-    heading("PageDescription",config.Description,-1,12,Enum.Font.Gotham).TextTransparency = .27
+    heading("PageDescription",config.Description,-1,12,Enum.Font.Gotham)
   end
   local tab = {}
   tab.Instance = page

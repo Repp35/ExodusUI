@@ -55,7 +55,7 @@ function Picker.open(ctx, handle, title)
       local mark = Instance.new("Frame")
       mark.Size = UDim2.fromOffset(w,height)
       mark.AnchorPoint = Vector2.new(.5,.5)
-      mark.BackgroundColor3 = white
+      mark.BackgroundColor3 = theme.ColorCursor
       mark.BorderColor3 = theme.Panel
       mark.Parent = parent
       return mark

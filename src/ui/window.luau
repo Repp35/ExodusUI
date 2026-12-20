@@ -166,7 +166,7 @@ function WindowModule.create(lib, config)
     subtitleLabel.BackgroundTransparency = 1
     subtitleLabel.Text = config.SubTitle
     subtitleLabel.TextTruncate = Enum.TextTruncate.AtEnd
-    subtitleLabel.TextColor3 = theme.Text
+    subtitleLabel.TextColor3 = theme.TextMuted
     subtitleLabel.TextTransparency = theme.TransparencyTable.SecondaryText or 0.4
     subtitleLabel.Font = Enum.Font.Gotham
     subtitleLabel.TextSize = 11
@@ -344,7 +344,8 @@ function WindowModule.create(lib, config)
     titleLine.BackgroundColor3 = t.TitleBarLine
     titleLabel.TextColor3 = t.Text
     if subtitleLabel then
-      subtitleLabel.TextColor3 = t.Text
+      subtitleLabel.TextColor3 = t.TextMuted
+      subtitleLabel.TextTransparency = t.TransparencyTable.SecondaryText
     end
     nav.ScrollBarImageColor3 = t.Scrollbar
     reopen.BackgroundColor3 = t.FloatingButton
