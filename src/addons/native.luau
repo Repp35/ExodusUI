@@ -1,106 +1,122 @@
 --!optimize 2
+-- Addon opcional da ExodusUi: ability button + mouse lock.
+-- Fora do nucleo: so carrega se o usuario pedir
+-- (require do addon). Nada aqui e carregado pelo init.luau.
+
 local Theme = require(script.Parent.Parent.theme.theme)
-local Lifetime = require(script.Parent.Parent.core.lifetime)
-local Motion = require(script.Parent.Parent.core.motion)
-local Spec = require(script.Parent.Parent.foundation.spec)
-local Controls = require(script.Parent.Parent.ui.controls)
 
 local Native = {}
 
+-- Botao de ability com indicador de estado (da base native/ability.luau).
+-- config: { Title, State ("on"/"off"), Callback }
 function Native.createAbilityButton(parent, config)
   config = config or {}
-  local theme = config.Theme or Theme.current
-  local life = Lifetime.new()
-  local motion = Motion.new(life, config.Animations)
+  local theme = Theme.current
   local button = Instance.new("TextButton")
   button.Name = "AbilityButton"
+  button.BackgroundColor3 = theme.HeaderButton
   button.BorderSizePixel = 0
-  button.Text = ""
-  button.Size = UDim2.new(1, 0, 0, Spec.HIT)
-  Controls.corner(button, theme.RadiusTable.Control)
-  local title = Instance.new("TextLabel")
-  title.BackgroundTransparency = 1
-  title.Position = UDim2.fromOffset(12, 0)
-  title.Size = UDim2.new(1, -76, 1, 0)
-  title.Font = Enum.Font.GothamMedium
-  title.TextSize = Spec.TEXT.control
-  title.Text = config.Title or "Ação"
-  title.TextColor3 = theme.Text
-  title.TextXAlignment = Enum.TextXAlignment.Left
-  title.TextTruncate = Enum.TextTruncate.AtEnd
-  title.Parent = button
-
-  local state = Instance.new("TextLabel")
-  state.Name = "State"
-  state.BackgroundTransparency = 1
-  state.Font = Enum.Font.GothamBold
-  state.TextSize = Spec.TEXT.caption + 1
-  state.AnchorPoint = Vector2.new(1, .5)
-  state.Position = UDim2.new(1, -10, .5, 0)
-  state.Size = UDim2.fromOffset(50, 24)
-  state.TextXAlignment = Enum.TextXAlignment.Right
-  state.Parent = button
+  button.Text = config.Title or "Ability"
+  button.TextColor3 = theme.Text
+  button.Font = Enum.Font.GothamMedium
+  button.TextSize = 12
+  button.Size = UDim2.new(1, 0, 0, 32)
   button.Parent = parent
-  Motion.feedback(button, motion, theme)
-
-  local ability = { Instance = button }
-  local enabled = config.State == "on" or config.State == true
+  local corner = Instance.new("UICorner")
+  corner.CornerRadius = UDim.new(0, theme.RadiusTable.Control or 8)
+  corner.Parent = button
+  local stateLabel = Instance.new("TextLabel")
+  stateLabel.Name = "State"
+  stateLabel.BackgroundTransparency = 1
+  stateLabel.Text = ""
+  stateLabel.TextColor3 = theme.Text
+  stateLabel.Font = Enum.Font.GothamBold
+  stateLabel.TextSize = 12
+  stateLabel.AnchorPoint = Vector2.new(1, 0.5)
+  stateLabel.Position = UDim2.new(1, -10, 0.5, 0)
+  stateLabel.Size = UDim2.fromOffset(40, 20)
+  stateLabel.TextXAlignment = Enum.TextXAlignment.Right
+  stateLabel.Parent = button
+  local ability = {}
+  ability.Instance = button
+  ability._state = config.State == "on"
   local function refresh()
-    Motion.text(motion, state, enabled and "ON" or "OFF")
-    motion:to(state, { TextColor3 = enabled and theme.Success or theme.TextMuted })
-    motion:to(button, { BackgroundColor3 = enabled and theme.HeaderButtonActive or theme.HeaderButton })
+    if ability._state then
+      stateLabel.Text = "ON"
+      stateLabel.TextColor3 = theme.Success
+      button.BackgroundColor3 = theme.HeaderButtonActive
+    else
+      stateLabel.Text = "OFF"
+      stateLabel.TextColor3 = theme.Error
+      button.BackgroundColor3 = theme.HeaderButton
+    end
   end
-  function ability:SetState(on)
-    if life._destroyed then return end
-    enabled = on == true
+  function ability:setState(on)
+    ability._state = on == true
     refresh()
   end
-  function ability:IsOn() return enabled end
-  function ability:Destroy()
-    life:destroy()
-    button:Destroy()
+  function ability:isOn()
+    return ability._state
   end
-  life:connect(button.Destroying, function() life:destroy() end)
-  life:connect(button.Activated, function()
-    ability:SetState(not enabled)
-    if type(config.Callback) == "function" then config.Callback(enabled) end
-  end)
-  ability.setState, ability.isOn, ability.destroy = ability.SetState, ability.IsOn, ability.Destroy
+  function ability:destroy()
+    pcall(function()
+      button:Destroy()
+    end)
+  end
   refresh()
+  button.MouseButton1Click:Connect(function()
+    ability:setState(not ability._state)
+    if type(config.Callback) == "function" then
+      pcall(config.Callback, ability._state)
+    end
+  end)
   return ability
 end
 
+-- Mouse lock: trava o mouse no centro enquanto ativo (base native/mouse_lock.luau).
+-- config: { Enabled = false, Key = Enum.KeyCode.F } — a tecla alterna o lock.
 function Native.createMouseLock(config)
   config = config or {}
-  local uis = game:GetService("UserInputService")
-  local life = Lifetime.new()
+  local okUis, uis = pcall(function()
+    return game:GetService("UserInputService")
+  end)
   local lock = {}
-  local enabled, previous = false, nil
-  local function release()
-    if not enabled then return end
-    enabled = false
-    if uis.MouseBehavior == Enum.MouseBehavior.LockCenter then uis.MouseBehavior = previous end
-    previous = nil
+  lock._enabled = config.Enabled == true
+  lock._connection = nil
+  local function apply()
+    if okUis and uis then
+      pcall(function()
+        uis.MouseBehavior = lock._enabled and Enum.MouseBehavior.LockCenter or Enum.MouseBehavior.Default
+      end)
+    end
   end
-  function lock:SetEnabled(on)
-    if life._destroyed then return end
-    if on and not enabled then
-      previous = uis.MouseBehavior
-      enabled = true
-      uis.MouseBehavior = Enum.MouseBehavior.LockCenter
-    elseif not on then release() end
+  function lock:setEnabled(enabled)
+    lock._enabled = enabled == true
+    apply()
   end
-  function lock:IsEnabled() return enabled end
-  function lock:Destroy() life:destroy() end
-  lock.setEnabled, lock.isEnabled, lock.destroy = lock.SetEnabled, lock.IsEnabled, lock.Destroy
-  life:onDestroy(release)
-  life:connect(uis.WindowFocusReleased, release)
-  if config.Key then
-    life:connect(uis.InputBegan, function(input, processed)
-      if not processed and not uis:GetFocusedTextBox() and input.KeyCode == config.Key then lock:SetEnabled(not enabled) end
+  function lock:isEnabled()
+    return lock._enabled
+  end
+  function lock:destroy()
+    lock:setEnabled(false)
+    if lock._connection then
+      pcall(function()
+        lock._connection:Disconnect()
+      end)
+      lock._connection = nil
+    end
+  end
+  if okUis and uis and config.Key then
+    lock._connection = uis.InputBegan:Connect(function(input, gameProcessed)
+      if gameProcessed or uis:GetFocusedTextBox() then
+        return
+      end
+      if input.KeyCode == config.Key then
+        lock:setEnabled(not lock._enabled)
+      end
     end)
   end
-  lock:SetEnabled(config.Enabled == true)
+  apply()
   return lock
 end
 

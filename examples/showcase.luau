@@ -1,11 +1,8 @@
--- Loadstring para executor: codigo por HttpGet, imagens via http.
--- Nada de require, nada de ReplicatedStorage.
-local ExodusUi = loadstring(game:HttpGet(
-  "https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"
-))().new()
+-- Run as a LocalScript with the library installed as ModuleScripts, or use dist.
+local ExodusUi = require(script.Parent.Parent.init)
 local window = ExodusUi:CreateWindow({
   Title = "Exodus",
-  SubTitle = "Catálogo de componentes",
+  SubTitle = "Components · v1.1",
   Font = "BuilderSans",
   Animations = true,
 })
@@ -35,5 +32,3 @@ window:AddFooterButton({
   end,
 })
 ExodusUi:Notify({ Title = "ExodusUi", Content = "Ready to review.", Duration = 4 })
-
-tab:Select()

@@ -1,20 +1,33 @@
--- Loadstring para executor: codigo por HttpGet, imagens via http.
--- Nada de require, nada de ReplicatedStorage.
-local ExodusUi = loadstring(game:HttpGet(
-  "https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"
-))()
-local runtime = ExodusUi.new()
+-- LocalScript em examples, com dist/main como ModuleScript, ou loadstring.
+-- loadLibrary executa a library do zero: o Reiniciar usa ela para o
+-- reload de verdade (destroi a instancia e carrega outra).
+local function loadLibrary()
+  if script and script.Parent and script.Parent.Parent and script.Parent.Parent:FindFirstChild("dist") then
+    return require(script.Parent.Parent.dist.main)
+  end
+  return loadstring(game:HttpGet(
+    "https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"
+  ))()
+end
 
-local profiles = {}
-runtime:SetStorage({
-  Save = function(_, folder, name, json)
-    profiles[folder .. "/" .. name] = json
-    return true
-  end,
-  Load = function(_, folder, name) return profiles[folder .. "/" .. name] end,
-})
+local ExodusUi = loadLibrary()
 
-local function build(Window, ExodusUi)
+ExodusUi:RegisterAsset("catalog", "rbxassetid://6031265976", { Recolorable = true })
+
+local function mount(visible)
+  -- O asset do catalogo vive na instancia: no reload ele precisa ser
+  -- registrado de novo na instancia nova.
+  ExodusUi:RegisterAsset("catalog", "rbxassetid://6031265976", { Recolorable = true })
+  local Window = ExodusUi:CreateWindow({
+    Title = "Exodus",
+    SubTitle = "Teste de componentes",
+    Logo = "exodus.emblem",
+    Animations = true,
+    AutoScale = true,
+    Visible = visible,
+    LauncherShape = "pill",
+  })
+
   local function log(id)
     return function(value) print("[ExodusUi]", id, "=", value) end
   end
@@ -33,14 +46,14 @@ local function build(Window, ExodusUi)
   })
 
   Controles = Teste:AddSection("Controles com estado")
-  local parent = Controles:AddToggle("AutoSync", {
-    Title = "Sincronização automática",
-    Description = "Sincroniza as preferências do painel de demonstração.",
+  local parent = Controles:AddToggle("AutoFarm", {
+    Title = "Auto Farm",
+    Description = "Liga e desliga o farm automático.",
     Default = false,
-    Callback = log("AutoSync"),
+    Callback = log("AutoFarm"),
   })
   local children = parent:AddChildren()
-  children:AddToggle("Nested", { Title = "Registrar alterações" })
+  children:AddToggle("Nested", { Title = "Legit" })
   children:AddNumber("Interval", { Title = "Intervalo", Min = 0, Max = 30 })
   parent:AddInline():AddColorpicker("InlineColor", {
     Title = "Cor do modo", Default = Color3.fromRGB(167, 183, 243),
@@ -49,24 +62,24 @@ local function build(Window, ExodusUi)
   Controles:AddStepper("Amount", {
     Title = "Quantidade", Default = 4, Min = 0, Max = 20, Step = 2, Callback = log("Amount"),
   })
-  Controles:AddSlider("Volume", {
-    Title = "Volume", Default = 16, Min = 0, Max = 100, Step = 1,
-    Suffix = "%", Callback = log("Volume"),
+  Controles:AddSlider("WalkSpeed", {
+    Title = "WalkSpeed", Default = 16, Min = 0, Max = 100, Step = 1,
+    Suffix = " studs/s", Callback = log("WalkSpeed"),
   })
-  Controles:AddInput("DisplayName", {
+  Controles:AddInput("PlayerName", {
     Title = "Nome do jogador", Default = "", Placeholder = "Digite um nome…",
-    Callback = log("DisplayName"),
+    Callback = log("PlayerName"),
   })
   Controles:AddNumber("Delay", {
     Title = "Delay", Default = 0.5, Min = 0, Max = 5, Step = 0.1, Callback = log("Delay"),
   })
-  Controles:AddDropdown("Destination", {
-    Title = "Visualização", Values = { "Perto", "Longe", "Detalhes" }, Default = "Perto",
-    Callback = log("Destination"),
+  Controles:AddDropdown("Target", {
+    Title = "Alvo", Values = { "Perto", "Longe", "Boss" }, Default = "Perto",
+    Callback = log("Target"),
   })
   Controles:AddDropdown("Modes", {
-    Title = "Modos (multi)", Values = { "Som", "Imagem", "Detalhes", "Atalhos" },
-    Default = { "Som" }, Multi = true, Callback = log("Modes"),
+    Title = "Modos (multi)", Values = { "Farm", "Grind", "Boss", "Evento" },
+    Default = { "Farm" }, Multi = true, Callback = log("Modes"),
   })
   Controles:AddSegmented("Team", {
     Title = "Time", Values = { "Azul", "Vermelho", "Neutro" }, Default = "Neutro",
@@ -128,14 +141,12 @@ local function build(Window, ExodusUi)
     Title = "Parágrafo",
     Content = "Isto é um Paragraph — título com um texto maior embaixo, para explicar alguma coisa.",
   })
-  Visual:AddDisplay({ Title = "Catálogo", Content = "Ícone com a cor do tema", Icon = "exodus.image" })
+  Visual:AddDisplay({ Title = "Catálogo", Content = "Ícone com a cor do tema", Icon = "catalog" })
   Visual:AddAlert({ Title = "Info", Content = "Isto é um Alert do tipo info.", Type = "info" })
   Visual:AddAlert({ Title = "Aviso", Content = "Isto é um Alert do tipo warn.", Type = "warn" })
   Visual:AddAlert({ Title = "Erro", Content = "Isto é um Alert do tipo error.", Type = "error" })
   Visual:AddDivider()
-  Visual:AddImage({ Title = "Logo padrão", Image = "exodus.logo", Size = UDim2.fromOffset(120, 72) })
-  ExodusUi:RegisterAsset("catalog", "rbxassetid://6031265976", { Recolorable = true })
-  Visual:AddImage({ Title = "Imagem por rbxassetid", Image = "catalog", Size = UDim2.fromOffset(52, 52) })
+  Visual:AddImage({ Title = "Imagem", Image = "exodus.logo", Size = UDim2.fromOffset(120, 60) })
   Visual:AddSpacer({ Height = 12 })
   Visual:AddButton({
     Title = "Mostrar Dialog",
@@ -162,7 +173,7 @@ local function build(Window, ExodusUi)
         Width = 440,
         Height = 380,
         Buttons = {
-          { Icon = "exodus.information", Style = "primary", KeepOpen = true, Callback = function(dialog)
+          { Icon = "exodus.document", Style = "primary", KeepOpen = true, Callback = function(dialog)
             local value = ExodusUi.Options.ModalSize:GetValue()
             dialog:SetText("Valor atual: " .. value)
           end },
@@ -213,7 +224,7 @@ local function build(Window, ExodusUi)
     Title = "Habilitado", Shape = "panel", Bind = "Enabled", VisibleWhen = "ShowMini",
   })
   local pill = Window:AddMini("Pill", {
-    Title = "Modo", Shape = "pill", Bind = "AutoSync",
+    Title = "Modo", Shape = "pill", Bind = "AutoFarm",
     OnDragEnd = function(position) print("[ExodusUi] Pill arrastada para", position) end,
   })
   pill:SetPosition(UDim2.fromOffset(16,130))
@@ -227,7 +238,7 @@ local function build(Window, ExodusUi)
     Callback = function() ExodusUi:Notify({ Content = "Ação manual", Channel = "toast" }) end,
   })
   local modes = Window:AddMini("Modes", {
-    Title = "Modo", Shape = "square",
+    Title = "Modo", Shape = "square", Size = 65,
     Default = "Hold", Position = UDim2.fromOffset(16,210),
     States = {
       { Value = "Hold", Color = Color3.fromRGB(70, 56, 106) },
@@ -250,53 +261,39 @@ local function build(Window, ExodusUi)
     Position = UDim2.fromOffset(96, 290),
   })
   Linha:AddButton({ Title = "Mostrar mini configurada", Callback = function() configured:Toggle() end })
-  Linha:AddButton({
-    Title = "Abrir controles nativos",
+  Window:AddFooterButton({
+    Id = "reload", Title = "Reiniciar",
     Callback = function()
-      Window:Dialog({
-        Title = "Controles nativos", Content = "Use M ou feche o diálogo para soltar o cursor.",
-        RenderBody = function(body, scope)
-          local cursor = ExodusUi.Native.createMouseLock({ Key = Enum.KeyCode.M })
-          scope:add(cursor)
-          scope:add(ExodusUi.Native.createAbilityButton(body, {
-            Title = "Fixar cursor", Callback = function(active) cursor:SetEnabled(active) end,
-          }))
-        end,
-      })
+      -- Reload de verdade: destroi esta janela E a instancia, carrega
+      -- a library do zero e monta de novo. Sempre.
+      Window:Destroy()
+      ExodusUi = loadLibrary()
+      mount(true)
     end,
   })
   Window:AddFooterButton({
-    Id = "preferences", Title = "Preferências", Icon = "exodus.settings",
-    Callback = function() Window:GetPage("Config"):Select() end,
-  })
-  Window:AddFooterButton({
-    Id = "confirmation", Title = "Confirmar", Icon = "exodus.check",
-    Callback = function()
-      Window:Confirm({
-        Title = "Aplicar preferências?", Content = "Esta ação atualiza a mensagem de status desta demonstração.",
-        Accept = "Aplicar", Callback = function() ExodusUi.Options.Status:SetValue("Preferências aplicadas") end,
-      })
-    end,
+    Id = "close", Title = "Fechar",
+    Callback = function() Window:Close() end,
   })
 
   -- Acesso por Options (teste de leitura/escrita por script)
-  ExodusUi.Options.AutoSync:OnChanged(function(value) print("[ExodusUi] Options.AutoSync:", value) end)
-  ExodusUi.Options.Volume:SetValue(32)
-  print("[ExodusUi] Volume agora:", ExodusUi.Options.Volume:GetValue())
+  ExodusUi.Options.AutoFarm:OnChanged(function(value) print("[ExodusUi] Options.AutoFarm:", value) end)
+  ExodusUi.Options.WalkSpeed:SetValue(32)
+  print("[ExodusUi] WalkSpeed agora:", ExodusUi.Options.WalkSpeed:GetValue())
 
   --------------------------------------------------------------------------------
   -- Universal: página padrão do jogo
   --------------------------------------------------------------------------------
   local Universal = Window:AddTab({ Title = "Universal", Description = "Preferências gerais", Icon = "exodus.globe" })
   local Uni = Universal:AddSection("Universal")
-  Uni:AddToggle("Preview", { Title = "Preview", Default = false, Callback = log("Preview") })
-  Uni:AddSlider("PreviewSpeed", { Title = "Velocidade da prévia", Default = 50, Min = 0, Max = 200, Callback = log("PreviewSpeed") })
-  Uni:AddKeybind("PreviewKey", { Title = "Atalho da prévia", Default = Enum.KeyCode.E, Mode = "Toggle" })
+  Uni:AddToggle("Fly", { Title = "Fly", Default = false, Callback = log("Fly") })
+  Uni:AddSlider("FlySpeed", { Title = "Fly Speed", Default = 50, Min = 0, Max = 200, Callback = log("FlySpeed") })
+  Uni:AddKeybind("FlyKey", { Title = "Tecla do Fly", Default = Enum.KeyCode.E, Mode = "Toggle" })
   Uni:AddButton({
     Title = "Restaurar valores",
     Callback = function()
-      ExodusUi.Options.Preview:SetValue(false)
-      ExodusUi.Options.PreviewSpeed:SetValue(50)
+      ExodusUi.Options.Fly:SetValue(false)
+      ExodusUi.Options.FlySpeed:SetValue(50)
       ExodusUi:Notify({ Channel = "toast", Content = "Valores restaurados" })
     end,
   })
@@ -322,14 +319,14 @@ local function build(Window, ExodusUi)
   modes:AddSettings(modeSettings, "ModeMini")
   Cfg:AddButton({
     Title = "Salvar config",
-    Description = "Guarda os valores no provedor em memória da demonstração.",
+    Description = "Salva os Values de Options em ExodusUi/teste.json.",
     Callback = function()
       ExodusUi:Notify({ Channel = "toast", Content = ExodusUi:SaveConfig("teste") and "Config salva" or "Gravação indisponível" })
     end,
   })
   Cfg:AddButton({
     Title = "Carregar config",
-    Description = "Restaura os valores guardados neste cliente.",
+    Description = "Carrega ExodusUi/teste.json e aplica nos componentes.",
     Callback = function()
       ExodusUi:Notify({ Channel = "toast", Content = "Opções carregadas: " .. ExodusUi:LoadConfig("teste") })
     end,
@@ -345,16 +342,13 @@ local function build(Window, ExodusUi)
   })
   Cfg:AddButton({
     Title = "Voltar ao tema Exodus",
-    Callback = function()
-      ExodusUi:SetTheme("Exodus")
-      ExodusUi:Notify({ Channel = "toast", Content = "Tema Exodus" })
-    end,
+    Callback = function() ExodusUi:SetTheme("Exodus") ExodusUi:Notify({Channel = "toast", Content = "Tema Exodus"}) end,
   })
 
   --------------------------------------------------------------------------------
   -- Info: sobre a UI
   --------------------------------------------------------------------------------
-  local Info = Window:AddTab({ Title = "Info", Icon = "exodus.information", Description = "Sobre a ExodusUi" })
+  local Info = Window:AddTab({ Title = "Info", Icon = "exodus.document", Description = "Sobre a ExodusUi" })
   local Sobre = Info:AddSection("Sobre")
   Sobre:AddDisplay({ Title = "UI", Content = "ExodusUi" })
   Sobre:AddDisplay({ Title = "Versão", Content = ExodusUi.Version })
@@ -364,51 +358,7 @@ local function build(Window, ExodusUi)
   })
   Sobre:AddDivider()
   Sobre:AddLabel({ Text = "Minimize (botão ou LeftControl) esconde a janela e mostra o botão de reabrir." })
-  local note
-  local updateCount = 0
-  Sobre:AddButton({ Title = "Adicionar informação", Callback = function()
-    if not note then
-      note = Sobre:AddDisplay({ Title = "Sessão", Content = "Informação adicionada", Icon = "exodus.information" })
-      Info:SetDescription("Página de informações atualizável")
-    else
-      updateCount += 1
-      note:SetValue("Atualização " .. updateCount)
-      note:SetIcon("exodus.check")
-    end
-  end })
-  Sobre:AddButton({ Title = "Remover informação", Callback = function()
-    if note then
-      note:Destroy()
-      note = nil
-    end
-  end })
-
-  local last = Teste:AddSection({ Title = "Fim da página", Collapsible = true })
-  local branch = last:AddToggle("LayoutProbe", { Title = "Grupo aninhado perto do fim" })
-  local dynamic = branch:AddChildren()
-  local nested = dynamic:AddToggle("LayoutNested", { Title = "Mais opções" })
-  nested:AddChildren({ Expanded = true }):AddParagraph({
-    Title = "Conteúdo longo", Content = string.rep("O layout acompanha a largura e a altura do conteúdo. ", 6),
-  })
-  local item
-  last:AddButton({ Title = "Inserir ou remover o último item", Callback = function()
-    if item then
-      item:Destroy()
-      item = nil
-    else
-      item = dynamic:AddRate("DynamicRating", { Title = "Avaliação dinâmica", Max = 20, Default = 12 })
-      branch:SetExpanded(true)
-    end
-  end })
-  last:AddButton({ Title = "Alternar largura do painel", Callback = function()
-    local narrow = Window.Instance.Size.X.Offset < 470
-    Window:SetSize(UDim2.fromOffset(narrow and 640 or 370, 520))
-  end })
+  Sobre:AddLabel({ Text = "A UI nunca roda duas vezes: executar o loadstring de novo destrói a instância anterior." })
 end
 
-runtime:CreateWindow({
-  Title = "Exodus",
-  SubTitle = "Catálogo de componentes",
-  Size = UDim2.fromOffset(640, 530),
-  Build = build,
-})
+mount(false)

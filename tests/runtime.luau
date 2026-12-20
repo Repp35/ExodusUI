@@ -44,20 +44,19 @@ UDim2 = { new = function(xs,xo,ys,yo)
 end }
 function UDim2.fromOffset(x,y) return UDim2.new(0,x,0,y) end
 function UDim2.fromScale(x,y) return UDim2.new(x,0,y,0) end
-Path2DControlPoint = {new=function(...) return {...} end}
-Vector2 = {new=function(x,y) return {_type="Vector2",X=x,Y=y} end}
+Vector2 = {new=function(x,y) return {X=x,Y=y} end}
 ColorSequence = {new=function(...) return {...} end}
 TweenInfo = {new=function(...) return {...} end}
 Font = {new=function(family,weight) return {_type="Font",Family=family,Weight=weight} end,fromEnum=function() return {Family="Gotham"} end}
 local methods = {}
 local all = {}
 local signals = {Destroying=true,DescendantAdded=true,Activated=true,InputBegan=true,
-  InputChanged=true,InputEnded=true,AncestryChanged=true,ChildAdded=true,ChildRemoved=true,SelectionGained=true,SelectionLost=true,Focused=true,FocusLost=true,MouseButton1Click=true,MouseEnter=true,MouseLeave=true}
+  InputChanged=true,InputEnded=true,SelectionGained=true,SelectionLost=true,Focused=true,FocusLost=true,MouseButton1Click=true,MouseEnter=true,MouseLeave=true}
 Instance = {}
 function Instance.new(class)
   if class == "UIBlur" then error("Unsupported") end
   local object = {_type="Instance",_props={ClassName=class,Name=class,Visible=true,Position=UDim2.new(),
-    Font=Enum.Font.Gotham,ZIndex=1,Interactable=true,Enabled=true,Scale=1,BackgroundTransparency=0,TextTransparency=0,GroupTransparency=0,ImageRectOffset={X=0,Y=0},AbsoluteContentSize={X=0,Y=0},AbsoluteSize={X=580,Y=460},AbsolutePosition={X=0,Y=0}},
+    Font=Enum.Font.Gotham,ZIndex=1,AbsoluteSize={X=580,Y=460},AbsolutePosition={X=0,Y=0}},
     _children={},_attributes={},_signals={}}
   setmetatable(object, {
     __index=function(self,key)
@@ -73,24 +72,15 @@ function Instance.new(class)
         local old = self._props.Parent
         if old then local i=table.find(old._children,self) if i then table.remove(old._children,i) end end
         self._props.Parent=value
-        self.AncestryChanged:Fire(self, value)
-        for _, descendant in ipairs(self:GetDescendants()) do descendant.AncestryChanged:Fire(self, value) end
         if value then
           table.insert(value._children,self)
-          value.ChildAdded:Fire(self)
           local ancestor=value
           while ancestor do
             ancestor.DescendantAdded:Fire(self)
-            for _, descendant in ipairs(self:GetDescendants()) do ancestor.DescendantAdded:Fire(descendant) end
             ancestor=ancestor.Parent
           end
         end
-      else
-        local old = self._props[key]
-        self._props[key] = value
-        local event = self._signals[key]
-        if event and old ~= value then event:Fire() end
-      end
+      else self._props[key]=value end
     end,
   })
   table.insert(all,object)
@@ -101,7 +91,6 @@ function methods:IsA(class)
     table.find({"Frame","CanvasGroup","ScrollingFrame","TextButton","TextBox","TextLabel","ImageLabel","ImageButton"},self.ClassName)~=nil
     or class=="GuiButton" and (self.ClassName=="TextButton" or self.ClassName=="ImageButton")
 end
-function methods:SetControlPoints(points) self._points = table.clone(points) end
 function methods:GetChildren() return table.clone(self._children) end
 function methods:GetDescendants()
   local out={}
@@ -117,20 +106,7 @@ end
 function methods:FindFirstChildOfClass(class)
   for _,child in ipairs(self._children) do if child.ClassName==class then return child end end
 end
-function methods:SetAttribute(k,v)
-  local old = self._attributes[k]
-  self._attributes[k] = v
-  if old ~= v then self:GetAttributeChangedSignal(k):Fire() end
-end
-function methods:GetAttributeChangedSignal(name) return self:GetPropertyChangedSignal("attribute:" .. name) end
-function methods:FindFirstAncestorOfClass(class)
-  local node = self.Parent
-  while node do
-    if node.ClassName == class then return node end
-    node = node.Parent
-  end
-end
-function methods:WaitForChild(name) return self:FindFirstChild(name) end
+function methods:SetAttribute(k,v) self._attributes[k]=v end
 function methods:GetAttribute(k) return self._attributes[k] end
 function methods:GetPropertyChangedSignal(name)
   if not self._signals[name] then self._signals[name]=signal() end
@@ -173,30 +149,8 @@ function methods:Destroy()
     -- Global input connections must be explicitly removed by lifetimes.
   end
 end
-local delayed, deferred = {}, {}
-task = {
-  delay = function(_, callback)
-    local thread = coroutine.create(callback)
-    delayed[#delayed + 1] = thread
-    return thread
-  end,
-  defer = function(callback)
-    local thread = coroutine.create(callback)
-    deferred[#deferred + 1] = thread
-    return thread
-  end,
-  cancel = function(thread) coroutine.close(thread) end,
-}
-local function runTasks(queue)
-  local pending = table.clone(queue)
-  table.clear(queue)
-  for _, thread in ipairs(pending) do
-    if coroutine.status(thread) == "suspended" then
-      local ok, err = coroutine.resume(thread)
-      assert(ok, err)
-    end
-  end
-end
+task = {delay=function(_,callback) return coroutine.create(callback) end,
+  cancel=function(thread) coroutine.close(thread) end}
 local udimMath = {}
 udimMath.__add = function(a,b) return UDim2.new(a.X.Scale+b.X.Scale,a.X.Offset+b.X.Offset,a.Y.Scale+b.Y.Scale,a.Y.Offset+b.Y.Offset) end
 udimMath.__sub = function(a,b) return UDim2.new(a.X.Scale-b.X.Scale,a.X.Offset-b.X.Offset,a.Y.Scale-b.Y.Scale,a.Y.Offset-b.Y.Offset) end
@@ -213,53 +167,11 @@ function Color3.new(...)
   function c:ToHex() return string.format("%02X%02X%02X",math.round(self.R*255),math.round(self.G*255),math.round(self.B*255)) end
   return c
 end
-Vector2.zero = Vector2.new(0, 0)
-local root = Instance.new("PlayerGui")
-root.Name = "PlayerGui"
-local player = Instance.new("Player")
-root.Parent = player
-local replicated = Instance.new("Folder")
-replicated.ExodusUi = { init = "init" }
-local input={InputBegan=signal(),InputEnded=signal(),InputChanged=signal(),WindowFocusReleased=signal(),GetFocusedTextBox=function() return nil end,GetMouseLocation=function() return Vector2.new(10,10) end,MouseBehavior=Enum.MouseBehavior.Default}
+local root=Instance.new("Folder")
+local input={InputBegan=signal(),InputEnded=signal(),InputChanged=signal(),WindowFocusReleased=signal(),GetFocusedTextBox=function() return nil end}
 local deferTweens = false
 local pendingTweens = {}
-local preloadCalls = {}
-local heartbeat = signal()
-local images = {}
-local allowPixels = false
-local imageBufferSize
-Content = { fromObject = function(image) return image end }
-local services = {
-  UserInputService = input,
-  GuiService = Instance.new("GuiService"),
-  Players = { LocalPlayer = player },
-  ReplicatedStorage = replicated,
-  RunService = { Heartbeat = heartbeat },
-  ContentProvider = { PreloadAsync = function(_, urls, callback)
-    for _, uri in ipairs(urls) do
-      preloadCalls[uri] = (preloadCalls[uri] or 0) + 1
-      callback(uri, uri == "rbxassetid://404" and Enum.AssetFetchStatus.Failure or Enum.AssetFetchStatus.Success)
-    end
-  end },
-  EncodingService = {
-    Base64Decode = function(_, data) return data end,
-    DecompressBuffer = function(_, data)
-      assert(buffer.len(data) > 0)
-      return buffer.create(imageBufferSize)
-    end,
-  },
-  AssetService = { CreateEditableImage = function(_, options)
-    if not allowPixels then return nil end
-    imageBufferSize = options.Size.X * options.Size.Y * 4
-    local image = {}
-    function image:Destroy() self.Destroyed = true end
-    function image:WritePixelsBuffer(_, size, pixels)
-      assert(buffer.len(pixels) == size.X * size.Y * 4 and options.Size == size)
-      self.PixelCount = size.X * size.Y
-    end
-    images[#images + 1] = image
-    return image
-  end },
+local services={CoreGui=root,UserInputService=input,GuiService={},Players={LocalPlayer=nil},
   TweenService={Create=function(_,object,_,properties)
     local tween={Completed=signal()}
     function tween:Cancel() pendingTweens[self] = nil end
@@ -267,55 +179,31 @@ local services = {
     function tween:Finish()
       pendingTweens[self] = nil
       for key,value in pairs(properties) do object[key]=value end
-      self.Completed:Fire(Enum.PlaybackState.Completed)
+      self.Completed:Fire()
     end
     function tween:Play()
       if deferTweens then pendingTweens[self] = true else self:Finish() end
     end
     return tween
   end}}
--- BUNDLE_SOURCE
-game = {
-  GetService = function(_, name) return services[name] end,
-  -- Executor: a biblioteca chega por HttpGet + loadstring, nunca por require.
-  HttpGet = function(_, url)
-    assert(url:find("dist/main.luau", 1, true), "examples load the bundle over http")
-    return BUNDLE_SOURCE
-  end,
-}
-services.GuiService.GetGuiInset = function() return Vector2.zero end
+game={GetService=function(_,name) return services[name] end}
+shared={}
+local saved
+local function getgenvMock() return shared end
+getgenv = getgenvMock
+shared.writefile = function(_,data) saved=data end
+shared.readfile = function() return saved end
 services.HttpService = {
   JSONEncode=function(_,data) services.snapshot=data return "json" end,
   JSONDecode=function() return services.snapshot end,
 }
 
--- EXAMPLES
+-- BUNDLE_FACTORY is replaced by the test runner.
 local loadLibrary = BUNDLE_FACTORY
-local library = loadLibrary()
-local function find(parent, name, text)
-  if not parent then return nil end
-  for _, object in ipairs(parent:GetDescendants()) do
-    if object.Name == name and (not text or object.Text == text) then return object end
-  end
+local function demo(ExodusUi)
+  -- TEST_ALL_BODY
 end
-
-local function click(object)
-  assert(object, "Expected an activatable object")
-  object.Activated:Fire()
-end
-
-local function finishTweens()
-  local cycles = 0
-  while next(pendingTweens) do
-    cycles += 1
-    assert(cycles < 50, "tweens settle")
-    for tween in pairs(table.clone(pendingTweens)) do
-      if pendingTweens[tween] then tween:Finish() end
-    end
-  end
-end
-
-local ui=library.new()
+local ui=loadLibrary()
 local window=ui:CreateWindow({Title="Exodus",Font="BuilderSans",Animations=false})
 assert(window,"CreateWindow")
 local tab=window:AddTab({Title="Main"})
@@ -383,7 +271,7 @@ input.InputEnded:Fire(dragPointer)
 assert(not mini:IsDragging(),"mini IsDragging ends on release")
 mini:Hide()
 window:Hide()
-assert(find(root, "Launcher").Visible,"reopen")
+assert(window.Gui:FindFirstChild("Launcher").Visible,"reopen")
 window:Show()
 local footer=window:AddFooterButton({Id="custom",Title="Custom",Callback=function() clicks+=1 end})
 footer:SetEnabled(false)
@@ -425,7 +313,7 @@ assert(not ui.Options.filtered,"group cleanup")
 ui:RegisterAsset("tinted","rbxassetid://2",{Recolorable=true})
 local colorTab=window:AddTab({Title="Color",Icon="color"})
 local tintTab=window:AddTab({Title="Tint",Icon="tinted"})
-local colored=find(colorTab.NavButton, "ImageLabel")
+local colored=colorTab.NavButton:FindFirstChild("IconHolder"):FindFirstChild("Icon")
 assert(colored.ImageColor3.R==1 and colored.ImageColor3.G==1 and colored.ImageColor3.B==1,"colored assets stay white multiplier")
 local second=window:AddTab({Title="Other"})
 ui:CreateTheme("Custom",{Accent=Color3.new(1,0,0)})
@@ -433,7 +321,7 @@ ui:SetTheme("Custom")
 window:SetFont("SourceSans")
 local inputBox=ui.Options.Input.Instance:FindFirstChild("Input")
 assert(inputBox.FontFace and inputBox.FontFace._type=="Font","font reaches input fields")
-local tinted=find(tintTab.NavButton, "ImageLabel")
+local tinted=tintTab.NavButton:FindFirstChild("IconHolder"):FindFirstChild("Icon")
 assert(tinted.ImageColor3==ui:GetTheme().AccentLight,"recolorable image refreshes")
 assert(colored.ImageColor3.R==1 and colored.ImageColor3.G==1,"colored asset remains unmodified after theme")
 section:Destroy()
@@ -458,437 +346,596 @@ assert(ui.Options.toggle == nil,"recreated window cleanup")
 ui:Destroy()
 assert(#root:GetChildren()==0,"library destroys all guis")
 assert(input.InputBegan:Count()==0 and input.InputChanged:Count()==0 and input.InputEnded:Count()==0,"all global input listeners released")
-
-local function runExample(source)
-  local example = assert(loadstring(source))
-  local runtime
-  local function exampleLoadstring(chunk, name)
-    local compiled = assert(loadstring(chunk, name))
-    return function(...)
-      local lib = compiled(...)
-      local realNew = lib.new
-      lib.new = function(self, ...)
-        runtime = realNew(self, ...)
-        return runtime
+local old=loadLibrary()
+local oldWindow=old:CreateWindow({Title="Old"})
+local replacement=loadLibrary()
+assert(old._destroyed and oldWindow._destroyed,"reload destroys previous instance")
+replacement:Destroy()
+-- Orphan detection must accept actual Instances.
+local orphan=Instance.new("ScreenGui")
+orphan.Name="ExodusUi"
+orphan.Parent=root
+local fresh=loadLibrary()
+assert(orphan._dead,"orphan cleanup")
+fresh:Destroy()
+-- Executor com acesso a arquivo: o PNG embutido do cadeado resolve pelo
+-- getcustomasset (mesmo caminho do logo). Sem isso o stub nao tem arquivo.
+shared.getcustomasset = function(path) return "rbxasset://" .. path end
+-- O Reiniciar do test-all chama loadLibrary() de novo: registra as
+-- instancias para achar a nova depois do reload.
+local instances = {}
+local factory = loadLibrary
+loadLibrary = function()
+  local lib = factory()
+  instances[#instances + 1] = lib
+  return lib
+end
+local demoUi = loadLibrary()
+demo(demoUi)
+local win = demoUi._windows[1]
+local opts = demoUi.Options
+assert(not win.Instance.Visible and win.Gui:FindFirstChild("Launcher").Visible)
+win.Gui:FindFirstChild("Launcher"):FindFirstChild("Reopen").Activated:Fire()
+assert(win.Instance.Visible)
+local function find(parent,name,text)
+  for _,obj in ipairs(parent:GetDescendants()) do
+    if obj.Name == name and (not text or obj.Text == text) then return obj end
+  end
+  error("Missing "..name.." "..tostring(text))
+end
+local function click(obj) obj.Activated:Fire() end
+-- Botao do dialog pelo icone (os 4 botoes do "Preferencias de teste"
+-- sao so icone, sem texto).
+local function findIconButton(parent, asset)
+  for _, obj in ipairs(parent:GetDescendants()) do
+    if obj.Name == "Button" and obj:IsA("TextButton") then
+      for _, desc in ipairs(obj:GetDescendants()) do
+        if desc:GetAttribute("ExodusVector") == asset or desc:GetAttribute("ExodusAsset") == asset then return obj end
       end
-      return lib
     end
   end
-  setfenv(example, setmetatable({ loadstring = exampleLoadstring }, { __index = getfenv() }))
-  example()
-  return runtime
+  error("Missing icon button " .. asset)
 end
-
-for _, name in ipairs({ "basic", "showcase" }) do
-  local demo = runExample(examples[name])
-  assert(demo and #demo._windows == 1 and not demo._windows[1].Instance.Visible, name)
-  demo:Destroy(true)
+local function control(id,name) return find(opts[id].Instance,name) end
+-- Topbar: botoes de acao no extremo direito, com contorno inteiro.
+local actionsBar = find(win.Instance, "HeaderActions")
+assert(actionsBar.Size.Y.Offset == 34, "actions bar leaves room for the button outline")
+local actionsLayout = actionsBar:FindFirstChildOfClass("UIListLayout")
+assert(actionsLayout.HorizontalAlignment == Enum.HorizontalAlignment.Right, "header actions align right")
+assert(actionsLayout.VerticalAlignment == Enum.VerticalAlignment.Center, "header actions centred")
+for _, action in ipairs(actionsBar:GetChildren()) do
+  if action:IsA("TextButton") then
+    assert(action:FindFirstChildOfClass("UIStroke"), "header action has an outline")
+  end
 end
-
-local demo = runExample(examples["test-all"])
-local win = demo._windows[1]
-local opts = demo.Options
-local function control(id, name)
-  local handle = assert(opts[id], id)
-  return find(handle.Instance, name)
+-- _headers nao seta mais Position a mao (o layout manda).
+local infoBtn = find(win.Instance, "Info")
+assert(infoBtn.Position.X.Scale == 0, "header shortcut position comes from the layout")
+-- Sidebar: a superficie nao tem contorno, os botoes de pagina tem.
+local rail = find(win.Instance, "NavSurface")
+assert(not rail:FindFirstChildOfClass("UIStroke"), "nav surface has no outline")
+for _, tab in ipairs(win._tabs) do
+  assert(tab.NavButton:FindFirstChildOfClass("UIStroke"), "page button has an outline")
 end
-local function edit(object, value)
-  assert(object, "editor exists")
-  object.Text = value
-  object.FocusLost:Fire()
-end
-assert(not win.Instance.Visible and find(root, "Launcher").Visible, "closed initial panel and visible launcher")
-assert(#win._tabs == 4 and opts.Volume.Value == 32 and win:GetPage("Info"), "TestAll runs all pages")
-click(find(root, "Reopen"))
-assert(win.Instance.Visible)
-assert(find(win.Instance, "Close") and find(win.Instance, "Restart"), "topbar has lifecycle actions")
-assert(not find(win.Instance, "FooterButton_reload") and not find(win.Instance, "FooterButton_close"))
-assert(control("AutoSync", "Title").TextWrapped and control("AutoSync", "Description").Visible)
-click(control("AutoSync", "Background"))
-assert(opts.AutoSync.Value and control("AutoSync", "Thumb").Position.X.Scale == 1)
-click(control("AutoSync", "Click"))
-assert(not opts.AutoSync.Value)
-click(control("AutoSync", "Expand"))
-assert(opts.AutoSync:IsExpanded() and not opts.AutoSync.Value, "chevron has an independent hitbox")
-click(control("Nested", "Click"))
+assert(win.Instance:FindFirstChild("TitleBar"):FindFirstChild("Title").Font == Enum.Font.GothamBold)
+assert(control("AutoFarm","Title").FontFace.Weight == Enum.FontWeight.SemiBold)
+assert(control("AutoFarm","Description").Font == Enum.Font.Gotham)
+local heading = find(win.Instance,"Heading")
+local description = control("AutoFarm","Description")
+assert(heading.TextColor3.B > heading.TextColor3.R and heading.TextTransparency > 0)
+assert(description.TextColor3.B > description.TextColor3.R and description.TextTransparency > heading.TextTransparency)
+assert(opts.WalkSpeed.Value == 32 and #win._tabs == 4)
+assert(opts.InlineColor.Instance.Parent.Name == "InlineControls")
+click(control("InlineColor", "OpenColor"))
+click(find(find(root, "Dialog"), "Button", "Cancelar"))
+assert(not opts.AutoFarm.Value)
+local card = opts.AutoFarm.Instance
+local clickArea = control("AutoFarm", "Click")
+local track = control("AutoFarm", "Track")
+local border = track:FindFirstChildOfClass("UIStroke")
+local cardBorder = card.Parent:FindFirstChildOfClass("UIStroke")
+local cardColor, cardOpacity = card.BackgroundColor3, card.BackgroundTransparency
+local restingCardBorder = cardBorder.Transparency
+assert(clickArea.Parent == track and border and not clickArea:FindFirstChildOfClass("UIStroke"))
+local press = {UserInputType=Enum.UserInputType.MouseButton1}
+local resting = border.Transparency
+clickArea.InputBegan:Fire(press)
+assert(border.Transparency < resting, "press highlights the switch")
+assert(cardBorder.Transparency == restingCardBorder, "press on the switch leaves the card border alone")
+assert(card.BackgroundColor3 == cardColor and card.BackgroundTransparency == cardOpacity)
+clickArea.InputEnded:Fire(press)
+assert(border.Transparency == resting)
+-- Clique no FUNDO do card: alterna o toggle e clareia o contorno do card.
+local background = control("AutoFarm", "Background")
+assert(background and background.Parent == card, "toggle has a full-card background click area")
+background.InputBegan:Fire(press)
+assert(cardBorder.Transparency < restingCardBorder, "press on the card background brightens the card border")
+assert(border.Transparency == resting, "press on the background leaves the switch border alone")
+background.InputEnded:Fire(press)
+assert(cardBorder.Transparency == restingCardBorder)
+click(background)
+assert(opts.AutoFarm.Value and control("AutoFarm", "Thumb").Position.X.Scale == 1)
+click(background)
+assert(not opts.AutoFarm.Value)
+click(clickArea)
+assert(opts.AutoFarm.Value and control("AutoFarm", "Thumb").Position.X.Scale == 1)
+click(clickArea)
+assert(not opts.AutoFarm.Value)
+click(control("AutoFarm","Expand"))
+assert(opts.AutoFarm:IsExpanded() and not opts.AutoFarm.Value)
+click(control("Nested","Click"))
 assert(opts.Nested.Value)
-click(control("Enabled", "Click"))
-click(control("Amount", "Increase"))
+click(control("Enabled","Click"))
+click(control("Amount","Increase"))
 assert(not opts.Enabled.Value and opts.Amount.Value == 6)
-click(control("Amount", "Decrease"))
+click(control("Amount","Decrease"))
 assert(opts.Amount.Value == 4)
-edit(control("DisplayName", "Input"), "Alex")
-edit(control("Delay", "Number"), "2.5")
-assert(opts.DisplayName.Value == "Alex" and opts.Delay.Value == 2.5)
-local drag = { UserInputType = Enum.UserInputType.MouseButton1, Position = { X = 290, Y = 12 } }
-control("Volume", "SliderHit").InputBegan:Fire(drag)
-assert(opts.Volume.Value == 50)
+local function edit(obj,str)
+  obj.Text=str
+  obj.FocusLost:Fire()
+end
+edit(control("PlayerName","Input"),"Alex")
+edit(control("Delay","Number"),"2.5")
+assert(opts.PlayerName.Value=="Alex" and opts.Delay.Value==2.5)
+local drag={UserInputType=Enum.UserInputType.Touch,Position={X=290,Y=0}}
+control("WalkSpeed","SliderHit").InputBegan:Fire(drag)
+assert(opts.WalkSpeed.Value==50)
 input.InputEnded:Fire(drag)
-opts.Volume:SetValue(0)
-assert(control("Volume", "Fill").Size.X.Scale == 0)
-opts.Volume:SetValue(100)
-assert(control("Volume", "Fill").Size.X.Scale == 1)
-
-opts.Search:SetValue("Avaliação")
+local rail = control("WalkSpeed", "Rail")
+local trackStroke = rail:FindFirstChildOfClass("UIStroke")
+assert(rail.Size.X.Scale == 1 and trackStroke and trackStroke.Transparency < 1)
+opts.WalkSpeed:SetValue(0)
+assert(rail:FindFirstChild("Fill").Size.X.Scale == 0 and rail.Size.X.Scale == 1)
+opts.WalkSpeed:SetValue(50)
+edit(control("Search","Input"),"Volume")
 assert(not opts.Amount.Instance.Visible)
-opts.Amount:SetVisible(false)
-opts.Search:SetValue("")
-assert(not opts.Amount.Instance.Visible, "filter never overwrites requested visibility")
-opts.Amount:SetVisible(true)
+edit(control("Search","Input"),"")
 assert(opts.Amount.Instance.Visible)
-opts.Search:SetValue("Dinâmico")
-opts.Amount:SetTitle("Dinâmico")
-assert(opts.Amount.Instance.Visible, "filter updates after a title mutation")
-opts.Search:SetValue("")
-
-click(control("Destination", "Dropdown"))
-local popup = find(root, "Choices")
-assert(popup and popup.Visible and popup.Parent.DisplayOrder > win.Gui.DisplayOrder)
-click(find(popup, "Option", "Detalhes"))
-assert(opts.Destination.Value == "Detalhes" and popup._dead)
-click(control("Destination", "Dropdown"))
-popup = find(root, "Choices")
-input.InputBegan:Fire({ KeyCode = Enum.KeyCode.Escape })
-assert(popup._dead, "Escape closes the dropdown")
-click(control("Destination", "Dropdown"))
-popup = find(root, "Choices")
-input.InputBegan:Fire({ UserInputType = Enum.UserInputType.MouseButton1, Position = { X = -100, Y = -100 } })
-assert(popup._dead, "outside click closes the dropdown")
-click(control("Modes", "Dropdown"))
-popup = find(root, "Choices")
-click(find(popup, "Option", "Atalhos"))
-assert(table.find(opts.Modes.Value, "Atalhos"), "multi-selection")
-local updates = 0
-local stop = opts.Modes:Subscribe(function() updates += 1 end)
-opts.Modes:SetValue({ "Atalhos", "Som", "Som" })
-assert(updates == 0, "canonical equal multi-selection emits nothing")
-assert(opts.Team:SetValues({ "Fosco", "Brilhante" }) and opts.Team.Value == "Fosco")
-opts.Team:SetValues({ "Azul", "Vermelho", "Neutro" })
-opts.Modes:SetValues({ "Imagem", "Atalhos" })
-assert(updates == 1 and #opts.Modes.Value == 1 and opts.Modes.Value[1] == "Atalhos")
-assert(find(popup, "Option", "Imagem") and not find(popup, "Option", "Som"), "updates open menu in place")
-stop()
-input.InputBegan:Fire({ KeyCode = Enum.KeyCode.Escape })
-
-click(find(opts.Team.Instance, "Segment", "Azul"))
-assert(opts.Team.Value == "Azul")
+click(control("Shortcut","Keybind"))
+input.InputBegan:Fire({UserInputType=Enum.UserInputType.Keyboard,KeyCode=Enum.KeyCode.G},false)
+assert(opts.Shortcut.Value==Enum.KeyCode.G)
+input.InputBegan:Fire({UserInputType=Enum.UserInputType.Keyboard,KeyCode=Enum.KeyCode.G},false)
+assert(opts.Status.Value=="ON")
+click(control("Target","Dropdown"))
+assert(control("Target","Options").Visible)
+click(find(opts.Target.Instance,"Option","Boss"))
+assert(opts.Target.Value=="Boss" and not control("Target","Options").Visible)
+click(control("Target","Dropdown"))
+assert(control("Target","Options").Visible)
+input.InputBegan:Fire({UserInputType=Enum.UserInputType.Keyboard,KeyCode=Enum.KeyCode.Escape},false)
+assert(not control("Target","Options").Visible,"dropdown closes on Escape")
+click(control("Target","Dropdown"))
+assert(control("Target","Options").Visible)
+input.InputBegan:Fire({UserInputType=Enum.UserInputType.MouseButton1,Position={X=700,Y=500}},false)
+assert(not control("Target","Options").Visible,"dropdown closes on outside click")
+click(control("Modes","Dropdown"))
+click(find(opts.Modes.Instance,"Option","Evento"))
+assert(table.find(opts.Modes.Value,"Evento"))
+click(control("Modes","Dropdown"))
+click(find(opts.Team.Instance,"Segment","Azul"))
+assert(opts.Team.Value=="Azul")
+click(control("Rating","Star"))
+assert(opts.Rating.Value==1)
+local initial=opts.Tint.Value
+for _,exit in ipairs({"Cancelar","Backdrop","Escape","Aplicar"}) do
+  click(control("Tint","OpenColor"))
+  local box=find(root,"Dialog")
+  for _,name in ipairs({"SV","Hue"}) do
+    local touch={UserInputType=Enum.UserInputType.Touch,Position={X=290,Y=230}}
+    local area = find(box,name)
+    local target = area:FindFirstChild("SliderHit") or area
+    target.InputBegan:Fire(touch)
+    input.InputEnded:Fire(touch)
+  end
+  edit(find(box,"Hex"),"invalid")
+  click(find(box,"Button","Aplicar"))
+  assert(box.Parent and opts.Tint.Value==initial)
+  edit(find(box,"Hex"),"#F02040")
+  local touch={UserInputType=Enum.UserInputType.Touch,Position={X=290,Y=0}}
+  find(find(box,"Alpha"),"SliderHit").InputBegan:Fire(touch)
+  input.InputEnded:Fire(touch)
+  if exit=="Backdrop" then click(find(root,"Backdrop"))
+  elseif exit=="Escape" then input.InputBegan:Fire({KeyCode=Enum.KeyCode.Escape},false)
+  else click(find(box,"Button",exit)) end
+  assert(not box.Parent)
+  if exit~="Aplicar" then assert(opts.Tint.Value==initial and opts.Tint:GetTransparency()==0) end
+end
+assert(opts.Tint.Value:ToHex()=="F02040" and opts.Tint:GetTransparency()==.5)
+click(control("ShowMini","Click"))
+local mini=find(root,"Mini_Quick")
+assert(mini.Visible and find(mini,"ActionButton").Text=="OFF")
+click(find(mini,"ActionButton"))
+assert(opts.Enabled.Value and find(mini,"ActionButton").Text=="ON")
+click(find(win.Instance,"Button","Alternar pílula"))
+assert(find(root,"Mini_Pill").Visible)
+local locked = opts.LockedFeature
+assert(locked:IsLocked() and find(locked.Instance, "Locked").Visible)
+local lockLayer = find(locked.Instance, "Locked")
+assert(lockLayer.BackgroundTransparency < 1 and find(lockLayer, "LockIcon"), "locked overlay covers the card with a lock")
+-- Cinza escuro no bloqueio.
+assert(lockLayer.BackgroundColor3.R < 0.2 and lockLayer.BackgroundTransparency == 0.3, "locked overlay is dark grey")
+-- O cadeado e um asset de imagem, nao um vetor desenhado.
+local lockIcon = find(lockLayer, "LockIcon")
+assert(lockIcon:FindFirstChildOfClass("ImageLabel"), "lock is a real image asset")
+-- Filhos de verdade trancam junto com o pai; o sempre-visivel nao.
+assert(opts.UnlockedChild:IsLocked() and find(opts.UnlockedChild.Instance, "Locked").Visible, "folded child locks with its parent")
+assert(not opts.SharedChild:IsLocked(), "always-visible child is not locked with the parent")
+-- Filhos: sem margem gigante no fim; sempre-visivel igual ao dobrado.
+local function bodyPadding(body)
+  for _, child in ipairs(body:GetChildren()) do
+    if child.ClassName == "UIPadding" then return child end
+  end
+  return nil
+end
+local foldedBody = opts.UnlockedChild.Instance.Parent
+local inlineBody = opts.SharedChild.Instance.Parent
+local foldedPad = bodyPadding(foldedBody)
+local inlinePad = bodyPadding(inlineBody)
+assert(foldedPad and foldedPad.PaddingTop.Offset == 0 and foldedPad.PaddingBottom.Offset == 0, "folded children have no end margin")
+assert(inlinePad and inlinePad.PaddingTop.Offset == 0 and inlinePad.PaddingBottom.Offset == 0, "always-visible children have no end margin")
+assert(foldedPad.PaddingLeft.Offset == inlinePad.PaddingLeft.Offset and foldedPad.PaddingRight.Offset == inlinePad.PaddingRight.Offset, "children share the same indent")
+assert(opts.UnlockedChild.Instance.Size.Y.Offset == opts.SharedChild.Instance.Size.Y.Offset, "folded and always-visible children are the same height")
+-- Expandir e recolher usam a mesma duracao: a altura anima junto.
+-- (O corpo dobrado do AutoFarm: Nested + Interval, 44 + 44 + gap 6.)
+local autoBody = opts.Nested.Instance.Parent
+local expandConstraint = autoBody:FindFirstChildOfClass("UISizeConstraint")
+assert(expandConstraint and autoBody.ClipsDescendants, "folded children animate their height")
+opts.AutoFarm:SetExpanded(false)
+assert(expandConstraint.MaxSize.Y == 0, "collapsed children have zero height")
+opts.AutoFarm:SetExpanded(true)
+assert(expandConstraint.MaxSize.Y == 94, "expanded children size to their content")
+assert(autoBody.Visible, "expanded children are visible")
+assert(control("Amount", "Number").TextXAlignment == Enum.TextXAlignment.Center, "stepper value centred")
+assert(control("Status", "Value").AutomaticSize == Enum.AutomaticSize.X, "readout value is content-sized")
+local stars = find(opts.Rating.Instance, "Stars")
+assert(stars.AnchorPoint.X == 1 and stars.Position.X.Scale == 1, "rate stars right, like the toggle")
+assert(find(win.Instance, "Image") and find(win.Instance, "Spacer"), "test-all has AddImage and AddSpacer")
+assert(win.Instance:FindFirstChild("Footer"):IsA("ScrollingFrame"), "footer scrolls")
+assert(find(win.Instance, "FooterLine").Position.X.Offset == 12, "footer divider spans the nav too")
+local defaultWin = demoUi:CreateWindow({Title = "DefaultVisible"})
+assert(defaultWin.Instance.Visible, "Visible defaults to true")
+defaultWin:Destroy()
+-- Clique de verdade no switch: o input chega no switch E no fundo do
+-- card; so o switch (topo) pode clarear. Janela limpa: so o switch tem
+-- ZIndex 2, entao o stub (geometria plana) resolve o topo por ele.
+local topWin = demoUi:CreateWindow({Title = "Topmost"})
+local topToggle = topWin:AddTab({Title = "Main"}):AddSection("S"):AddToggle("top", {Title = "Top"})
+local topCard = topToggle.Instance
+local topClick, topBackground, topTrack = nil, nil, nil
+for _, object in ipairs(topCard:GetDescendants()) do
+  if object.Name == "Click" then topClick = object end
+  if object.Name == "Background" then topBackground = object end
+  if object.Name == "Track" then topTrack = object end
+end
+local topTrackBorder = topTrack:FindFirstChildOfClass("UIStroke")
+local topCardBorder = topCard:FindFirstChildOfClass("UIStroke")
+local topResting = topTrackBorder.Transparency
+local topCardResting = topCardBorder.Transparency
+local realClick = {UserInputType = Enum.UserInputType.MouseButton1, Position = {X = 100, Y = 100}}
+topClick.InputBegan:Fire(realClick)
+topBackground.InputBegan:Fire(realClick)
+assert(topTrackBorder.Transparency < topResting, "real switch press brightens the track")
+assert(topCardBorder.Transparency == topCardResting, "real switch press leaves the card border alone")
+topClick.InputEnded:Fire(realClick)
+topBackground.InputEnded:Fire(realClick)
+assert(topTrackBorder.Transparency == topResting, "switch border rests after release")
+topWin:Destroy()
+click(control("LockedFeature", "Click"))
+assert(not locked.Value)
+click(control("LockedFeature", "Expand"))
+assert(locked:IsExpanded())
+-- Filho de verdade trancado junto: clicar nao muda nada.
+click(control("UnlockedChild", "Click"))
+assert(not opts.UnlockedChild.Value, "locked child does not toggle")
+locked:SetLocked(false)
+assert(not opts.UnlockedChild:IsLocked(), "unlocking the parent unlocks the child")
+click(control("UnlockedChild", "Click"))
+assert(opts.UnlockedChild.Value)
+assert(opts.SharedChild.Instance.Parent.Name == "InlineChildren" and opts.SharedChild.Instance.Parent.Visible)
 click(find(opts.TriggerMode3.Instance, "Segment", "Auto"))
 assert(opts.TriggerMode3.Value == "Auto")
 click(find(opts.RateMode.Instance, "Segment", "MS"))
-edit(control("RateMode", "ValueInput"), "125")
+edit(control("RateMode", "ValueInput"),"125")
 assert(opts.RateInterval.Value == 125 and opts.RatePerSecond.Value == 12)
 click(find(opts.RateMode.Instance, "Segment", "Auto"))
 assert(not control("RateMode", "ValueInput").TextEditable)
-click(control("Rating", "Star"))
-assert(opts.Rating.Value == 1)
-
-local firstTint = opts.Tint.Value
-local colorEvents = 0
-opts.Tint:Subscribe(function() colorEvents += 1 end)
-local function currentDialog()
-  local gui = root:FindFirstChild("ExodusUiOverlay")
-  local dialogs = gui:GetChildren()
-  for i = #dialogs, 1, -1 do
-    local box = dialogs[i]:FindFirstChild("Dialog")
-    if box then return box end
-  end
-end
-local function alphaAt(box, amount)
-  local track = find(box, "Alpha")
-  local hit = find(track, "SliderHit")
-  local pointer = { UserInputType = Enum.UserInputType.Touch, Position = { X = hit.AbsoluteSize.X * amount, Y = 0 } }
-  hit.InputBegan:Fire(pointer)
-  input.InputEnded:Fire(pointer)
-  assert(find(box, "Opacity").Text == "Opacidade " .. math.round(amount * 100) .. "%")
-  assert(math.abs(find(box, "Sample").BackgroundTransparency - (1 - amount)) < .001)
-end
-for _, buttonName in ipairs({ "Cancelar", "Aplicar" }) do
-  click(control("Tint", "OpenColor"))
-  local box = currentDialog()
-  local opacityColor = find(box, "OpacityColor")
-  local gradient = opacityColor:FindFirstChildOfClass("UIGradient")
-  assert(gradient.Transparency[1] == 1 and gradient.Transparency[2] == 0, "true alpha gradient")
-  assert(find(box, "Actions").Size.Y.Offset > find(box, "Button", "Cancelar").Size.Y.Offset)
-  edit(find(box, "Hex"), "#F02040")
-  assert(opacityColor.BackgroundColor3:ToHex() == "F02040")
-  alphaAt(box, 0)
-  alphaAt(box, 1)
-  alphaAt(box, .5)
-  assert(opts.Tint.Value == firstTint, "preview does not commit")
-  click(find(box, "Button", buttonName))
-  assert(box._dead, "color dialog closes")
-  if buttonName == "Cancelar" then assert(opts.Tint.Value == firstTint and colorEvents == 0) end
-end
-assert(opts.Tint.Value:ToHex() == "F02040" and opts.Tint:GetTransparency() == .5 and colorEvents == 1)
-opts.Tint:SetTransparency(.25)
-assert(colorEvents == 2, "an opacity-only change emits once")
-
-local locked = opts.LockedFeature
-assert(locked:IsLocked() and opts.UnlockedChild:IsLocked() and not opts.SharedChild:IsLocked())
-local badge = find(opts.UnlockedChild.Instance, "Locked")
-assert(badge.Visible and not badge:FindFirstChildOfClass("UIStroke"), "locked child does not acquire an outline")
-click(control("LockedFeature", "Expand"))
-click(control("UnlockedChild", "Click"))
-assert(not opts.UnlockedChild.Value and locked:IsExpanded())
-opts.UnlockedChild:SetLocked(true)
-locked:SetLocked(false)
-assert(opts.UnlockedChild:IsLocked(), "own lock survives releasing the parent")
-opts.UnlockedChild:SetLocked(false)
-click(control("UnlockedChild", "Click"))
-assert(opts.UnlockedChild.Value and opts.SharedChild.Instance.Parent.Visible)
-
+click(find(win.Instance, "Button", "Mostrar painel manual"))
+local manual = find(root, "Mini_Manual")
+local action = find(manual, "ActionButton")
+local pointer = {UserInputType=Enum.UserInputType.Touch, Position={X=120,Y=120}}
+action.InputBegan:Fire(pointer)
+assert(opts.Status.Value == "Pressionado")
+input.InputEnded:Fire(pointer)
+assert(opts.Status.Value == "Solto")
+local header = find(manual, "DragHeader")
+header.InputBegan:Fire(pointer)
+pointer.Position = {X=140,Y=150}
+input.InputChanged:Fire(pointer)
+input.InputEnded:Fire(pointer)
+assert(manual.Position.X.Scale == 0)
+opts["Manual.Square"]:SetValue(true)
+opts["Manual.Scale"]:SetValue(150)
+opts["Manual.Transparency"]:SetValue(75)
+assert(manual:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 5)
+assert(manual.Size.X.Offset == 252 and action.BackgroundTransparency == 0.75)
+opts["Manual.Locked"]:SetValue(true)
+local position = manual.Position
+header.InputBegan:Fire(pointer)
+pointer.Position = {X=180,Y=180}
+input.InputChanged:Fire(pointer)
+input.InputEnded:Fire(pointer)
+assert(manual.Position == position)
+opts["Manual.Locked"]:SetValue(false)
+local mouse = {UserInputType=Enum.UserInputType.MouseButton1, Position={X=0,Y=0}}
+header.InputBegan:Fire(mouse)
+input.InputChanged:Fire({UserInputType=Enum.UserInputType.MouseMovement, Position={X=12,Y=20}})
+input.InputEnded:Fire(mouse)
+assert(manual.Position ~= position, "mouse can drag after unlocking")
+click(find(win.Instance, "Button", "Mostrar seletor flutuante"))
+local modes = find(find(root, "Mini_Modes"), "ActionButton")
+click(modes)
+assert(modes.Text:find("Toggle",1,true))
+click(modes)
+assert(modes.Text:find("Auto",1,true))
+click(find(win.Instance,"Button","Mostrar Dialog"))
+click(find(find(root,"Dialog"),"Button","OK"))
 click(find(win.Instance, "Button", "Editar no modal"))
-local editor = currentDialog()
+local editor = find(root, "Dialog")
 assert(find(editor, "DialogBody"):IsA("ScrollingFrame") and opts.ModalSize.Value == 48)
-edit(find(opts.ModalTitle.Instance, "Input"), "Título atualizado")
+click(findIconButton(editor, "exodus.document"))
+assert(find(editor, "Content").Text == "Valor atual: 48")
+edit(control("ModalTitle", "Input"), "Título atualizado")
 assert(find(editor, "Title").Text == "Título atualizado")
 click(control("ModalColor", "OpenColor"))
-local picker = currentDialog()
-assert(picker and picker ~= editor and not editor.Parent.Interactable)
-click(find(picker, "Button", "Cancelar"))
-assert(picker._dead and editor.Parent.Interactable, "nested color picker restores its parent")
-click(find(editor, "Button", "Fechar"))
-assert(editor._dead and opts.ModalSize == nil)
-
-opts.Amount:SetValue(4)
-assert(demo:SaveConfig("teste"))
-opts.Amount:SetValue(8)
+local overlay = root:FindFirstChild("ExodusUiOverlay")
+local picker
+for _, holder in ipairs(overlay:GetChildren()) do
+  local box = holder:FindFirstChild("Dialog")
+  if box and box ~= editor then picker = box end
+end
+assert(picker and not editor.Parent.Interactable, "nested picker suspends parent")
+edit(find(picker, "Hex"), "#8090F0")
+click(find(picker, "Button", "Aplicar"))
+assert(not picker.Parent and editor.Parent.Interactable)
+assert(find(editor, "Title").TextColor3:ToHex() == "8090F0")
+click(findIconButton(editor, "exodus.minimize"))
+assert(opts.ModalSize.Value == 0)
+click(findIconButton(editor, "exodus.check"))
+assert(not editor.Parent and opts.ModalSize == nil)
+click(find(win.Instance,"Button","Notificar"))
+click(find(root,"Dismiss"))
+click(find(win.Instance,"Collapse"))
+click(find(win.Instance,"Config"))
+assert(win._selectedTab.Title=="Config")
+click(find(win.Instance,"Button","Salvar config"))
+assert(saved)
+opts.AutoFarm:SetExpanded(false)
 opts.Tint:SetTransparency(0)
-assert(demo:LoadConfig("teste") > 0 and opts.Amount.Value == 4 and opts.Tint:GetTransparency() == .25)
-win:GetPage("Info"):Select()
-click(find(win.Instance, "Button", "Adicionar informação"))
-assert(find(win:GetPage("Info").Instance, "Content", "Informação adicionada"))
-click(find(win.Instance, "Button", "Adicionar informação"))
-assert(find(win:GetPage("Info").Instance, "Content", "Atualização 1"))
-click(find(win.Instance, "Button", "Remover informação"))
-assert(not find(win:GetPage("Info").Instance, "Content", "Atualização 1"))
-
-click(find(win.Instance, "Close"))
-click(find(currentDialog(), "Button", "Cancelar"))
-assert(win.Instance.Visible and demo.Options.Amount.Value == 4, "cancel close retains the view and state")
-click(find(win.Instance, "Restart"))
-click(find(currentDialog(), "Button", "Cancelar"))
-assert(win.Instance.Visible and demo.Options.Amount.Value == 4, "cancel restart retains the view and state")
+opts.Amount:SetValue(16)
+click(find(win.Instance,"Button","Carregar config"))
+assert(opts.Amount.Value==4 and opts.AutoFarm:IsExpanded() and opts.Tint:GetTransparency()==.5)
+click(find(win.Instance,"Button","Trocar tema"))
+assert(demoUi:GetTheme().Name=="Roxo")
+local tint = Color3.fromRGB(180, 205, 250)
+win:SetTextColor(tint)
+opts.Enabled:SetTextColor(Color3.fromRGB(160, 200, 240), "Title")
+click(find(win.Instance,"Button","Voltar ao tema Exodus"))
+assert(control("Enabled","Title").TextColor3:ToHex() == "A0C8F0")
+assert(control("AutoFarm","Title").TextColor3 == tint)
+click(find(win.Instance,"Info"))
+assert(win._selectedTab.Title=="Info")
+click(win._tabs[2].NavButton)
+click(find(win.Instance,"Button","Restaurar valores"))
+local function finishTweens()
+  while next(pendingTweens) do
+    for tween in pairs(table.clone(pendingTweens)) do
+      if pendingTweens[tween] then tween:Finish() end
+    end
+  end
+end
 deferTweens = true
-click(find(win.Instance, "Minimize"))
-assert(win.Instance.Visible)
+click(find(win.Instance,"Minimize"))
+assert(win.Instance.Visible, "hide completes with fade")
 win:Show()
 finishTweens()
 assert(win.Instance.Visible, "reopening cancels stale hide")
-
-local nextDemo
-local restart = demo.Restart
-function demo:Restart(build)
-  local recipe = win._recipe
-  return restart(self, function(replacement)
-    assert(win._destroyed and not next(demo.Options), "old instance owns no controls before replacement")
-    assert(#root:GetChildren() == 0, "old roots disappear before replacement mounts")
-    nextDemo = replacement
-    if build then build(replacement) else replacement:CreateWindow(recipe) end
-  end)
-end
-click(find(win.Instance, "Restart"))
-click(find(currentDialog(), "Button", "Reiniciar"))
-assert(not nextDemo and win.Instance.Visible, "restart waits for the exit")
+click(find(win.Instance,"Minimize"))
 finishTweens()
-assert(nextDemo and #nextDemo._windows == 1 and not nextDemo._windows[1].Instance.Visible)
-assert(nextDemo.Options.Volume.Value == 32 and demo._destroyed and win._destroyed)
-nextDemo:Destroy(true)
+assert(not win.Instance.Visible)
+click(find(win.Gui,"Reopen"))
+finishTweens()
 deferTweens = false
-
-local geometry = library.new()
-local geomWindow = geometry:CreateWindow({ Title = "Layout", DefaultPages = false })
-local page = geomWindow:AddTab({ Title = "Cenários" })
-local layout = page:AddSection("Última seção")
-local branch = layout:AddToggle("branch", { Title = "Pai" })
-local children = branch:AddChildren()
-local first = children:AddToggle("first", { Title = "Primeiro" })
-local expander = children.Instance.Parent
-local childLayout = children.Instance:FindFirstChildOfClass("UIListLayout")
-childLayout.AbsoluteContentSize = Vector2.new(270, 44)
-branch:SetExpanded(true)
-assert(expander.Visible and expander.Size.Y.Offset == 60)
-local last = children:AddToggle("last", { Title = "Último" })
-childLayout.AbsoluteContentSize = Vector2.new(270, 94)
-assert(expander.Size.Y.Offset == 110, "new item grows expanded viewport including padding")
-local pageBody = page.Instance:FindFirstChild("ScrollContent")
-local pageLayout = pageBody:FindFirstChildOfClass("UIListLayout")
-pageLayout.AbsoluteContentSize = Vector2.new(340, 1220)
-assert(page.Instance.CanvasSize.Y.Offset == 1248, "scroll canvas includes the end inset")
-last:SetVisible(false)
-childLayout.AbsoluteContentSize = Vector2.new(270, 44)
-assert(expander.Size.Y.Offset == 60)
-last:Destroy()
-assert(children._handles[last] == nil and children._handles[first], "destroyed child leaves branch ownership")
-local group = page:AddGroup({ Title = "Avançado", Collapsible = true, Collapsed = true })
-local childClick = find(branch.Instance, "Expand")
-local groupClick = find(group.Instance, "Expand")
-assert(groupClick.Size.X.Offset == childClick.Size.X.Offset and groupClick.Size.Y.Offset == childClick.Size.Y.Offset)
-assert(group:IsCollapsed())
-click(groupClick)
-assert(not group:IsCollapsed())
+assert(win.Instance.Visible)
+click(find(win.Instance,"FooterButton_reload"))
+local newUi = instances[#instances]
+assert(newUi and newUi ~= demoUi, "reload loads a fresh library instance")
+local reloaded = newUi._windows[1]
+assert(win._destroyed and reloaded ~= win and reloaded.Instance.Visible)
+assert(#newUi._windows == 1 and newUi.Options.WalkSpeed.Value == 32)
+click(find(reloaded.Instance,"FooterButton_close"))
+assert(reloaded._destroyed and next(newUi.Options)==nil)
+newUi:Destroy()
+demoUi:Destroy()
+assert(input.InputBegan:Count()==0 and input.InputChanged:Count()==0 and input.InputEnded:Count()==0)
+-- Rodada 4: launcher, minis, Rate, pares, medidas e quebra de texto.
+local r4 = loadLibrary()
+local r4win = r4:CreateWindow({ Title = "R4", Animations = true, LauncherShape = "square", LauncherContent = "letter" })
+local r4launcher = r4win.Gui:FindFirstChild("Launcher")
+assert(r4launcher and r4launcher.Visible, "launcher starts visible")
+local r4reopen = r4launcher:FindFirstChild("Reopen")
+assert(r4reopen:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 5, "launcher square radius")
+assert(r4reopen:FindFirstChild("Letter").Text == "R", "launcher shows first letter of the title")
+-- Launcher permanece visivel com o hub aberto, menor e transparente.
+r4win:Show()
+assert(r4launcher.Visible and r4launcher.GroupTransparency == 0.5, "launcher transparent when hub open")
+r4win:Hide()
+assert(r4launcher.Visible and r4launcher.GroupTransparency == 0, "launcher back to normal when hub closed")
+r4reopen.Activated:Fire()
+assert(r4win.Instance.Visible, "launcher toggles hub open")
+r4reopen.Activated:Fire()
+assert(not r4win.Instance.Visible, "launcher toggles hub closed")
+local r4tab = r4win:AddTab({ Title = "Main" })
+local r4section = r4tab:AddSection("Minis")
+-- Forma circulo: tamanho x tamanho, raio redondo.
+local circleMini = r4win:AddMini("Circle", { Title = "C", Shape = "circle", Size = 56 })
+assert(circleMini.Instance.Size.X.Offset == 56 and circleMini.Instance.Size.Y.Offset == 56, "circle mini is square")
+-- Fade da mini: com tween adiado, Show/Hide nao aplicam na hora.
 deferTweens = true
-branch:SetExpanded(false)
-branch:SetExpanded(true)
-childLayout.AbsoluteContentSize = Vector2.new(270, 124)
+circleMini:Show()
+assert(circleMini.Instance.Visible and circleMini.Instance.GroupTransparency == 1, "mini fade in starts transparent")
 finishTweens()
-assert(expander.Visible and expander.Size.Y.Offset == 140, "interruption retains the latest content geometry")
+assert(circleMini.Instance.GroupTransparency == 0, "mini fade in completes")
+circleMini:Hide()
+assert(circleMini.Instance.Visible and circleMini.Instance.GroupTransparency == 0, "mini fade out starts opaque")
+finishTweens()
+assert(not circleMini.Instance.Visible, "mini fade out completes hidden")
 deferTweens = false
-
-geomWindow:Show()
-local rapid = layout:AddToggle("rapid", { Title = "Mudança rápida" })
-deferTweens = true
-rapid:SetVisible(false)
-rapid:SetVisible(true)
-finishTweens()
-assert(rapid.Instance.Visible and rapid.Instance.Interactable, "visibility reversal cancels the earlier exit")
-rapid:Remove()
-assert(geometry.Options.rapid, "animated removal owns state until exit completes")
-finishTweens()
-assert(not geometry.Options.rapid, "animated removal releases the ID")
-deferTweens = false
-
-local item = layout:AddRate("long", { Title = "Avaliação com descrição", Description = "Escolha", Max = 12 })
-item.Instance.AbsoluteSize = Vector2.new(410, 100)
-local stars = item.Instance:FindFirstChild("Stars")
-local buttons = stars:GetChildren()
-assert(buttons[12].Position.Y.Offset == 0, "long rating fills available width before wrapping")
-item.Instance.AbsoluteSize = Vector2.new(210, 148)
-assert(buttons[12].Position.Y.Offset > 0, "rating wraps on narrow surfaces")
-assert(item.Instance.Size.Y.Offset > stars.Position.Y.Offset + stars.Size.Y.Offset, "rating reserves bottom margin")
-
-local pair = layout:AddPair()
-local left = pair.Left:AddToggle("pairLeft", {})
-local right = pair.Right:AddButton({ Title = "Direita", Callback = function() end })
-assert(left and right and pair.Instance:FindFirstChildOfClass("UIStroke"))
-assert(not left.Instance:FindFirstChildOfClass("UIStroke") and not right.Instance:FindFirstChildOfClass("UIStroke"))
-pair.Instance.AbsoluteSize = Vector2.new(330, 100)
-assert(left.Instance.Parent.Size.X.Scale == 1)
-pair.Instance.AbsoluteSize = Vector2.new(540, 70)
-assert(left.Instance.Parent.Size.X.Scale == .5)
-
-local compact = geomWindow:AddMini("compact", { Bind = "branch", Visible = true })
-assert(compact.Instance.Size.X.Offset == compact.Instance.Size.Y.Offset, "linked compact defaults to rounded square")
-assert(compact.Instance.Parent.DisplayOrder < geomWindow.Gui.DisplayOrder)
-local large = geomWindow:AddMini("large", { Action = true, Visible = true })
-local width, alpha = large.Instance.Size.X.Offset, large.Instance.GroupTransparency
-local held = { UserInputType = Enum.UserInputType.Touch, Position = { X = 30, Y = 30 } }
-large.Button.InputBegan:Fire(held)
-assert(large.Button:FindFirstChild("PressScale").Scale < 1)
-assert(large.Instance.Size.X.Offset == width and large.Instance.GroupTransparency == alpha)
-input.InputEnded:Fire(held)
-assert(large.Button:FindFirstChild("PressScale").Scale == 1)
-local boundEvents = 0
-branch:OnChanged(function() boundEvents += 1 end)
-click(compact.Button)
-assert(compact:GetState() and branch.Value and boundEvents == 1)
-branch:SetValue(false)
-assert(not compact:GetState() and boundEvents == 2)
-local visibility = layout:AddToggle("showMini", { Default = true })
-local linked = geomWindow:AddMini("visibility", { VisibleWhen = visibility })
-assert(linked.Instance.Visible, "initial visibility binding is applied")
-visibility:SetValue(false)
-assert(not linked.Instance.Visible)
-branch:Destroy()
-assert(not compact:IsEnabled(), "destroyed source disables bound representation")
-
-geomWindow:Show()
-geomWindow.Gui.AbsoluteSize = Vector2.new(900, 700)
-geomWindow:SetSize(UDim2.fromOffset(520, 430))
-local edge
-for _, object in ipairs(geomWindow.Instance:GetChildren()) do
-  if object.Name == "ResizeEdge" and object.Position.X.Scale == 1 and object.Position.Y.Scale == 1 then edge = object end
-end
-local pointer = { UserInputType = Enum.UserInputType.Touch, Position = { X = 100, Y = 100 } }
-edge.InputBegan:Fire(pointer)
-runTasks(delayed)
-local wrongPointer = { UserInputType = Enum.UserInputType.Touch, Position = { X = 280, Y = 240 } }
-input.InputChanged:Fire(wrongPointer)
-assert(geomWindow.Instance.Size.X.Offset == 520, "unrelated touch cannot resize")
-pointer.Position = { X = 160, Y = 130 }
-input.InputChanged:Fire(pointer)
-assert(geomWindow.Instance.Size.X.Offset == 580 and geomWindow.Instance.Size.Y.Offset == 460)
-input.InputEnded:Fire(pointer)
-local resized = geomWindow.Instance.Size.X.Offset
-edge.InputBegan:Fire(pointer)
-pointer.Position = { X = 143, Y = 112 }
-input.InputChanged:Fire(pointer)
-runTasks(delayed)
-assert(geomWindow.Instance.Size.X.Offset == resized, "movement before hold remains drag")
-input.WindowFocusReleased:Fire()
-geomWindow.Gui.AbsoluteSize = Vector2.new(370, 750)
-assert(geomWindow.Instance.Size.X.Offset <= 370 - 24)
-assert(find(geomWindow.Instance, "Nav").ScrollingDirection == Enum.ScrollingDirection.X)
-geometry:Destroy(true)
-
-local media = library.new()
-assert(media:RegisterAsset("exodus.information", "rbxassetid://999") == nil)
-assert(media:RegisterAsset("exodus.info", "rbxassetid://999") == nil)
-assert(media:GetAsset("exodus.info").Image == media:GetAsset("exodus.information").Image)
-assert(media:GetAsset("exodus.logo").Image == "emblem", "logo padrao e o fantasma em vetor")
-assert(media:GetAsset("exodus.activity").Image == "activity")
-assert(media:RegisterAsset("test.unused", "rbxassetid://999"))
-local mediaWindow = media:CreateWindow({ Title = "Recursos", DefaultPages = false })
-runTasks(deferred)
-assert(#images == 0 and not preloadCalls["rbxassetid://999"], "catalog entries load only when used")
-local artwork = mediaWindow:AddTab({ Title = "Assets" }):AddSection("Catálogo")
-local logo = artwork:AddImage({ Image = "exodus.logo" })
-local vector = artwork:AddImage({ Image = "exodus.activity" })
-assert(find(logo.Instance, "ImageLabel") == nil, "logo em vetor nao usa ImageLabel")
-assert(find(vector.Instance, "ImageLabel") == nil, "icone em vetor nao usa ImageLabel")
-assert(heartbeat:Count() == 0, "vetores nao mantem listener de frame")
--- Atlas animado via http (rbxassetid), nunca via pixels embutidos.
-media:RegisterAsset("test.animated", "rbxassetid://777", {
-  Animation = { Columns = 8, FrameCount = 64, FrameSize = Vector2.new(44, 44), FPS = 30 },
+-- Config = true: a mini ja vem com a config padrao na primeira aba.
+local _cfgMini = r4win:AddMini("Cfg", { Title = "Cfg", Shape = "pill", Config = true })
+assert(r4.Options["Mini.Cfg.Square"] and r4.Options["Mini.Cfg.Locked"] and r4.Options["Mini.Cfg.Invisible"], "mini default config options exist")
+assert(r4.Options["Mini.Cfg.CornerRadius"] and r4.Options["Mini.Cfg.Width"] and r4.Options["Mini.Cfg.Height"], "mini shape config options exist")
+-- Invisivel: some visualmente, segue clicavel.
+local invMini = r4win:AddMini("Inv", { Title = "Inv", Shape = "pill" })
+invMini:Show()
+invMini:SetInvisible(true)
+assert(invMini:IsInvisible() and invMini.Button.Interactable, "invisible mini stays clickable")
+assert(invMini.Button.BackgroundTransparency == 1 and invMini.Button.TextTransparency == 1, "invisible mini hides visuals")
+invMini:SetInvisible(false)
+assert(invMini.Button.BackgroundTransparency == 0, "mini visible again")
+-- Raio do canto explicito.
+local crMini = r4win:AddMini("CR", { Title = "CR", Shape = "pill", Size = 48 })
+crMini:SetCornerRadius(8)
+assert(crMini.Instance:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 8, "mini corner radius")
+-- Trava: nao move enquanto lockado.
+crMini:SetLocked(true)
+assert(crMini:IsLocked(), "mini locked")
+-- Chevron do Group: mesmo chevron do filho, gira ao abrir/fechar.
+local chevGroup = r4tab:AddGroup({ Title = "G", Collapsible = true, Collapsed = true })
+local chevron = chevGroup.Instance:FindFirstChild("Title"):FindFirstChild("Chevron")
+assert(chevron, "group has a chevron")
+assert(chevGroup:IsCollapsed() and chevron.Rotation == 0, "group starts collapsed")
+chevGroup:SetCollapsed(false)
+assert(not chevGroup:IsCollapsed() and chevron.Rotation == 180, "group chevron rotates on expand")
+-- Rate: muitas estrelas quebram pra baixo; poucas ficam numa linha.
+local bigRate = r4section:AddRate("BigRate", { Title = "Longa", Default = 7, Max = 12 })
+local rateCard = bigRate.Instance
+rateCard.AbsoluteSize = { X = 300, Y = 460 }
+rateCard:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+local starsRow = rateCard:FindFirstChild("Stars")
+assert(starsRow.AnchorPoint.X == 0 and starsRow.Position.Y.Offset == 36, "many stars wrap below the title")
+rateCard.AbsoluteSize = { X = 580, Y = 460 }
+rateCard:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+assert(starsRow.AnchorPoint.X == 1, "stars stay on one line when wide")
+-- Dialog com botoes so de icone: 4x36 + 3x8 = 168 <= 416, cabem sem rolar.
+local dlg = r4win:Dialog({
+  Title = "D", Width = 440,
+  Buttons = {
+    { Icon = "exodus.document", Style = "primary" },
+    { Icon = "exodus.close" },
+    { Icon = "exodus.minimize" },
+    { Icon = "exodus.check" },
+  },
 })
-local animation = artwork:AddImage({ Image = "test.animated" })
-local still = artwork:AddImage({ Image = "test.animated", Animate = false })
-local animatedLabel = find(animation.Instance, "ImageLabel")
-assert(animatedLabel and animatedLabel.Image == "rbxassetid://777")
-assert(animatedLabel.ImageRectSize.X == 44 and animatedLabel.ImageRectSize.Y == 44)
-mediaWindow:Show()
-assert(heartbeat:Count() == 1, "visible animated assets share a clock")
-heartbeat:Fire(.1)
-assert(find(animation.Instance, "ImageLabel").ImageRectOffset.X == 132)
-assert(find(still.Instance, "ImageLabel").ImageRectOffset.X == 0)
-media:RegisterAsset("test.fallback", "rbxassetid://404", { Fallback = "rbxassetid://3" })
-local remoteA = artwork:AddImage({ Image = "test.fallback" })
-local remoteB = artwork:AddImage({ Image = "test.fallback" })
-runTasks(deferred)
-runTasks(deferred)
-assert(preloadCalls["rbxassetid://404"] == 1 and preloadCalls["rbxassetid://3"] == 1)
-assert(find(remoteA.Instance, "ImageLabel").Image == "rbxassetid://3")
-assert(find(remoteB.Instance, "ImageLabel").Image == "rbxassetid://3")
-media:SetAsset("test.fallback", "rbxassetid://4")
-assert(find(remoteA.Instance, "ImageLabel").Image == "rbxassetid://4")
-media:Destroy(true)
-assert(heartbeat:Count() == 0)
-
-local ability = library.Native.createAbilityButton(root, { Animations = false })
-click(ability.Instance)
-assert(ability:IsOn())
-ability:Destroy()
-local before = Enum.MouseBehavior.LockCurrentPosition
-input.MouseBehavior = before
-local cursor = library.Native.createMouseLock({ Enabled = true })
-assert(cursor:IsEnabled() and input.MouseBehavior == Enum.MouseBehavior.LockCenter)
-cursor:Destroy()
-assert(input.MouseBehavior == before, "native mouse lock restores the previous behavior")
-
-local closing = library.new()
-local ending = closing:CreateWindow({ Title = "Encerramento" })
-ending:Show()
-closing:Notify({ Title = "Notificação", Duration = 0 })
-ending:Dialog({ Title = "Modal" })
-deferTweens = true
-closing:Destroy()
-assert(not closing._destroyed and ending.Instance.Visible)
-closing:Destroy(true)
-assert(closing._destroyed and ending._destroyed, "immediate destruction completes an exit already underway")
-finishTweens()
-deferTweens = false
-
-assert(#root:GetChildren() == 0, "no retained GUI roots")
-assert(input.InputBegan:Count() == 0 and input.InputChanged:Count() == 0 and input.InputEnded:Count() == 0)
-assert(input.WindowFocusReleased:Count() == 0)
-print("Control, layout, motion, lifecycle, assets and example contracts passed")
+local actions = dlg.Instance:FindFirstChild("Actions")
+local totalWidth = 0
+for _, child in ipairs(actions:GetChildren()) do
+  if child:IsA("TextButton") then totalWidth += child.Size.X.Offset + 8 end
+end
+assert(totalWidth - 8 <= 440 - 24, "icon dialog buttons fit")
+dlg:Close(true)
+-- Filho: sem contorno interno; contorno do pai cobre; bloqueado apaga.
+local pToggle = r4section:AddToggle("Parent", { Title = "P" })
+local pChildren = pToggle:AddChildren()
+pChildren:AddToggle("Child", { Title = "C" })
+local branch = pToggle.Instance.Parent
+assert(branch.Name == "Branch" and branch:FindFirstChildOfClass("UIStroke"), "combined wrapper has the outline")
+local childCard = pChildren.Instance:FindFirstChild("Card")
+assert(childCard and not childCard:FindFirstChildOfClass("UIStroke"), "child card has no outline")
+pToggle:SetLocked(true)
+assert(branch:FindFirstChildOfClass("UIStroke").Transparency == 0.75, "locked combined outline dims")
+-- Stepper: respiro de 8px entre -, campo e +.
+local stepper = r4section:AddStepper("Stp", { Title = "S", Default = 4, Min = 0, Max = 20, Step = 2 })
+assert(stepper.Instance:FindFirstChild("Decrease").Position.X.Offset == -110
+  and stepper.Instance:FindFirstChild("Number").Position.X.Offset == -48
+  and stepper.Instance:FindFirstChild("Increase").Position.X.Offset == -12, "stepper spacing")
+-- Dropdown: gap entre as opcoes e padding interno da lista.
+local dd = r4section:AddDropdown("DD", { Title = "D", Values = { "A", "B", "C" }, Default = "A" })
+dd.Instance:FindFirstChild("Dropdown").Activated:Fire()
+local optList = dd.Instance:FindFirstChild("Choices"):FindFirstChild("Options")
+assert(optList:FindFirstChildOfClass("UIListLayout").Padding.Offset == 6, "dropdown options have a gap")
+assert(optList:FindFirstChildOfClass("UIPadding").PaddingTop.Offset == 8, "dropdown list has inner padding")
+-- Nav: raio do botao de pagina igual ao da topbar (14).
+for _, t in ipairs(r4win._tabs) do
+  assert(t.NavButton:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 14, "page button radius matches topbar")
+end
+-- Medidas contra os tokens: altura de cartao 44, slider 60, gap 6.
+local mToggle = r4section:AddToggle("Measure", { Title = "M" })
+assert(mToggle.Instance.Size.Y.Offset == 44, "card height is CARD_H")
+local mSlider = r4section:AddSlider("MeasureSlider", { Title = "S", Default = 0, Min = 0, Max = 10 })
+assert(mSlider.Instance.Size.Y.Offset == 60, "slider height is SLIDER_H")
+local sectionLayout = r4section.Instance:FindFirstChild("Container"):FindFirstChildOfClass("UIListLayout")
+assert(sectionLayout.Padding.Offset == 6, "section gap is CARD_GAP")
+-- Quebra de linha: titulo de grupo/secao quebra; readout tem teto.
+local longGroup = r4tab:AddGroup({ Title = string.rep("Titulo longo ", 10), Collapsible = false })
+local groupTitle = longGroup.Instance:FindFirstChild("Title")
+assert(groupTitle.TextWrapped and groupTitle.AutomaticSize == Enum.AutomaticSize.Y, "group title wraps")
+local longSection = r4tab:AddSection(string.rep("Secao longa ", 10))
+assert(longSection.Instance:FindFirstChild("Heading").TextWrapped, "section heading wraps")
+local readout = r4section:AddReadout("LongReadout", { Title = "R", Default = string.rep("x", 100) })
+assert(readout.Instance:FindFirstChild("Value"):FindFirstChildOfClass("UISizeConstraint"), "readout value has a width cap")
+-- Matriz de pares: cada componente com outro, nos dois slots.
+local function addToSlot(slot, kind, id)
+  if kind == "Button" then
+    return slot:AddButton({ Title = kind, Callback = function() end })
+  elseif kind == "Segmented" then
+    return slot:AddSegmented(id, { Title = kind, Values = { "A", "B" }, Default = "A" })
+  elseif kind == "Dropdown" then
+    return slot:AddDropdown(id, { Title = kind, Values = { "A", "B" }, Default = "A" })
+  elseif kind == "Rate" then
+    return slot:AddRate(id, { Title = kind, Default = 3, Max = 5 })
+  elseif kind == "Slider" then
+    return slot:AddSlider(id, { Title = kind, Default = 50, Min = 0, Max = 100 })
+  elseif kind == "Stepper" then
+    return slot:AddStepper(id, { Title = kind, Default = 2, Min = 0, Max = 10 })
+  elseif kind == "Checkbox" then
+    return slot:AddCheckbox(id, { Title = kind, Default = true })
+  else
+    return slot:AddToggle(id, { Title = kind, Default = false })
+  end
+end
+local pairSection = r4tab:AddSection("Pairs")
+local combos = {
+  { "Rate", "Toggle" }, { "Toggle", "Rate" }, { "Toggle", "Button" },
+  { "Button", "Segmented" }, { "Rate", "Rate" }, { "Checkbox", "Stepper" },
+  { "Slider", "Toggle" }, { "Dropdown", "Button" },
+}
+for index, combo in ipairs(combos) do
+  local pair = pairSection:AddPair()
+  local left = addToSlot(pair.Left, combo[1], "P" .. index .. "L")
+  local right = addToSlot(pair.Right, combo[2], "P" .. index .. "R")
+  assert(left and right, "pair combo creates both sides: " .. combo[1] .. "+" .. combo[2])
+  -- UM contorno so, no cartao combinado; nenhum no cartao de dentro.
+  local strokes = 0
+  for _, obj in ipairs(pair.Instance:GetDescendants()) do
+    if obj:IsA("UIStroke") and obj.Parent == pair.Instance then strokes += 1 end
+  end
+  assert(strokes == 1, "pair has exactly one outline: " .. combo[1] .. "+" .. combo[2])
+  for _, side in ipairs({ left, right }) do
+    assert(not side.Instance:FindFirstChildOfClass("UIStroke"), "pair inner card has no outline: " .. combo[1] .. "+" .. combo[2])
+    assert(side.Instance.Size.X.Scale == 1, "pair inner card fills its slot")
+  end
+  -- Nenhum contorno em volta de texto dentro do par.
+  for _, obj in ipairs(pair.Instance:GetDescendants()) do
+    if obj:IsA("TextLabel") then assert(not obj:FindFirstChildOfClass("UIStroke"), "no outline around text in pair") end
+    if obj.Name == "Star" then assert(not obj:FindFirstChildOfClass("UIStroke"), "no outline around star in pair") end
+  end
+  -- Slots: esquerdo 0.5/-3, direito 0.5/+3, gap 6.
+  local slots = {}
+  for _, child in ipairs(pair.Instance:GetChildren()) do
+    if child.Name == "Slot" then slots[#slots + 1] = child end
+  end
+  assert(#slots == 2 and slots[1].Position.X.Scale == 0 and slots[2].Position.X.Scale == 0.5, "pair slots are left/right")
+end
+r4win:Destroy()
+r4:Destroy()
+print("Runtime lifecycle/state and test-all checks passed")
