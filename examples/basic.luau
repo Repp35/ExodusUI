@@ -2,9 +2,12 @@ local ExodusUi = loadstring(game:HttpGet(
     "https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"
 ))()
 
+ExodusUi:RegisterAsset("logo", "rbxassetid://123456789", { Recolorable = true })
+
 local Window = ExodusUi:CreateWindow({
     Title = "Exodus",
     SubTitle = "Preferências",
+    Logo = "logo",
     Font = "BuilderSans",
     Animations = true,
     AutoScale = true,

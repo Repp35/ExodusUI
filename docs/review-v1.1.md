@@ -42,7 +42,7 @@ Base: `43d4c96`. A entrega mantém o fluxo `CreateWindow → AddTab → AddSecti
 
 - Reexecutar a library destrói a instância anterior.
 - `minimize` é o único botão nativo; fechar e reload exigem callbacks do script.
-- Tema permanece visual; fonte, layout e lógica têm configuração independente.
+- Tema permanece visual (cor, transparência, blur, raio); fonte é configurada separadamente. `AutoScale` ajusta o layout ao viewport e os aliases de tema mudam o efeito de `CreateTheme` — layout e tema não são totalmente independentes.
 - Minis começam ocultas e são exibidas por ação explícita.
 - A library desenha controles e sincroniza estado; não inclui key system, analytics ou lógica de jogo.
 

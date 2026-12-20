@@ -66,7 +66,7 @@ function WindowModule.create(lib, config)
       local role = object:GetAttribute("ExodusFontRole")
       if not role then
         role = (object.Font == Enum.Font.GothamBold) and "strong"
-          or (object.Font == Enum.Font.GothamMedium and "label" or "body")
+          or (object.Font == Enum.Font.GothamSemibold and "label" or "body")
         object:SetAttribute("ExodusFontRole", role)
       end
       Spec.applyFont(object, selectedFont, role)
@@ -186,9 +186,6 @@ function WindowModule.create(lib, config)
   nav.CanvasSize = UDim2.new(0, 0, 0, 0)
   nav.ScrollingDirection = Enum.ScrollingDirection.Y
   nav.Parent = panel
-  local navConstraint = Instance.new("UISizeConstraint")
-  navConstraint.MaxSize = Vector2.new(1000000, navLimit * (Spec.NAV_BUTTON_H + 6) + 14)
-  navConstraint.Parent = nav
   local navLayout = Instance.new("UIListLayout")
   navLayout.SortOrder = Enum.SortOrder.LayoutOrder
   navLayout.Padding = UDim.new(0, 6)
@@ -235,7 +232,7 @@ function WindowModule.create(lib, config)
   reopen.BorderSizePixel = 0
   reopen.Text = config.Title
   reopen.TextColor3 = theme.Text
-  reopen.Font = Enum.Font.GothamMedium
+  reopen.Font = Enum.Font.GothamSemibold
   reopen.TextSize = 13
   reopen.AnchorPoint = Vector2.new(0, 1)
   reopen.Position = UDim2.new(0, 16, 1, -16)
@@ -360,7 +357,7 @@ function WindowModule.create(lib, config)
     button.BorderSizePixel = 0
     button.Text = buttonConfig.Title or tostring(id)
     button.TextColor3 = theme.Text
-    button.Font = Enum.Font.GothamMedium
+    button.Font = Enum.Font.GothamSemibold
     button.TextSize = 12
     button.Size = UDim2.new(0, 100, 0, 30)
     button.LayoutOrder = #window._footerButtons + 1
@@ -661,7 +658,7 @@ function WindowModule.create(lib, config)
     navLabel.Text = tabConfig.Title or "Tab"
     navLabel.TextTruncate = Enum.TextTruncate.AtEnd
     navLabel.TextColor3 = theme.Text
-    navLabel.Font = Enum.Font.GothamMedium
+    navLabel.Font = Enum.Font.GothamSemibold
     navLabel.TextSize = 12
     navLabel.TextXAlignment = Enum.TextXAlignment.Left
     navLabel.Position = UDim2.new(0, 34, 0, 0)
@@ -705,7 +702,6 @@ function WindowModule.create(lib, config)
     local number = tonumber(n)
     if number and number > 0 then
       window._navLimit = math.floor(number)
-      navConstraint.MaxSize = Vector2.new(1000000, window._navLimit * (Spec.NAV_BUTTON_H + 6) + 14)
     end
   end
 

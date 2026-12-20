@@ -48,7 +48,7 @@ FontFamilies = {
     return {
       body = Enum.Font.Gotham,
       medium = Enum.Font.GothamMedium,
-      label = Enum.Font.GothamMedium,
+      label = Enum.Font.GothamSemibold,
       strong = Enum.Font.GothamBold,
       black = Enum.Font.GothamBlack,
     }

@@ -187,7 +187,7 @@ function Tab.createGroup(ctx, parent, config)
     title.BackgroundTransparency = 1
     title.Text = config.Title
     title.TextColor3 = theme.Text
-    title.Font = Enum.Font.GothamMedium
+    title.Font = Enum.Font.GothamSemibold
     title.TextSize = 12
     title.TextXAlignment = Enum.TextXAlignment.Left
     title.Size = UDim2.new(1, 0, 0, 18)

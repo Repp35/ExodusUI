@@ -254,7 +254,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     button.BorderSizePixel = 0
     button.Text = buttonConfig.Title or "OK"
     button.TextColor3 = theme.Text
-    button.Font = Enum.Font.GothamMedium
+    button.Font = Enum.Font.GothamSemibold
     button.TextSize = 13
     button.Position = UDim2.fromOffset(startX + (index - 1) * (buttonWidth + 8), 132)
     button.Size = UDim2.fromOffset(buttonWidth, 32)
