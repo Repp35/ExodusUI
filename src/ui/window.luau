@@ -3,8 +3,9 @@
 -- A library NAO cria botao nativo de fechar nem de reload: isso pode
 -- dessincronizar script e UI e carregar a UI duas vezes. Fechar/reload
 -- so existem se o script criar via Window:AddFooterButton, com o proprio
--- callback (fechar via Window:Destroy()). O unico botao de baixo criado
--- por padrao e `minimize`. Nao existe botao fixo escondido fora da API.
+-- callback (fechar via Window:Destroy()). Nenhum botao de baixo e criado
+-- por padrao: `minimize` e um icone do header (topo direito). Nao existe
+-- botao fixo escondido fora da API.
 -- Nenhuma logica de jogo vive aqui; o jogo se conecta pelo handle da
 -- Window e por ExodusUi.Options (Value/SetValue/OnChanged).
 -- Minimizar mostra a UI de reabrir o menu (botao flutuante + MinimizeKey).
@@ -94,7 +95,7 @@ function WindowModule.create(lib, config)
   panel.AnchorPoint = Vector2.new(0.5, 0.5)
   panel.Position = UDim2.fromScale(0.5, 0.5)
   panel.Size = size
-  panel.Visible = config.Visible == true
+  panel.Visible = config.Visible ~= false
   panel.Parent = gui
   corner(panel, theme.RadiusTable.Panel or 14)
   local panelStroke = stroke(panel)
@@ -164,18 +165,15 @@ function WindowModule.create(lib, config)
   nav.CanvasSize = UDim2.new(0, 0, 0, 0)
   nav.ScrollingDirection = Enum.ScrollingDirection.Y
   nav.Parent = panel
-  local navLimitSize = Instance.new("UISizeConstraint")
-  navLimitSize.MaxSize = Vector2.new(100000,navLimit*(Spec.NAV_BUTTON_H+6)+14)
-  navLimitSize.Parent = nav
   local navLayout = Instance.new("UIListLayout")
   navLayout.SortOrder = Enum.SortOrder.LayoutOrder
   navLayout.Padding = UDim.new(0, 6)
   navLayout.Parent = nav
   local navPadding = Instance.new("UIPadding")
-  navPadding.PaddingTop = UDim.new(0, 10)
-  navPadding.PaddingBottom = UDim.new(0, 10)
-  navPadding.PaddingLeft = UDim.new(0, 10)
-  navPadding.PaddingRight = UDim.new(0, 10)
+  navPadding.PaddingTop = UDim.new(0, Spec.GAP)
+  navPadding.PaddingBottom = UDim.new(0, Spec.GAP)
+  navPadding.PaddingLeft = UDim.new(0, Spec.GAP)
+  navPadding.PaddingRight = UDim.new(0, Spec.GAP)
   navPadding.Parent = nav
 
   -- Pages (direita)
@@ -187,17 +185,25 @@ function WindowModule.create(lib, config)
   pages.Parent = panel
 
   -- Footer (baixo)
-  local footer = Instance.new("Frame")
+  -- Rodape com rolagem horizontal: cabem muitos botoes sem quebrar o
+  -- layout. O canvas nunca e menor que o rodape, entao com poucos botoes
+  -- eles continuam alinhados a direita como antes.
+  local footer = Instance.new("ScrollingFrame")
   footer.Name = "Footer"
   footer.BackgroundTransparency = 1
+  footer.BorderSizePixel = 0
   footer.AnchorPoint = Vector2.new(0, 1)
   footer.Position = UDim2.new(0, 0, 1, 0)
   footer.Size = UDim2.new(1, 0, 0, Spec.FOOTER_H)
+  footer.ScrollingDirection = Enum.ScrollingDirection.X
+  footer.ScrollBarThickness = 0
+  footer.AutomaticCanvasSize = Enum.AutomaticSize.None
+  footer.CanvasSize = UDim2.new(0, 0, 0, 0)
   footer.Parent = panel
   local footerLayout = Instance.new("UIListLayout")
   footerLayout.FillDirection = Enum.FillDirection.Horizontal
   footerLayout.SortOrder = Enum.SortOrder.LayoutOrder
-  footerLayout.Padding = UDim.new(0, 8)
+  footerLayout.Padding = UDim.new(0, Spec.CARD_GAP)
   footerLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
   footerLayout.VerticalAlignment = Enum.VerticalAlignment.Center
   footerLayout.Parent = footer
@@ -205,6 +211,15 @@ function WindowModule.create(lib, config)
   footerPadding.PaddingLeft = UDim.new(0, 12)
   footerPadding.PaddingRight = UDim.new(0, 12)
   footerPadding.Parent = footer
+  local function updateFooterScroll()
+    local content = footerLayout.AbsoluteContentSize
+    if not content or not content.X then return end
+    local width = math.max(footer.AbsoluteSize.X, content.X)
+    footer.CanvasSize = UDim2.new(0, width, 0, 0)
+    footer.CanvasPosition = Vector2.new(math.max(0, content.X - footer.AbsoluteSize.X), 0)
+  end
+  lifetime:connect(footerLayout:GetPropertyChangedSignal("AbsoluteContentSize"), updateFooterScroll)
+  lifetime:connect(footer:GetPropertyChangedSignal("AbsoluteSize"), updateFooterScroll)
 
   -- Lançador flutuante, visível com a janela minimizada.
   local launcher = Instance.new(config.Animations == false and "Frame" or "CanvasGroup")
@@ -345,10 +360,11 @@ function WindowModule.create(lib, config)
   if config.TitleColor then Spec.setTextColor(titleLabel, config.TitleColor) end
   if config.DescriptionColor and subtitleLabel then Spec.setTextColor(subtitleLabel, config.DescriptionColor) end
 
+  -- Linha acima do rodape, de ponta a ponta: nav e pagina terminam nela.
   local divider = Instance.new("Frame")
   divider.Name = "FooterLine"
-  divider.Position = UDim2.new(0, tabWidth + 12, 1, -Spec.FOOTER_H)
-  divider.Size = UDim2.new(1, -tabWidth - 24, 0, 1)
+  divider.Position = UDim2.new(0, 12, 1, -Spec.FOOTER_H)
+  divider.Size = UDim2.new(1, -24, 0, 1)
   divider.BackgroundColor3 = theme.Divider
   divider.BorderSizePixel = 0
   divider.Parent = panel
@@ -364,21 +380,41 @@ function WindowModule.create(lib, config)
   rail.ClipsDescendants = true
   rail.Parent = panel
   nav.ZIndex = 2
-  corner(nav,12)
-  corner(rail,12)
-  local function headerAction(name,image,offset,callback)
+  corner(nav, theme.RadiusTable.Card)
+  corner(rail, theme.RadiusTable.Card)
+  local railStroke = stroke(rail)
+  -- Acoes do header numa faixa com rolagem: se um dia houver mais icones,
+  -- eles rolam em vez de cobrir o titulo.
+  local actionsBar = Instance.new("ScrollingFrame")
+  actionsBar.Name = "HeaderActions"
+  actionsBar.BackgroundTransparency = 1
+  actionsBar.BorderSizePixel = 0
+  actionsBar.AnchorPoint = Vector2.new(1, 0)
+  actionsBar.Position = UDim2.new(1, -10, 0, 10)
+  actionsBar.Size = UDim2.fromOffset(146, 30)
+  actionsBar.ScrollingDirection = Enum.ScrollingDirection.X
+  actionsBar.ScrollBarThickness = 0
+  actionsBar.AutomaticCanvasSize = Enum.AutomaticSize.X
+  actionsBar.CanvasSize = UDim2.new(0, 0, 0, 0)
+  actionsBar.Parent = titleBar
+  local actionsLayout = Instance.new("UIListLayout")
+  actionsLayout.FillDirection = Enum.FillDirection.Horizontal
+  actionsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+  actionsLayout.Padding = UDim.new(0, 7)
+  actionsLayout.Parent = actionsBar
+  local function headerAction(name,image,order,callback)
     local action = Instance.new("TextButton")
     action.Name = name
     action.Text = ""
     action.BackgroundColor3 = theme.HeaderButton
     action.BackgroundTransparency = .12
     action.BorderSizePixel = 0
-    action.Position = UDim2.new(1,-42-offset,0,10)
+    action.LayoutOrder = order
     action.Size = UDim2.fromOffset(30,30)
-    action.Parent = titleBar
+    action.Parent = actionsBar
     local edge = stroke(action,theme.Outline)
     edge.Transparency = .35
-    corner(action,9)
+    corner(action, theme.RadiusTable.HeaderButton)
     local holder = Instance.new("Frame")
     holder.BackgroundTransparency = 1
     holder.Size = UDim2.fromOffset(18,18)
@@ -392,10 +428,10 @@ function WindowModule.create(lib, config)
     end
     return action
   end
-  local minimize = headerAction("Minimize","exodus.minimize",0,function() window:Hide() end)
+  local minimize = headerAction("Minimize","exodus.minimize",3,function() window:Hide() end)
   local shortcuts = {}
   for index,key in ipairs({"Config","Info"}) do
-    local shortcut = headerAction(key,key == "Config" and "exodus.adjust" or "exodus.information",index*37,function()
+    local shortcut = headerAction(key,key == "Config" and "exodus.adjust" or "exodus.information",3-index,function()
       for _,tab in ipairs(window._tabs) do
         if tab.NavButton.Visible and tab.Header == key then
           tab:Select()
@@ -424,6 +460,7 @@ function WindowModule.create(lib, config)
   end
   window._paints[#window._paints+1] = function()
     rail.BackgroundColor3 = theme.Surface
+    railStroke.Color = theme.Outline
     divider.BackgroundColor3 = theme.Divider
   end
 
@@ -474,7 +511,7 @@ function WindowModule.create(lib, config)
         newHolder.Name = "IconHolder"
         newHolder.BackgroundTransparency = 1
         newHolder.AnchorPoint = Vector2.new(0, 0.5)
-        newHolder.Position = UDim2.new(0,-16,.5,0)
+        newHolder.Position = UDim2.new(0,8,.5,0)
         newHolder.Size = UDim2.fromOffset(16, 16)
         newHolder.Parent = button
         Assets.createIcon(newHolder, icon)
@@ -572,10 +609,10 @@ function WindowModule.create(lib, config)
     overflowMenu.Parent = panel
     local menuCtx = Scope.attach(ctx, overflowMenu)
     local visibleIndex = 0
-    corner(overflowMenu, 8)
+    corner(overflowMenu, theme.RadiusTable.Control)
     local menuLayout = Instance.new("UIListLayout")
     menuLayout.SortOrder = Enum.SortOrder.LayoutOrder
-    menuLayout.Padding = UDim.new(0, 4)
+    menuLayout.Padding = UDim.new(0, Spec.CARD_GAP)
     menuLayout.Parent = overflowMenu
     local menuPadding = Instance.new("UIPadding")
     menuPadding.PaddingTop = UDim.new(0, 6)
@@ -596,7 +633,7 @@ function WindowModule.create(lib, config)
         item.TextXAlignment = Enum.TextXAlignment.Left
         item.Size = UDim2.new(1, 0, 0, 28)
         item.Parent = overflowMenu
-        corner(item, 6)
+        corner(item, theme.RadiusTable.Control)
         menuCtx.lifetime:connect(item.Activated, function()
           overflowMenu:Destroy()
           overflowMenu = nil
@@ -805,10 +842,11 @@ function WindowModule.create(lib, config)
   end
 
   function window:SetNavLimit(n)
+    -- NavLimit e so quantos botoes cabem sem rolar: a nav ja rola alem
+    -- do limite, sem encolher (sem UISizeConstraint).
     local number = tonumber(n)
     if number and number > 0 then
       window._navLimit = math.max(1,math.floor(number))
-      navLimitSize.MaxSize = Vector2.new(100000,window._navLimit*(Spec.NAV_BUTTON_H+6)+14)
     end
   end
 

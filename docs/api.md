@@ -66,7 +66,7 @@ Window:Destroy()                  -- encerra e libera recursos imediatamente
 
 ### FooterButtons
 
-O cabeçalho traz `minimize`. As abas chamadas `Config` e `Info` recebem atalhos no topo. Use `Header = "Config"` ou `Header = "Info"` para associar outro título ao atalho. O rodapé alinha as ações do script à direita.
+O cabeçalho traz `minimize`. As abas chamadas `Config` e `Info` recebem atalhos no topo. Use `Header = "Config"` ou `Header = "Info"` para associar outro título ao atalho. O rodapé alinha as ações do script à direita e rola na horizontal quando os botões não cabem — sem limite prático de quantidade (o `FooterLimit` continua controlando quantos vão para o "..."). Uma linha separa o rodapé da nav e da página.
 
 ```lua
 Window:AddFooterButton({
@@ -158,9 +158,13 @@ Section:AddParagraph({ Title, Content })
 Section:AddDisplay({ Title, Content, Icon })
 Section:AddAlert({ Title, Content, Type = "info" })        -- "info" | "warn" | "error"
 Section:AddDivider()
+Section:AddImage({ Title, Image, Size })                   -- Image: asset registrado ou "rbxassetid://..."; Size: UDim2
+Section:AddSpacer({ Height = 12 })                        -- espaço vazio, sem texto nem estado
 ```
 
-Os controles com estado aceitam `Locked = true`, `SetLocked(bool)` e `IsLocked()`. O cadeado bloqueia a interação do controle principal. Filhos continuam disponíveis e scripts podem restaurar o valor por `SetValue()`.
+Os controles com estado aceitam `Locked = true`, `SetLocked(bool)` e `IsLocked()`. Bloqueado, o componente inteiro fica coberto por uma camada cinza com o cadeado centralizado — sem interação no controle principal. Filhos continuam visíveis e disponíveis, e scripts podem restaurar o valor por `SetValue()`.
+
+O dropdown fecha por clique fora da lista ou por Escape, igual ao modal de cor.
 
 `AddSegmented` aceita duas, três ou mais opções. `AddRateSelector` associa cada modo editável ao ID de um valor numérico em `Options`. Use `ReadOnly` em modos sem valor editável. Os nomes dos modos são livres.
 
@@ -185,14 +189,16 @@ Window:AddMini(id, {
     Bind = nil, VisibleWhen = nil, Default = false,
     States = nil,                 -- { { Value, Text, Color } }
     Action = false, ActionText = nil, OnPress = nil, OnRelease = nil,
+    OnDragEnd = nil,              -- chamado com a posição ao soltar o arrastar
     Callback,                     -- executado após ativar
 })
 Mini:Show() / Mini:Hide() / Mini:Toggle()
 Mini:SetPosition(udim2) / Mini:SetSize(n) / Mini:SetDimensions(w, h)
 Mini:SetScale(n) / Mini:SetSquare(b) / Mini:SetTransparency(n)
 Mini:SetColor(color, state) / Mini:SetTextColor(color, role)
+Mini:SetText(t) / Mini:SetEnabled(b) / Mini:IsEnabled()
 Mini:SetState(v) / Mini:GetState()
-Mini:SetLocked(b) / Mini:IsLocked() / Mini:Destroy()
+Mini:SetLocked(b) / Mini:IsLocked() / Mini:IsDragging() / Mini:Destroy()
 Mini:AddSettings(container, prefix)
 ```
 

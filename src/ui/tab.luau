@@ -124,6 +124,12 @@ local function makeAdder(ctx, parent)
   function adder:AddDivider()
     return Elements.addDivider(ctx, parent)
   end
+  function adder:AddImage(config)
+    return Elements.addImage(ctx, parent, config)
+  end
+  function adder:AddSpacer(config)
+    return Elements.addSpacer(ctx, parent, config)
+  end
   function adder:AddRow()
     local row = Tab.createRow(ctx, parent)
     order += 1
@@ -350,10 +356,10 @@ function Tab.createGroup(ctx, parent, config)
     groupStroke.Color = Theme.current.Outline
   end
   local groupPadding = Instance.new("UIPadding")
-  groupPadding.PaddingTop = UDim.new(0, 10)
-  groupPadding.PaddingBottom = UDim.new(0, 10)
-  groupPadding.PaddingLeft = UDim.new(0, 10)
-  groupPadding.PaddingRight = UDim.new(0, 10)
+  groupPadding.PaddingTop = UDim.new(0, Spec.GAP)
+  groupPadding.PaddingBottom = UDim.new(0, Spec.GAP)
+  groupPadding.PaddingLeft = UDim.new(0, Spec.GAP)
+  groupPadding.PaddingRight = UDim.new(0, Spec.GAP)
   groupPadding.Parent = group
   local title
   if config.Title then
@@ -432,18 +438,11 @@ function Tab.createSection(ctx, parent, titleText)
   heading.Size = UDim2.new(1, 0, 0, 16)
   heading.Parent = section
   local inset = Instance.new("UIPadding")
-  inset.PaddingLeft = UDim.new(0,9)
+  inset.PaddingLeft = UDim.new(0, 12)
   inset.Parent = heading
-  local bar = Instance.new("Frame")
-  bar.Name = "Accent"
-  bar.BorderSizePixel = 0
-  bar.BackgroundColor3 = theme.SectionAccent
-  bar.Position = UDim2.fromOffset(-9,2)
-  bar.Size = UDim2.fromOffset(2,11)
-  bar.Parent = heading
+  -- Sem barrinha ao lado do titulo: o titulo fica so com o texto.
   ctx.paints[1] = function()
     heading.TextColor3 = Spec.textColor(heading, Theme.current.TextMuted)
-    bar.BackgroundColor3 = Theme.current.SectionAccent
     heading.TextTransparency = Theme.current.TransparencyTable.SectionText
   end
   local container = makeContainer(section)
@@ -489,10 +488,10 @@ function Tab.create(ctx, pageParent, navButton, config)
   ctx = Scope.attach(ctx, page)
   ctx.paints[1] = function() page.ScrollBarImageColor3 = Theme.current.Scrollbar end
   local pagePadding = Instance.new("UIPadding")
-  pagePadding.PaddingTop = UDim.new(0, 12)
-  pagePadding.PaddingBottom = UDim.new(0, 12)
-  pagePadding.PaddingLeft = UDim.new(0, 12)
-  pagePadding.PaddingRight = UDim.new(0, 12)
+  pagePadding.PaddingTop = UDim.new(0, Spec.PAD)
+  pagePadding.PaddingBottom = UDim.new(0, Spec.PAD)
+  pagePadding.PaddingLeft = UDim.new(0, Spec.PAD)
+  pagePadding.PaddingRight = UDim.new(0, Spec.PAD)
   pagePadding.Parent = page
   local pageLayout = Instance.new("UIListLayout")
   pageLayout.SortOrder = Enum.SortOrder.LayoutOrder

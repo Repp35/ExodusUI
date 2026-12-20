@@ -188,15 +188,29 @@ local function newHandle(ctx, id, kind, initial, apply, root, titleLabel)
   function handle:SetLocked(locked)
     handle._locked = locked == true
     if handle._locked and handle._onLock then handle._onLock() end
+    -- Bloqueado: uma camada cinza por cima do componente INTEIRO, com o
+    -- cadeado centralizado. Os filhos ficam fora do card, entao continuam
+    -- visiveis e acessiveis; a seta de expandir (ZIndex 5) fica por cima
+    -- da camada (ZIndex 4) para continuar clicavel.
     if handle._locked and not badge then
       badge = Instance.new("Frame")
       badge.Name = "Locked"
-      badge.BackgroundTransparency = 1
-      badge.Size = UDim2.fromOffset(12, 12)
-      badge.Position = UDim2.new(1, -17, 0, 3)
-      badge.ZIndex = 6
+      badge.BackgroundColor3 = Color3.fromRGB(128, 128, 135)
+      badge.BackgroundTransparency = 0.45
+      badge.BorderSizePixel = 0
+      badge.Size = UDim2.fromScale(1, 1)
+      badge.ZIndex = 4
       badge.Parent = root
-      Assets.createIcon(badge, "exodus.lock", { Size = UDim2.fromScale(1, 1) })
+      corner(badge, Theme.current.RadiusTable.Card)
+      Motion.outline(badge, Theme.current.Outline)
+      local lockIcon = Instance.new("Frame")
+      lockIcon.Name = "LockIcon"
+      lockIcon.BackgroundTransparency = 1
+      lockIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+      lockIcon.Position = UDim2.fromScale(0.5, 0.5)
+      lockIcon.Size = UDim2.fromOffset(24, 24)
+      lockIcon.Parent = badge
+      Assets.createIcon(lockIcon, "exodus.lock", { Size = UDim2.fromScale(1, 1) })
     end
     if badge then badge.Visible = handle._locked end
     updateAvailability()
@@ -262,6 +276,17 @@ function Elements.addToggle(ctx, parent, id, config)
   title.Size = UDim2.new(1, -68, 0, 18)
   title.TextTruncate = Enum.TextTruncate.AtEnd
   if description then description.Size = UDim2.new(1, -68, 0, 18) end
+  -- Clique no FUNDO do card: alterna o toggle E clareia o contorno do
+  -- card (sutil, na cor atual do componente). O clique no switch em si
+  -- (clickArea, abaixo) alterna sem clarear o card inteiro.
+  local background = Instance.new("TextButton")
+  background.Name = "Background"
+  background.BackgroundTransparency = 1
+  background.Text = ""
+  background.Size = UDim2.fromScale(1, 1)
+  background.ZIndex = 1
+  background:SetAttribute("FeedbackSurface", "Card")
+  background.Parent = card
   local track = Instance.new("Frame")
   track.Name = "Track"
   track.BackgroundColor3 = theme.ToggleSlider
@@ -307,6 +332,11 @@ function Elements.addToggle(ctx, parent, id, config)
     handle:OnChanged(config.Callback)
   end
   connectClick(ctx, clickArea, function()
+    if handle._enabled then
+      handle:SetValue(not handle.Value)
+    end
+  end)
+  connectClick(ctx, background, function()
     if handle._enabled then
       handle:SetValue(not handle.Value)
     end
@@ -558,10 +588,10 @@ function Elements.addDropdown(ctx, parent, id, config)
   listLayout.Padding = UDim.new(0, 2)
   listLayout.Parent = list
   local padding = Instance.new("UIPadding")
-  padding.PaddingTop = UDim.new(0, 4)
-  padding.PaddingBottom = UDim.new(0, 4)
-  padding.PaddingLeft = UDim.new(0, 4)
-  padding.PaddingRight = UDim.new(0, 4)
+  padding.PaddingTop = UDim.new(0, Spec.CARD_GAP)
+  padding.PaddingBottom = UDim.new(0, Spec.CARD_GAP)
+  padding.PaddingLeft = UDim.new(0, Spec.CARD_GAP)
+  padding.PaddingRight = UDim.new(0, Spec.CARD_GAP)
   padding.Parent = list
   local handle
   local currentValues = {}
@@ -629,7 +659,7 @@ function Elements.addDropdown(ctx, parent, id, config)
       inset.Parent = optionButton
       optionButton.Size = UDim2.new(1, 0, 0, 28)
       options[optionButton] = option
-      corner(optionButton, 6)
+      corner(optionButton, theme.RadiusTable.Control)
       stroke(optionButton)
       optionButton.Parent = list
       connectClick(listCtx, optionButton, function()
@@ -733,6 +763,33 @@ function Elements.addDropdown(ctx, parent, id, config)
       expand(not opened)
     end
   end)
+  -- Fecha por clique fora da lista e por Escape (mesmo padrao do modal).
+  local okUis, uis = pcall(function()
+    return game:GetService("UserInputService")
+  end)
+  if okUis and uis then
+    local function inside(object, position)
+      local pos = object.AbsolutePosition
+      local size = object.AbsoluteSize
+      return position.X >= pos.X and position.X <= pos.X + size.X
+        and position.Y >= pos.Y and position.Y <= pos.Y + size.Y
+    end
+    ctx.lifetime:connect(uis.InputBegan, function(input, gameProcessed)
+      if not opened or handle._destroyed then return end
+      if input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB then
+        expand(false)
+        return
+      end
+      local kind = input.UserInputType
+      if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then return end
+      if gameProcessed then return end
+      local position = input.Position
+      if not position then return end
+      -- Clique dentro do card (trigger ou lista) deixa o trigger decidir.
+      if inside(card, position) then return end
+      expand(false)
+    end)
+  end
   ctx.paints[#ctx.paints + 1] = function()
     button.BackgroundColor3 = currentTheme().DropdownFrame
     buttonLabel.TextColor3 = Spec.textColor(buttonLabel, currentTheme().DropdownOptionText)
@@ -771,7 +828,7 @@ local function addSegments(ctx, parent, id, config, withNumber)
   indicator.BackgroundColor3 = theme.SelectionThumb
   indicator.Size = UDim2.new(1 / count, -4, 1, -4)
   indicator.Visible = #values > 0
-  corner(indicator, 6)
+  corner(indicator, theme.RadiusTable.Control)
   indicator.Parent = row
 
   local buttons = {}
@@ -809,7 +866,7 @@ local function addSegments(ctx, parent, id, config, withNumber)
     button.Position = UDim2.new((index - 1) / count, 2, 0, 2)
     button.ZIndex = 2
     button:SetAttribute("FeedbackSurface", "Parent")
-    corner(button, 6)
+    corner(button, theme.RadiusTable.Control)
     button.Parent = row
     buttons[index] = button
     connectClick(ctx, button, function()
@@ -882,11 +939,13 @@ function Elements.addRate(ctx, parent, id, config)
   local theme = currentTheme()
   local max = math.floor(State.clampNumber(config.Max, 1, 20, 5))
   local card, title, description, ctx = makeCard(ctx, parent, config, 64)
+  -- Estrelas centralizadas no card, sem espaco vazio sobrando.
   local row = Instance.new("Frame")
   row.Name = "Stars"
   row.BackgroundTransparency = 1
-  row.Position = UDim2.fromOffset(12, 28)
-  row.Size = UDim2.new(1, -24, 0, 28)
+  row.AnchorPoint = Vector2.new(0.5, 0)
+  row.Position = UDim2.new(0.5, 0, 0, 28)
+  row.Size = UDim2.fromOffset(max * 28 + (max - 1) * 4, 28)
   row.Parent = card
   local layout = Instance.new("UIListLayout")
   layout.FillDirection = Enum.FillDirection.Horizontal
@@ -950,7 +1009,7 @@ function Elements.addColorpicker(ctx, parent, id, config)
   swatch.Position = UDim2.new(1, -12, 0.5, 0)
   swatch.Size = UDim2.fromOffset(44, 24)
   swatch.Parent = card
-  corner(swatch, 6)
+  corner(swatch, theme.RadiusTable.Control)
   stroke(swatch)
   local transparency = config.Transparency or 0
   local handle
@@ -1115,6 +1174,7 @@ function Elements.addReadout(ctx, parent, id, config)
   title.Size = UDim2.new(0.45, -24, 0, 18)
   title.TextTruncate = Enum.TextTruncate.AtEnd
   if description then description.Size = UDim2.new(0.45, -24, 0, 18) end
+  -- Campo compacto, do tamanho do conteudo: sem retangulo gigante vazio.
   local valueLabel = Instance.new("TextLabel")
   valueLabel.Name = "Value"
   valueLabel.BackgroundColor3 = theme.Readout
@@ -1124,12 +1184,17 @@ function Elements.addReadout(ctx, parent, id, config)
   valueLabel.TextColor3 = Spec.textColor(valueLabel, theme.Text)
   valueLabel.Font = Enum.Font.Gotham
   valueLabel.TextSize = 12
-  valueLabel.TextXAlignment = Enum.TextXAlignment.Right
+  valueLabel.TextXAlignment = Enum.TextXAlignment.Center
+  valueLabel.AutomaticSize = Enum.AutomaticSize.X
   valueLabel.AnchorPoint = Vector2.new(1, 0.5)
   valueLabel.Position = UDim2.new(1, -12, 0.5, 0)
-  valueLabel.Size = UDim2.new(0.5, 0, 0, 28)
+  valueLabel.Size = UDim2.new(0, 0, 0, 28)
   valueLabel.Parent = card
-  corner(valueLabel, theme.RadiusTable.Readout or 8)
+  local valuePadding = Instance.new("UIPadding")
+  valuePadding.PaddingLeft = UDim.new(0, 12)
+  valuePadding.PaddingRight = UDim.new(0, 12)
+  valuePadding.Parent = valueLabel
+  corner(valueLabel, theme.RadiusTable.Control)
   local handle
   local function apply(value)
     Motion.text(ctx.motion, valueLabel, tostring(value or ""), 0)
@@ -1546,7 +1611,7 @@ function Elements.addCheckbox(ctx, parent, id, config)
   handle.Kind = "Checkbox"
   local track = handle.Instance:FindFirstChild("Track")
   track.Size = UDim2.fromOffset(22, 22)
-  track:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, 6)
+  track:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, Theme.current.RadiusTable.Control)
   track:FindFirstChild("Thumb").Visible = false
   local mark = Instance.new("TextLabel")
   mark.Name = "Checkmark"
@@ -1570,6 +1635,117 @@ function Elements.addCheckbox(ctx, parent, id, config)
   return handle
 end
 
+-- Exibe uma imagem (asset registrado ou rbxassetid://...) dentro de um
+-- card, com titulo opcional. Sem estado: nao entra em ExodusUi.Options.
+function Elements.addImage(ctx, parent, config)
+  config = config or {}
+  local size = config.Size
+  if typeof(size) ~= "UDim2" then size = UDim2.fromOffset(120, 120) end
+  local height = 44 + size.Y.Offset
+  local card, title, description, ctx = makeCard(ctx, parent, config, height)
+  local holder = Instance.new("Frame")
+  holder.Name = "Image"
+  holder.BackgroundTransparency = 1
+  holder.BorderSizePixel = 0
+  holder.AnchorPoint = Vector2.new(0.5, 0)
+  holder.Position = UDim2.new(0.5, 0, 0, description and 44 or 30)
+  holder.Size = size
+  holder.Parent = card
+  local function applyImage(value)
+    for _, child in ipairs(holder:GetChildren()) do child:Destroy() end
+    if type(value) ~= "string" or value == "" then return end
+    if Assets.isRegistered(value) then
+      -- Asset registrado: createIcon resolve e respeita Recolorable (so
+      -- branco vira AccentLight; asset colorido nunca e tingido).
+      Assets.createIcon(holder, value, { Size = UDim2.fromScale(1, 1) })
+    else
+      local image = Instance.new("ImageLabel")
+      image.Name = "Icon"
+      image.BackgroundTransparency = 1
+      image.BorderSizePixel = 0
+      image.Image = value
+      image.ScaleType = Enum.ScaleType.Fit
+      image.Size = UDim2.fromScale(1, 1)
+      image.Parent = holder
+    end
+  end
+  applyImage(config.Image)
+  local handle = {}
+  handle.Instance = card
+  handle.Kind = "Image"
+  handle.Value = config.Image or ""
+  function handle:GetValue()
+    return handle.Value
+  end
+  function handle:SetValue(value)
+    handle.Value = tostring(value or "")
+    applyImage(handle.Value)
+  end
+  function handle:SetImage(imageValue)
+    handle:SetValue(imageValue)
+  end
+  function handle:OnChanged(fn)
+    return handle
+  end
+  function handle:SetTitle(text)
+    title.Text = text or ""
+  end
+  function handle:SetVisible(visible)
+    card.Visible = visible ~= false
+  end
+  function handle:SetEnabled(_enabled)
+  end
+  function handle:Destroy()
+    pcall(function()
+      card:Destroy()
+    end)
+  end
+  return handle
+end
+
+-- Espaco vazio, para dar respiro no layout sem gambiarra de Label.
+function Elements.addSpacer(ctx, parent, config)
+  config = config or {}
+  local height = State.clampNumber(config.Height, 0, 400, 12)
+  local space = Instance.new("Frame")
+  space.Name = "Spacer"
+  space.BackgroundTransparency = 1
+  space.BorderSizePixel = 0
+  space.Size = UDim2.new(1, 0, 0, height)
+  space.Parent = parent
+  ctx = Scope.attach(ctx, space)
+  local handle = {}
+  handle.Instance = space
+  handle.Kind = "Spacer"
+  handle.Value = height
+  function handle:GetValue()
+    return handle.Value
+  end
+  function handle:SetValue(value)
+    handle.Value = State.clampNumber(value, 0, 400, handle.Value)
+    space.Size = UDim2.new(1, 0, 0, handle.Value)
+  end
+  function handle:SetHeight(value)
+    handle:SetValue(value)
+  end
+  function handle:OnChanged(fn)
+    return handle
+  end
+  function handle:SetTitle(_text)
+  end
+  function handle:SetVisible(visible)
+    space.Visible = visible ~= false
+  end
+  function handle:SetEnabled(_enabled)
+  end
+  function handle:Destroy()
+    pcall(function()
+      space:Destroy()
+    end)
+  end
+  return handle
+end
+
 -- Number entry plus deterministic +/- steps; no per-frame repeat loop.
 function Elements.addStepper(ctx, parent, id, config)
   config = config or {}
@@ -1581,6 +1757,7 @@ function Elements.addStepper(ctx, parent, id, config)
   local box = card:FindFirstChild("Number")
   box.Position = UDim2.new(1, -43, 0.5, 0)
   box.Size = UDim2.fromOffset(58, 28)
+  box.TextXAlignment = Enum.TextXAlignment.Center
   card:FindFirstChild("Title").Size = UDim2.new(1, -156, 0, 18)
   local step = State.clampNumber(config.Step, 0.001, nil, 1)
   for index, delta in ipairs({ -step, step }) do
@@ -1595,7 +1772,7 @@ function Elements.addStepper(ctx, parent, id, config)
     button.Position = UDim2.new(1, index == 1 and -104 or -12, 0.5, 0)
     button.Size = UDim2.fromOffset(28, 28)
     button.Parent = card
-    corner(button, 6)
+    corner(button, Theme.current.RadiusTable.Control)
     connectClick(scoped, button, function()
       if handle._enabled then handle:SetValue(handle.Value + delta) end
     end)

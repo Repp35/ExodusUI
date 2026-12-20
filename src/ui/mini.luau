@@ -112,6 +112,8 @@ function Mini.create(ctx, id, config)
 
   local mini = { Id = id, Instance = root, Button = button, Header = header }
   local shown, held, moved = false, nil, false
+  local enabled = true
+  local dragging = false
   local settings
   local syncing = false
   local function sync(key, setting)
@@ -141,11 +143,12 @@ function Mini.create(ctx, id, config)
     end
     root.BackgroundColor3 = theme.MiniPanel
     root.BackgroundTransparency = panel and transparency or 1
+    button.Interactable = enabled and shown
     motion:to(button, {
       BackgroundColor3 = tint,
       BackgroundTransparency = transparency,
       TextColor3 = Spec.textColor(button, theme.MiniText),
-      TextTransparency = 0,
+      TextTransparency = enabled and 0 or (theme.TransparencyTable.Disabled or 0.6),
     })
   end
   local function resize()
@@ -156,7 +159,7 @@ function Mini.create(ctx, id, config)
   end
   life:connect(ctx.gui:GetPropertyChangedSignal("AbsoluteSize"), resize)
   local function appearance()
-    local radius = square and UDim.new(0, 5)
+    local radius = square and UDim.new(0, Spec.RADIUS.square)
       or (panel and UDim.new(0, theme.RadiusTable.MiniPanel) or UDim.new(0.5, 0))
     motion:to(corner, { CornerRadius = radius })
     motion:to(buttonCorner, { CornerRadius = panel and UDim.new(0, theme.RadiusTable.Control) or radius })
@@ -166,6 +169,18 @@ function Mini.create(ctx, id, config)
     Spec.setTextColor(root, textColor, role)
     paint()
   end
+  -- Troca o titulo em runtime (a mini pill mostra titulo + estado).
+  function mini:SetText(text)
+    config.Title = text or ""
+    if header then header.Text = config.Title end
+    paint()
+  end
+  -- Desabilita o botao: sem clique e com o texto apagado.
+  function mini:SetEnabled(nextEnabled)
+    enabled = nextEnabled ~= false
+    paint()
+  end
+  function mini:IsEnabled() return enabled end
   function mini:GetState() return value end
   function mini:SetState(nextValue)
     if choices then
@@ -231,7 +246,8 @@ function Mini.create(ctx, id, config)
   function mini:Show()
     if life._destroyed or shown then return end
     shown = true
-    button.Interactable = true
+    button.Interactable = enabled
+    -- Entrada com fade + escala 0.96 -> 1 (Motion.Duration.Surface = 0.32).
     Motion.reveal(visibilityMotion, root, true)
   end
   function mini:Hide()
@@ -250,6 +266,8 @@ function Mini.create(ctx, id, config)
   local function canInteract()
     return shown and not Overlay.busy() and not life._destroyed
   end
+  -- Arrastar: delta em pixels direto (nao ha UIScale acima da mini; o
+  -- AutoScale so escala o painel da janela), travado na tela.
   local cancelDrag = Controls.drag(life, header or button, function(event)
     moved = false
     if locked or config.Movable == false or not canInteract() then return false end
@@ -259,13 +277,19 @@ function Mini.create(ctx, id, config)
     local dx, dy = event.Position.X - dragStart.X, event.Position.Y - dragStart.Y
     if not moved and dx * dx + dy * dy < 36 then return end
     moved = true
+    dragging = true
     if not panel then release() end
     local viewport = ctx.gui.AbsoluteSize
     local sizeOnScreen = root.AbsoluteSize
     local x = math.clamp(initial.X.Scale * viewport.X + initial.X.Offset + dx, 0, math.max(0, viewport.X - sizeOnScreen.X))
     local y = math.clamp(initial.Y.Scale * viewport.Y + initial.Y.Offset + dy, 0, math.max(0, viewport.Y - sizeOnScreen.Y))
     root.Position = UDim2.fromOffset(x, y)
+  end, function()
+    if not dragging then return end
+    dragging = false
+    if type(config.OnDragEnd) == "function" then pcall(config.OnDragEnd, root.Position) end
   end)
+  function mini:IsDragging() return dragging end
   function mini:SetLocked(enabled)
     locked = enabled == true
     if locked then cancelDrag() end

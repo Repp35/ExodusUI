@@ -185,6 +185,15 @@ local function resolve(defaults, overrides)
     end
   end
   -- Chave desconhecida e ignorada (spec, secao 2).
+  -- Uma so cor de superficie: nav, header e cards usam o mesmo token.
+  if out.Surface then
+    out.TitleBar = out.Surface
+    out.Element = out.Surface
+    out.DropdownFrame = out.Surface
+    out.DropdownHolder = out.Surface
+    out.DropdownOption = out.Surface
+  end
+  if out.Background then out.Panel = out.Background end
   return out
 end
 

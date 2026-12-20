@@ -122,6 +122,8 @@ local function mount(visible)
   Visual:AddAlert({ Title = "Aviso", Content = "Isto é um Alert do tipo warn.", Type = "warn" })
   Visual:AddAlert({ Title = "Erro", Content = "Isto é um Alert do tipo error.", Type = "error" })
   Visual:AddDivider()
+  Visual:AddImage({ Title = "Imagem", Image = "exodus.logo", Size = UDim2.fromOffset(120, 60) })
+  Visual:AddSpacer({ Height = 12 })
   Visual:AddButton({
     Title = "Mostrar Dialog",
     Description = "Abre um Dialog de exemplo.",
@@ -197,8 +199,12 @@ local function mount(visible)
   Window:AddMini("Quick", {
     Title = "Habilitado", Shape = "panel", Bind = "Enabled", VisibleWhen = "ShowMini",
   })
-  local pill = Window:AddMini("Pill", { Title = "Modo", Shape = "pill", Bind = "AutoFarm" })
+  local pill = Window:AddMini("Pill", {
+    Title = "Modo", Shape = "pill", Bind = "AutoFarm",
+    OnDragEnd = function(position) print("[ExodusUi] Pill arrastada para", position) end,
+  })
   pill:SetPosition(UDim2.fromOffset(16,130))
+  pill:SetText("Modo")
   Linha:AddButton({Title = "Alternar pílula", Callback = function() pill:Toggle() end})
   local manual = Window:AddMini("Manual", {
     Title = "Painel manual", Action = true, ActionText = "ACIONAR",
@@ -302,7 +308,7 @@ local function mount(visible)
   --------------------------------------------------------------------------------
   -- Info: sobre a UI
   --------------------------------------------------------------------------------
-  local Info = Window:AddTab({ Title = "Info", Description = "Sobre a ExodusUi" })
+  local Info = Window:AddTab({ Title = "Info", Icon = "exodus.document", Description = "Sobre a ExodusUi" })
   local Sobre = Info:AddSection("Sobre")
   Sobre:AddDisplay({ Title = "UI", Content = "ExodusUi" })
   Sobre:AddDisplay({ Title = "Versão", Content = ExodusUi.Version })

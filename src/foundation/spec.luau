@@ -22,7 +22,7 @@ Spec.SECTION_TEXT_SIZE = 11
 Spec.TITLE_TEXT_SIZE = 16
 Spec.TEXT = { body = 12, caption = 10, control = 13, title = 16 }
 Spec.SCROLLBAR = 3
-Spec.RADIUS = { panel = 14, card = 10, control = 8, pill = 999 }
+Spec.RADIUS = { panel = 14, card = 10, control = 8, pill = 999, square = 5 }
 
 local function fontFaceFamily(family)
   local ok, faces = pcall(function()
