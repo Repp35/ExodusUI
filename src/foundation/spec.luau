@@ -72,6 +72,8 @@ end
 -- para um conjunto { body, medium, label, strong, black }.
 -- Valor invalido ou indisponivel cai para Gotham. Uma funcao so, usada
 -- por todos os componentes.
+local resolvedFamilies = {}
+
 function Spec.resolveFont(font)
   if type(font) == "table" and font.body and font.label then
     return font
@@ -80,10 +82,12 @@ function Spec.resolveFont(font)
     return FontFamilies.Gotham()
   end
   if type(font) == "string" then
+    if resolvedFamilies[font] then return resolvedFamilies[font] end
     local builder = FontFamilies[font]
     if builder then
       local ok, faces = pcall(builder)
       if ok and faces then
+        resolvedFamilies[font] = faces
         return faces
       end
     end
