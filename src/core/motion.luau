@@ -50,7 +50,7 @@ function Motion.new(lifetime, enabled)
   return motion
 end
 
-function Motion.reveal(motion, container, show, onComplete)
+function Motion.reveal(motion, container, show, onComplete, easing)
   local scale = container:FindFirstChild("Reveal")
   if not scale then
     scale = Instance.new("UIScale")
@@ -61,7 +61,7 @@ function Motion.reveal(motion, container, show, onComplete)
   local duration = Motion.Duration.Surface
   if container:IsA("CanvasGroup") then
     if not container.Visible then container.GroupTransparency = 1 end
-    motion:to(container, { GroupTransparency = show and 0 or 1 }, duration)
+    motion:to(container, { GroupTransparency = show and 0 or 1 }, duration, nil, easing)
   end
   -- O contorno some e aparece junto com o objeto, na mesma duracao:
   -- sem ele o contorno pisca (aparece antes ou some depois do fade).
@@ -84,7 +84,7 @@ function Motion.reveal(motion, container, show, onComplete)
   if not container:GetAttribute("NoOutline") then
     for _, e in ipairs(edges) do
       if show and not container.Visible then e.Transparency = 1 end
-      motion:to(e, { Transparency = show and 0.46 or 1 }, duration)
+      motion:to(e, { Transparency = show and 0.46 or 1 }, duration, nil, easing)
     end
   end
   if show then container.Visible = true end
@@ -92,7 +92,7 @@ function Motion.reveal(motion, container, show, onComplete)
   motion:to(scale, { Scale = show and 1 or 0.92 }, duration, function()
     container.Visible = show
     if onComplete then onComplete() end
-  end)
+  end, easing)
 end
 
 -- Animacao de pressao (original do hub): ao clicar, o objeto fica

@@ -398,10 +398,10 @@ function WindowModule.create(lib, config)
   -- (GroupTransparency 0.5); fechado = tamanho e opacidade normais.
   -- A escala usa o "Reveal" (a pressao usa o PressScale, separado);
   -- a transparencia e do estado, nao da pressao.
-  local function launcherOpen(open)
+  local function launcherOpen(open, easing)
     local revealScale = launcher:FindFirstChild("Reveal")
-    if revealScale then motion:to(revealScale, { Scale = open and 0.9 or 1 }, Motion.Duration.Surface) end
-    if launcher:IsA("CanvasGroup") then motion:to(launcher, { GroupTransparency = open and 0.5 or 0 }, Motion.Duration.Surface) end
+    if revealScale then motion:to(revealScale, { Scale = open and 0.9 or 1 }, Motion.Duration.Surface, nil, easing) end
+    if launcher:IsA("CanvasGroup") then motion:to(launcher, { GroupTransparency = open and 0.5 or 0 }, Motion.Duration.Surface, nil, easing) end
   end
 
   local function applyTheme()
@@ -784,14 +784,18 @@ function WindowModule.create(lib, config)
       panelStroke.Transparency = 1
     end
     panel.Visible = true
-    if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 0 }, Motion.Duration.Surface) end
-    motion:to(panelStroke, { Transparency = 0.46 }, Motion.Duration.Surface)
-    motion:to(scale, { Scale = targetScale }, Motion.Duration.Surface)
+    -- Entrada usa Sine, nao o Quart padrao: o Quart faz 80% do fade no
+    -- primeiro frame e a janela parecia aparecer seca, sem animacao.
+    -- O Sine espalha o fade pela duracao inteira e a entrada fica visivel.
+    local enterEasing = Enum.EasingStyle.Sine
+    if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 0 }, Motion.Duration.Surface, nil, enterEasing) end
+    motion:to(panelStroke, { Transparency = 0.46 }, Motion.Duration.Surface, nil, enterEasing)
+    motion:to(scale, { Scale = targetScale }, Motion.Duration.Surface, nil, enterEasing)
     -- O launcher PERMANECE VISIVEL com o hub aberto: fica menor e
     -- transparente (estado "aberto") e segue clicavel para fechar.
-    if not launcher.Visible then Motion.reveal(motion, launcher, true) end
+    if not launcher.Visible then Motion.reveal(motion, launcher, true, nil, enterEasing) end
     reopen.Interactable = true
-    launcherOpen(true)
+    launcherOpen(true, enterEasing)
   end
   function window:Hide()
     if window._destroyed or window._closing then return end
