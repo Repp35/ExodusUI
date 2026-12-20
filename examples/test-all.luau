@@ -45,6 +45,9 @@ local parent = Controles:AddToggle("AutoFarm", {
 local children = parent:AddChildren()
 children:AddToggle("Nested", { Title = "Legit" })
 children:AddNumber("Interval", { Title = "Intervalo", Min = 0, Max = 30 })
+parent:AddInline():AddColorpicker("InlineColor", {
+  Title = "Cor do modo", Default = Color3.fromRGB(167, 183, 243),
+})
 Controles:AddCheckbox("Enabled", { Title = "Habilitado", Default = true, Callback = log("Enabled") })
 Controles:AddStepper("Amount", {
 	Title = "Quantidade", Default = 4, Min = 0, Max = 20, Step = 2, Callback = log("Amount"),
@@ -72,6 +75,28 @@ Controles:AddSegmented("Team", {
 	Title = "Time", Values = { "Azul", "Vermelho", "Neutro" }, Default = "Neutro",
 	Callback = log("Team"),
 })
+local triggerMode = Controles:AddSegmented("TriggerMode", {
+  Title = "Ativação", Values = { "Hold", "Toggle" }, Default = "Hold",
+})
+Controles:AddSegmented("TriggerMode3", {
+  Title = "Ativação com modo extra", Values = { "Hold", "Toggle", "Auto" }, Default = "Hold",
+})
+local rates = Teste:AddSection("Taxas")
+rates:AddNumber("RatePerSecond", { Title = "Por segundo", Default = 12, Min = 1, Max = 60 })
+rates:AddNumber("RateInterval", { Title = "Intervalo em ms", Default = 80, Min = 10, Max = 1000 })
+rates:AddRateSelector("RateMode", {
+  Title = "Unidade da taxa",
+  Modes = {
+    { Value = "CPS", Option = "RatePerSecond" },
+    { Value = "MS", Option = "RateInterval" },
+    { Value = "Auto", ReadOnly = true },
+  },
+})
+local locked = Controles:AddToggle("LockedFeature", { Title = "Opção bloqueada", Locked = true })
+locked:AddChildren():AddToggle("UnlockedChild", { Title = "Filho disponível" })
+locked:AddChildren({ AlwaysVisible = true, Parents = { triggerMode } })
+  :AddReadout("SharedChild", { Title = "Filho compartilhado", Default = "Visível" })
+
 Controles:AddRate("Rating", { Title = "Avaliação", Default = 4, Max = 5, Callback = log("Rating") })
 Controles:AddColorpicker("Tint", {
 	Title = "Cor", Default = Color3.fromRGB(143, 113, 247), Transparency = 0,
@@ -110,6 +135,45 @@ Visual:AddButton({
 	end,
 })
 Visual:AddButton({
+  Title = "Editar no modal",
+  Description = "Controles da página em um diálogo com rolagem.",
+  Callback = function()
+    Window:Dialog({
+      Title = "Preferências de teste",
+      Content = "Os controles têm ID enquanto o diálogo está aberto.",
+      ContentColor = Color3.fromRGB(208, 223, 252),
+      Width = 440,
+      Height = 380,
+      Buttons = {
+        { Title = "Ler valores", Style = "primary", KeepOpen = true, Callback = function(dialog)
+          local value = ExodusUi.Options.ModalSize:GetValue()
+          dialog:SetText("Valor atual: " .. value)
+        end },
+        { Title = "Cancelar", Style = "secondary" },
+        { Title = "Limpar", Style = "danger", KeepOpen = true, Callback = function()
+          ExodusUi.Options.ModalSize:SetValue(0)
+        end },
+        { Title = "Concluir", Style = "secondary" },
+      },
+      Build = function(dialog)
+        local options = dialog:AddSection("Aparência")
+        options:AddSlider("ModalSize", { Title = "Tamanho", Default = 48 })
+        options:AddInput("ModalTitle", { Title = "Título", Placeholder = "Digite um título", Callback = function(value)
+          dialog:SetTitle(value ~= "" and value or "Preferências de teste")
+        end })
+        options:AddColorpicker("ModalColor", {
+          Title = "Cor do texto", Default = Color3.fromRGB(233, 240, 255),
+          Callback = function(color) dialog:SetTextColor(color) end,
+        })
+        local group = dialog:AddGroup({ Title = "Detalhes", Collapsible = true })
+        group:AddCheckbox("ModalDetails", { Title = "Mostrar detalhes", Default = true })
+        group:AddParagraph({ Title = "Rolagem", Content = "Role para alcançar o fim do conteúdo." })
+        dialog:AddButton({ Title = "Fechar" })
+      end,
+    })
+  end,
+})
+Visual:AddButton({
 	Title = "Notificar",
 	Description = "Dispara um Notify de exemplo.",
 	Callback = function()
@@ -134,6 +198,24 @@ Window:AddMini("Quick", {
 local pill = Window:AddMini("Pill", { Title = "Modo", Shape = "pill", Bind = "AutoFarm" })
 pill:SetPosition(UDim2.fromOffset(16,130))
 Linha:AddButton({Title = "Alternar pílula", Callback = function() pill:Toggle() end})
+local manual = Window:AddMini("Manual", {
+  Title = "Painel manual", Action = true, ActionText = "ACIONAR",
+  Position = UDim2.new(1,-210,0,120),
+  OnPress = function() ExodusUi.Options.Status:SetValue("Pressionado") end,
+  OnRelease = function() ExodusUi.Options.Status:SetValue("Solto") end,
+  Callback = function() ExodusUi:Notify({ Content = "Ação manual", Channel = "toast" }) end,
+})
+local modes = Window:AddMini("Modes", {
+  Title = "Modo", Shape = "square", Size = 65,
+  Default = "Hold", Position = UDim2.fromOffset(16,210),
+  States = {
+    { Value = "Hold", Color = Color3.fromRGB(70, 56, 106) },
+    { Value = "Toggle", Color = Color3.fromRGB(63, 73, 122) },
+    { Value = "Auto", Color = Color3.fromRGB(43, 88, 105) },
+  },
+})
+Linha:AddButton({ Title = "Mostrar painel manual", Callback = function() manual:Toggle() end })
+Linha:AddButton({ Title = "Mostrar seletor flutuante", Callback = function() modes:Toggle() end })
 Window:AddFooterButton({
   Id = "defaults", Title = "Restaurar",
   Callback = function()
@@ -153,7 +235,7 @@ Window:AddFooterButton({
 })
 Window:AddFooterButton({
 	Id = "close", Title = "Fechar",
-	Callback = function() Window:Destroy() end,
+	Callback = function() Window:Close() end,
 })
 
 -- Acesso por Options (teste de leitura/escrita por script)
@@ -183,6 +265,20 @@ Uni:AddButton({
 --------------------------------------------------------------------------------
 local ConfigTab = Window:AddTab({ Title = "Config", Description = "Configurações e aparência", Icon = "exodus.settings" })
 local Cfg = ConfigTab:AddSection("Config")
+Cfg:AddColorpicker("MenuTextColor", {
+  Title = "Cor dos textos", Default = Color3.fromRGB(233, 240, 255),
+  Callback = function(color) Window:SetTextColor(color) end,
+})
+Cfg:AddColorpicker("ManualTextColor", {
+  Title = "Texto da mini manual", Default = Color3.fromRGB(233, 240, 255),
+  Callback = function(color) manual:SetTextColor(color) end,
+})
+local miniSettings = ConfigTab:AddGroup({ Title = "Painel manual", Collapsible = true })
+manual:AddSettings(miniSettings, "Manual")
+local pillSettings = ConfigTab:AddGroup({ Title = "Pílula", Collapsible = true, Collapsed = true })
+pill:AddSettings(pillSettings, "Pill")
+local modeSettings = ConfigTab:AddGroup({ Title = "Seletor flutuante", Collapsible = true, Collapsed = true })
+modes:AddSettings(modeSettings, "ModeMini")
 Cfg:AddButton({
 	Title = "Salvar config",
 	Description = "Salva os Values de Options em ExodusUi/teste.json.",
@@ -214,7 +310,7 @@ Cfg:AddButton({
 --------------------------------------------------------------------------------
 -- Info: sobre a UI
 --------------------------------------------------------------------------------
-local Info = Window:AddTab({ Title = "Info", Description = "Sobre a ExodusUi", Icon = "exodus.information" })
+local Info = Window:AddTab({ Title = "Info", Description = "Sobre a ExodusUi", Icon = "exodus.document" })
 local Sobre = Info:AddSection("Sobre")
 Sobre:AddDisplay({ Title = "Catálogo", Content = "ExodusUi", Icon = "catalog" })
 Sobre:AddDisplay({ Title = "Versão", Content = ExodusUi.Version, Icon = "exodus.information" })
@@ -225,5 +321,3 @@ Sobre:AddParagraph({
 Sobre:AddDivider()
 Sobre:AddLabel({ Text = "Minimize (botão ou LeftControl) esconde a janela e mostra o botão de reabrir." })
 Sobre:AddLabel({ Text = "A UI nunca roda duas vezes: executar o loadstring de novo destrói a instância anterior." })
-
-ExodusUi:Notify({ Title = "Exodus", Content = "Script de teste carregado.", Duration = 4 })

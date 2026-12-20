@@ -27,12 +27,7 @@ local function corner(parent, radius)
 end
 
 local function stroke(parent, color)
-  local s = Instance.new("UIStroke")
-  s.Color = color or Theme.borderColor(Theme.current.Element)
-  s.Thickness = 1
-  s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-  s.Parent = parent
-  return s
+  return Motion.outline(parent, color or Theme.current.Outline)
 end
 
 -- Container com lista vertical de elementos.
@@ -93,6 +88,9 @@ local function makeAdder(ctx, parent)
   function adder:AddSegmented(id, config)
     return Elements.addSegmented(ctx, parent, id, config)
   end
+  function adder:AddRateSelector(id, config)
+    return Elements.addRateSelector(ctx, parent, id, config)
+  end
   function adder:AddRate(id, config)
     return Elements.addRate(ctx, parent, id, config)
   end
@@ -137,6 +135,7 @@ local function makeAdder(ctx, parent)
     if name:sub(1,3) ~= "Add" or name == "AddRow" then continue end
     adder[name] = function(self,...)
       if ctx.lifetime._destroyed then return nil end
+      local args = table.pack(...)
       local handle = create(self,...)
       if not handle then return nil end
       local card = handle.Instance
@@ -147,28 +146,109 @@ local function makeAdder(ctx, parent)
         and not card:FindFirstChild("Content") and not card:FindFirstChild("Bar") then
         title.Position = UDim2.fromOffset(12,13)
       end
-      local expanded, children = false,nil
-      function handle:IsExpanded() return expanded end
-      function handle:AddChildren()
-        if children then return children end
-        if not card.Parent then return nil end
-        local wrapper = Instance.new("Frame")
+      local config = type(args[2]) == "table" and args[2] or args[1]
+      if type(config) == "table" and config.Locked and handle.SetLocked then handle:SetLocked(true) end
+      function handle:SetTextColor(color, role) Spec.setTextColor(card, color, role) end
+      if type(config) == "table" then
+        if config.TextColor then handle:SetTextColor(config.TextColor) end
+        if config.TitleColor then handle:SetTextColor(config.TitleColor, "Title") end
+        if config.DescriptionColor then handle:SetTextColor(config.DescriptionColor, "Description") end
+      end
+      local expanded = false
+      local folded, inline, combined, wrapper, branch, motion
+      local function ensureWrapper()
+        if wrapper then return end
+        wrapper = Instance.new("Frame")
         wrapper.Name = "Branch"
         wrapper.BackgroundTransparency = 1
         wrapper.AutomaticSize = Enum.AutomaticSize.Y
-        wrapper.Size = UDim2.new(card.Size.X.Scale,card.Size.X.Offset,0,0)
+        wrapper.Size = UDim2.new(card.Size.X.Scale, card.Size.X.Offset, 0, 0)
         wrapper.Visible = card.Visible
         wrapper.LayoutOrder = card.LayoutOrder
         stack(wrapper)
         wrapper.Parent = parent
-        card.Size = UDim2.new(1,0,card.Size.Y.Scale,card.Size.Y.Offset)
+        card.Size = UDim2.new(1, 0, card.Size.Y.Scale, card.Size.Y.Offset)
         card.LayoutOrder = 0
         card.Visible = true
         card.Parent = wrapper
-        local branch = Scope.attach(ctx,wrapper)
+        branch = Scope.attach(ctx, wrapper)
+        motion = Motion.new(branch.lifetime, ctx.animations)
+        branch.lifetime:connect(card.Destroying, function() if wrapper.Parent then wrapper:Destroy() end end)
+        local destroy = handle.Destroy
+        function handle:Destroy()
+          branch.lifetime:destroy()
+          destroy(self)
+          wrapper:Destroy()
+        end
+        function handle:SetVisible(show) Motion.reveal(motion, wrapper, show ~= false) end
+      end
+      local function childContainer(alwaysVisible, parents)
+        local body = makeContainer(wrapper, not alwaysVisible and ctx.animations)
+        body.Name = alwaysVisible and "InlineChildren" or "Children"
+        body.LayoutOrder = alwaysVisible and 4 or 3
+        body.Visible = alwaysVisible
+        local indent = Instance.new("UIPadding")
+        indent.PaddingLeft = UDim.new(0, 18)
+        indent.PaddingRight = UDim.new(0, 18)
+        indent.PaddingTop = UDim.new(0, 1)
+        indent.PaddingBottom = UDim.new(0, 1)
+        indent.Parent = body
+        local children = makeAdder(branch, body)
+        children.Instance = body
+        local owners = { handle }
+        function children:GetParents() return table.clone(owners) end
+        function children:AddParent(owner)
+          if type(owner) == "table" and owner.Instance and not table.find(owners, owner) then
+            owners[#owners + 1] = owner
+          end
+        end
+        for _, owner in ipairs(parents or {}) do children:AddParent(owner) end
+        return children
+      end
+      function handle:AddInline()
+        if not card.Parent then return nil end
+        ensureWrapper()
+        if combined then return combined end
+        wrapper.BackgroundColor3 = Theme.current.Element
+        wrapper.BackgroundTransparency = Theme.current.TransparencyTable.Element
+        corner(wrapper, Theme.current.RadiusTable.Card)
+        local edge = stroke(wrapper)
+        branch.paints[1] = function()
+          wrapper.BackgroundColor3 = Theme.current.Element
+          wrapper.BackgroundTransparency = Theme.current.TransparencyTable.Element
+          edge.Color = Theme.current.Outline
+          card.BackgroundTransparency = 1
+          local cardEdge = card:FindFirstChildOfClass("UIStroke")
+          if cardEdge then cardEdge.Transparency = 1 end
+        end
+        card:SetAttribute("CombinedCard", true)
+        local seam = Instance.new("Frame")
+        seam.Name = "InlineDivider"
+        seam.BackgroundColor3 = Theme.current.Divider
+        seam.BackgroundTransparency = Theme.current.TransparencyTable.Divider
+        seam.BorderSizePixel = 0
+        seam.LayoutOrder = 1
+        seam.Size = UDim2.new(1, 0, 0, 1)
+        seam.Parent = wrapper
+        card.BackgroundTransparency = 1
+        local cardEdge = card:FindFirstChildOfClass("UIStroke")
+        if cardEdge then cardEdge.Transparency = 1 end
+        combined = childContainer(true)
+        combined.Instance.Name = "InlineControls"
+        combined.Instance.LayoutOrder = 2
+        return combined
+      end
+      function handle:IsExpanded() return expanded end
+      function handle:AddChildren(options)
+        if not card.Parent then return nil end
+        options = options or {}
+        ensureWrapper()
+        if options.AlwaysVisible then
+          inline = inline or childContainer(true, options.Parents)
+          return inline
+        end
+        if folded then return folded end
         local life = branch.lifetime
-        local motion = Motion.new(life,ctx.animations)
-        life:connect(card.Destroying,function() if wrapper.Parent then wrapper:Destroy() end end)
         local arrow = Instance.new("TextButton")
         arrow.Name = "Expand"
         arrow.Text = ""
@@ -193,6 +273,7 @@ local function makeAdder(ctx, parent)
           end
         end
         arrow.ZIndex = 5
+        arrow:SetAttribute("FeedbackSurface", "Card")
         arrow.Parent = card
         local icon = Instance.new("Frame")
         icon.BackgroundTransparency = 1
@@ -201,36 +282,21 @@ local function makeAdder(ctx, parent)
         icon.Parent = arrow
         Assets.createIcon(icon,"exodus.chevron")
         for _,child in ipairs(card:GetChildren()) do
-          if child.Name == "Title" or child.Name == "Description" or child.Name == "Click" or child.Name == "Button" or child.Name == "OpenColor" or child.Name == "Rail" or child.Name == "Bar" or child.Name == "Content" or child.Name == "Stars" then
+          if child.Name == "Title" or child.Name == "Description" or child.Name == "Click" or child.Name == "Button" or child.Name == "OpenColor" or child.Name == "Rail" or child.Name == "Bar" or child.Name == "Content" or child.Name == "Stars" or (child.Name == "Segments" and handle.Kind == "RateSelector") then
             child.Position += UDim2.fromOffset(36,0)
             child.Size -= UDim2.fromOffset(36,0)
           end
         end
-        local body = makeContainer(wrapper,ctx.animations)
-        body.Name = "Children"
-        body.Visible = false
-        local indent = Instance.new("UIPadding")
-        indent.PaddingLeft = UDim.new(0,18)
-        indent.PaddingRight = UDim.new(0,18)
-        indent.PaddingTop = UDim.new(0,1)
-        indent.PaddingBottom = UDim.new(0,1)
-        indent.Parent = body
-        children = makeAdder(branch,body)
-        children.Instance = body
-        local destroy = handle.Destroy
-        function handle:Destroy()
-          life:destroy()
-          destroy(self)
-          wrapper:Destroy()
-        end
-        function handle:SetVisible(show) wrapper.Visible = show ~= false end
+        folded = childContainer(false)
         function handle:SetExpanded(show)
-          expanded = show == true
-          motion:to(icon,{Rotation=expanded and 180 or 0})
-          Motion.reveal(motion,body,expanded)
+          show = show == true
+          if expanded == show then return end
+          expanded = show
+          motion:to(icon, { Rotation = expanded and 180 or 0 })
+          Motion.reveal(motion, folded.Instance, expanded)
         end
         life:connect(arrow.Activated,function() handle:SetExpanded(not expanded) end)
-        return children
+        return folded
       end
       return handle
     end
@@ -281,7 +347,7 @@ function Tab.createGroup(ctx, parent, config)
   local groupStroke = stroke(group)
   ctx.paints[1] = function()
     group.BackgroundColor3 = Theme.current.Surface
-    groupStroke.Color = Theme.borderColor(Theme.current.Surface)
+    groupStroke.Color = Theme.current.Outline
   end
   local groupPadding = Instance.new("UIPadding")
   groupPadding.PaddingTop = UDim.new(0, 10)
@@ -295,7 +361,7 @@ function Tab.createGroup(ctx, parent, config)
     title.Name = "Title"
     title.BackgroundTransparency = 1
     title.Text = config.Title
-    title.TextColor3 = theme.Text
+    title.TextColor3 = Spec.textColor(title, theme.Text)
     title.Font = Enum.Font.GothamMedium
     title.TextSize = 12
     title.TextXAlignment = Enum.TextXAlignment.Left
@@ -320,13 +386,16 @@ function Tab.createGroup(ctx, parent, config)
     click.Text = ""
     click.Size = UDim2.fromScale(1, 1)
     click.Name = "Collapse"
-    click.TextColor3 = theme.Icon
+    click.TextColor3 = Spec.textColor(click, theme.Icon)
     click.TextXAlignment = Enum.TextXAlignment.Right
     click.Text = config.Collapsed and "+" or "−"
+    click:SetAttribute("FeedbackSurface", "Card")
     click.Parent = title
     ctx.lifetime:connect(click.Activated, function() groupHandle:SetCollapsed(not collapsed) end)
     groupHandle:SetCollapsed(config.Collapsed == true)
   end
+  function groupHandle:SetTextColor(color, role) Spec.setTextColor(group, color, role) end
+  if config.TextColor then groupHandle:SetTextColor(config.TextColor) end
   function groupHandle:SetTitle(text)
     if title then
       title.Text = text or ""
@@ -355,7 +424,7 @@ function Tab.createSection(ctx, parent, titleText)
   heading.Name = "Heading"
   heading.BackgroundTransparency = 1
   heading.Text = titleText or ""
-  heading.TextColor3 = theme.TextMuted
+  heading.TextColor3 = Spec.textColor(heading, theme.TextMuted)
   heading.TextTransparency = theme.TransparencyTable.SectionText
   heading.Font = Enum.Font.GothamBold
   heading.TextSize = Spec.SECTION_TEXT_SIZE
@@ -373,7 +442,7 @@ function Tab.createSection(ctx, parent, titleText)
   bar.Size = UDim2.fromOffset(2,11)
   bar.Parent = heading
   ctx.paints[1] = function()
-    heading.TextColor3 = Theme.current.TextMuted
+    heading.TextColor3 = Spec.textColor(heading, Theme.current.TextMuted)
     bar.BackgroundColor3 = Theme.current.SectionAccent
     heading.TextTransparency = Theme.current.TransparencyTable.SectionText
   end
@@ -388,6 +457,7 @@ function Tab.createSection(ctx, parent, titleText)
     Motion.reveal(sectionMotion,container,not collapsed)
   end
   function sectionHandle:IsCollapsed() return collapsed end
+  function sectionHandle:SetTextColor(color, role) Spec.setTextColor(section, color, role) end
   function sectionHandle:SetTitle(text)
     heading.Text = text or ""
   end
@@ -438,13 +508,13 @@ function Tab.create(ctx, pageParent, navButton, config)
     label.Font = font
     label.TextSize = size
     local token = name == "PageTitle" and "PageTitle" or "TextMuted"
-    label.TextColor3 = theme[token]
+    label.TextColor3 = Spec.textColor(label, theme[token])
     label.Size = UDim2.new(1,0,0,size+4)
     label.TextWrapped = true
     label.AutomaticSize = Enum.AutomaticSize.Y
     label.Parent = page
     local function paint()
-      label.TextColor3 = theme[token]
+      label.TextColor3 = Spec.textColor(label, theme[token])
       if name == "PageDescription" then label.TextTransparency = theme.TransparencyTable.PageDescription end
     end
     ctx.paints[1] = paint
@@ -457,6 +527,13 @@ function Tab.create(ctx, pageParent, navButton, config)
   end
   local tab = {}
   tab.Instance = page
+  function tab:SetTextColor(color, role)
+    Spec.setTextColor(page, color, role)
+    Spec.setTextColor(navButton, color, role)
+  end
+  if config.TextColor then tab:SetTextColor(config.TextColor) end
+  if config.TitleColor then tab:SetTextColor(config.TitleColor, "PageTitle") end
+  if config.DescriptionColor then tab:SetTextColor(config.DescriptionColor, "PageDescription") end
   tab.NavButton = navButton
   tab.Title = config.Title or "Tab"
   local destroyed = false

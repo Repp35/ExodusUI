@@ -21,6 +21,7 @@ local Overlay = require(script.Parent.overlay)
 
 local Scope = require(script.Parent.Parent.core.scope)
 local Motion = require(script.Parent.Parent.core.motion)
+local Controls = require(script.Parent.controls)
 
 local WindowModule = {}
 
@@ -32,12 +33,7 @@ local function corner(parent, radius)
 end
 
 local function stroke(parent, color)
-  local s = Instance.new("UIStroke")
-  s.Color = color or Theme.borderColor(Theme.current.Panel)
-  s.Thickness = 1
-  s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-  s.Parent = parent
-  return s
+  return Motion.outline(parent, color or Theme.current.Outline)
 end
 
 function WindowModule.create(lib, config)
@@ -61,17 +57,7 @@ function WindowModule.create(lib, config)
   local lifetime = Lifetime.new()
   local motion = Motion.new(lifetime, config.Animations)
   local selectedFont = config.Font or lib._defaultFont
-  local function applyFont(object)
-    if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
-      local role = object:GetAttribute("ExodusFontRole")
-      if not role then
-        role = (object.Font == Enum.Font.GothamBold) and "strong"
-          or (object.Font == Enum.Font.GothamMedium and "label" or "body")
-        object:SetAttribute("ExodusFontRole", role)
-      end
-      Spec.applyFont(object, selectedFont, role)
-    end
-  end
+  local function applyFont(object) Spec.applyTextRole(object, selectedFont) end
   local size = config.Size or UDim2.fromOffset(Spec.PANEL_W, Spec.PANEL_H)
   if typeof(size) ~= "UDim2" then
     size = UDim2.fromOffset(Spec.PANEL_W, Spec.PANEL_H)
@@ -97,9 +83,10 @@ function WindowModule.create(lib, config)
     gui.Parent = player:WaitForChild("PlayerGui")
   end
   lifetime:connect(gui.DescendantAdded, applyFont)
+  lifetime:connect(gui.DescendantAdded, Spec.refreshTextColor)
   lifetime:connect(gui.DescendantAdded,function(object) Motion.feedback(object,motion,theme) end)
 
-  local panel = Instance.new("Frame")
+  local panel = Instance.new(config.Animations == false and "Frame" or "CanvasGroup")
   panel.Name = "Panel"
   panel.BackgroundColor3 = theme.Panel
   panel.BackgroundTransparency = theme.TransparencyTable.Panel or 0.03
@@ -107,7 +94,7 @@ function WindowModule.create(lib, config)
   panel.AnchorPoint = Vector2.new(0.5, 0.5)
   panel.Position = UDim2.fromScale(0.5, 0.5)
   panel.Size = size
-  panel.Visible = config.Visible ~= false
+  panel.Visible = config.Visible == true
   panel.Parent = gui
   corner(panel, theme.RadiusTable.Panel or 14)
   local panelStroke = stroke(panel)
@@ -152,7 +139,7 @@ function WindowModule.create(lib, config)
   titleLabel.BackgroundTransparency = 1
   titleLabel.Text = config.Title
   titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
-  titleLabel.TextColor3 = theme.Text
+  titleLabel.TextColor3 = Spec.textColor(titleLabel, theme.Text)
   titleLabel.Font = Enum.Font.GothamBold
   titleLabel.TextSize = Spec.TITLE_TEXT_SIZE
   titleLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -166,7 +153,7 @@ function WindowModule.create(lib, config)
     subtitleLabel.BackgroundTransparency = 1
     subtitleLabel.Text = config.SubTitle
     subtitleLabel.TextTruncate = Enum.TextTruncate.AtEnd
-    subtitleLabel.TextColor3 = theme.TextMuted
+    subtitleLabel.TextColor3 = Spec.textColor(subtitleLabel, theme.TextMuted)
     subtitleLabel.TextTransparency = theme.TransparencyTable.SecondaryText or 0.4
     subtitleLabel.Font = Enum.Font.Gotham
     subtitleLabel.TextSize = 11
@@ -204,7 +191,7 @@ function WindowModule.create(lib, config)
   navPadding.Parent = nav
 
   -- Pages (direita)
-  local pages = Instance.new("Frame")
+  local pages = Instance.new(config.Animations == false and "Frame" or "CanvasGroup")
   pages.Name = "Pages"
   pages.BackgroundTransparency = 1
   pages.Position = UDim2.new(0, tabWidth, 0, Spec.TITLE_H)
@@ -231,21 +218,29 @@ function WindowModule.create(lib, config)
   footerPadding.PaddingRight = UDim.new(0, 12)
   footerPadding.Parent = footer
 
-  -- Botao de reabrir o menu (flutuante, oculto ate minimizar).
+  -- Lançador flutuante, visível com a janela minimizada.
+  local launcher = Instance.new(config.Animations == false and "Frame" or "CanvasGroup")
+  launcher.Name = "Launcher"
+  launcher.BackgroundTransparency = 1
+  launcher.BorderSizePixel = 0
+  launcher.AnchorPoint = Vector2.new(0, 1)
+  launcher.Position = UDim2.new(0, 16, 1, -16)
+  launcher.Size = UDim2.fromOffset(48, 48)
+  launcher.Visible = false
+  launcher.ZIndex = 11
+  launcher.Parent = gui
   local reopen = Instance.new("TextButton")
   reopen.Name = "Reopen"
   reopen.BackgroundColor3 = theme.FloatingButton
   reopen.BackgroundTransparency = theme.TransparencyTable.FloatingButton or 0.1
   reopen.BorderSizePixel = 0
   reopen.Text = ""
-  reopen.TextColor3 = theme.Text
+  reopen.TextColor3 = Spec.textColor(reopen, theme.Text)
   reopen.Font = Enum.Font.GothamMedium
   reopen.TextSize = 13
-  reopen.AnchorPoint = Vector2.new(0, 1)
-  reopen.Position = UDim2.new(0, 16, 1, -16)
-  reopen.Size = UDim2.fromOffset(46, 46)
-  reopen.Visible = false
-  reopen.Parent = gui
+  reopen.Position = UDim2.fromOffset(1, 1)
+  reopen.Size = UDim2.new(1, -2, 1, -2)
+  reopen.Parent = launcher
   local reopenLogo = Instance.new("Frame")
   reopenLogo.Size = UDim2.fromOffset(26,26)
   reopenLogo.Position = UDim2.fromOffset(10,10)
@@ -338,24 +333,30 @@ function WindowModule.create(lib, config)
         end
       end
     end
-    panelStroke.Color = Theme.borderColor(t.Panel)
+    panelStroke.Color = t.Outline
     titleBar.BackgroundColor3 = t.TitleBar
     titleBarBottom.BackgroundColor3 = t.TitleBar
     titleLine.BackgroundColor3 = t.TitleBarLine
-    titleLabel.TextColor3 = t.Text
+    titleLabel.TextColor3 = Spec.textColor(titleLabel, t.Text)
     if subtitleLabel then
-      subtitleLabel.TextColor3 = t.TextMuted
+      subtitleLabel.TextColor3 = Spec.textColor(subtitleLabel, t.TextMuted)
       subtitleLabel.TextTransparency = t.TransparencyTable.SecondaryText
     end
     nav.ScrollBarImageColor3 = t.Scrollbar
     reopen.BackgroundColor3 = t.FloatingButton
-    reopen.TextColor3 = t.Text
-    reopenStroke.Color = Theme.borderColor(t.FloatingButton)
+    reopen.TextColor3 = Spec.textColor(reopen, t.Text)
+    reopenStroke.Color = t.Outline
     for _, paint in pairs(window._paints) do
       pcall(paint)
     end
   end
   window._applyTheme = applyTheme
+  function window:SetTextColor(color, role)
+    Spec.setTextColor(gui, color, role)
+  end
+  if config.TextColor then window:SetTextColor(config.TextColor) end
+  if config.TitleColor then Spec.setTextColor(titleLabel, config.TitleColor) end
+  if config.DescriptionColor and subtitleLabel then Spec.setTextColor(subtitleLabel, config.DescriptionColor) end
 
   local divider = Instance.new("Frame")
   divider.Name = "FooterLine"
@@ -373,8 +374,10 @@ function WindowModule.create(lib, config)
   rail.Position = UDim2.fromOffset(5,Spec.TITLE_H+5)
   rail.Size = UDim2.new(0,tabWidth-10,1,-Spec.TITLE_H-Spec.FOOTER_H-10)
   rail.ZIndex = 1
+  rail.ClipsDescendants = true
   rail.Parent = panel
   nav.ZIndex = 2
+  corner(nav,12)
   corner(rail,12)
   local function headerAction(name,image,offset,callback)
     local action = Instance.new("TextButton")
@@ -405,7 +408,7 @@ function WindowModule.create(lib, config)
   local minimize = headerAction("Minimize","exodus.minimize",0,function() window:Hide() end)
   local shortcuts = {}
   for index,key in ipairs({"Config","Info"}) do
-    local shortcut = headerAction(key,key == "Config" and "exodus.adjust" or "exodus.information",index*37,function()
+    local shortcut = headerAction(key,key == "Config" and "exodus.adjust" or "exodus.document",index*37,function()
       for _,tab in ipairs(window._tabs) do
         if tab.NavButton.Visible and tab.Header == key then
           tab:Select()
@@ -448,7 +451,7 @@ function WindowModule.create(lib, config)
     button.BackgroundTransparency = theme.TransparencyTable[token]
     button.BorderSizePixel = 0
     button.Text = buttonConfig.Title or tostring(id)
-    button.TextColor3 = theme.Text
+    button.TextColor3 = Spec.textColor(button, theme.Text)
     button.Font = Enum.Font.GothamBold
     button.TextSize = 12
     button.Size = UDim2.fromOffset(120,30)
@@ -498,6 +501,7 @@ function WindowModule.create(lib, config)
     function footerButton:SetEnabled(enabled)
       footerButton._enabled = enabled ~= false
       button.Active = footerButton._enabled
+      button.Interactable = footerButton._enabled
       button.AutoButtonColor = enabled ~= false
     end
     function footerButton:Destroy()
@@ -527,8 +531,8 @@ function WindowModule.create(lib, config)
       button.BackgroundTransparency = t.TransparencyTable[token]
       button:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, t.RadiusTable.HeaderButton)
       button.BackgroundColor3 = t[token]
-      button.TextColor3 = t.Text
-      buttonStroke.Color = Theme.borderColor(t[token])
+      button.TextColor3 = Spec.textColor(button, t.Text)
+      buttonStroke.Color = t.Outline
     end
     window._footerButtons[#window._footerButtons + 1] = footerButton
     window._footerButtonsById[id] = footerButton
@@ -552,7 +556,7 @@ function WindowModule.create(lib, config)
   overflowButton.BackgroundColor3 = theme.HeaderButton
   overflowButton.BorderSizePixel = 0
   overflowButton.Text = "..."
-  overflowButton.TextColor3 = theme.Text
+  overflowButton.TextColor3 = Spec.textColor(overflowButton, theme.Text)
   overflowButton.Font = Enum.Font.GothamBold
   overflowButton.TextSize = 14
   overflowButton.Size = UDim2.new(0, 40, 0, 30)
@@ -561,6 +565,7 @@ function WindowModule.create(lib, config)
   overflowButton.Parent = footer
   corner(overflowButton, theme.RadiusTable.HeaderButton or 9)
   window._overflowButton = overflowButton
+  stroke(overflowButton)
   local overflowMenu
   lifetime:connect(overflowButton.Activated, function()
     if overflowMenu then
@@ -598,7 +603,7 @@ function WindowModule.create(lib, config)
         item.BackgroundColor3 = Theme.current.DropdownOption
         item.BorderSizePixel = 0
         item.Text = footerButton.Title
-        item.TextColor3 = Theme.current.Text
+        item.TextColor3 = Spec.textColor(item, Theme.current.Text)
         item.Font = Enum.Font.Gotham
         item.TextSize = 12
         item.TextXAlignment = Enum.TextXAlignment.Left
@@ -627,26 +632,47 @@ function WindowModule.create(lib, config)
     local height = size.Y.Scale * viewport.Y + size.Y.Offset
     targetScale = math.min(1, math.max(0.1, (viewport.X - 24) / math.max(width, 1)),
       math.max(0.1, (viewport.Y - 24) / math.max(height, 1)))
-    motion:to(scale,{Scale=targetScale},.1)
-    if window._minimized then panel.Visible = false end
+    if not window._minimized then motion:to(scale, { Scale = targetScale }) end
   end
   lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"), fit)
   fit()
   function window:Show()
-    if window._destroyed then return end
-    scale.Scale = targetScale * 0.97
-    motion:to(scale, { Scale = targetScale }, 0.18)
+    if window._destroyed or window._closing then return end
     window._minimized = false
+    panel.Interactable = true
+    if not panel.Visible then
+      scale.Scale = targetScale * 0.96
+      if panel:IsA("CanvasGroup") then panel.GroupTransparency = 1 end
+    end
     panel.Visible = true
-    reopen.Visible = false
+    if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 0 }, Motion.Duration.Surface) end
+    motion:to(scale, { Scale = targetScale }, Motion.Duration.Surface)
+    reopen.Interactable = false
+    Motion.reveal(motion, launcher, false)
   end
   function window:Hide()
-    if window._destroyed then return end
+    if window._destroyed or window._closing then return end
     window._minimized = true
-    motion:to(scale,{Scale=targetScale*.94},.13,function()
-      if window._minimized then panel.Visible = false end
+    panel.Interactable = false
+    if panel.Visible then
+      if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 1 }, Motion.Duration.Surface) end
+      motion:to(scale, { Scale = targetScale * 0.96 }, Motion.Duration.Surface, function()
+        if window._minimized then panel.Visible = false end
+      end)
+    end
+    reopen.Interactable = true
+    Motion.reveal(motion, launcher, true)
+  end
+  function window:Close()
+    if window._destroyed or window._closing then return end
+    window._closing = true
+    panel.Interactable = false
+    launcher.Interactable = false
+    if not panel.Visible then window:Destroy() return end
+    if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 1 }, Motion.Duration.Surface) end
+    motion:to(scale, { Scale = targetScale * 0.96 }, Motion.Duration.Surface, function()
+      window:Destroy()
     end)
-    reopen.Visible = true
   end
   function window:Toggle()
     if not window._minimized then
@@ -658,8 +684,24 @@ function WindowModule.create(lib, config)
 
   if panel.Visible then window:Show() else window:Hide() end
 
+  local launcherStart, launcherAbsolute, launcherDragged
+  Controls.drag(lifetime, reopen, function(event)
+    launcherStart = event.Position
+    launcherAbsolute = launcher.AbsolutePosition
+    launcherDragged = false
+    return not Overlay.busy()
+  end, function(event)
+    local dx, dy = event.Position.X - launcherStart.X, event.Position.Y - launcherStart.Y
+    if not launcherDragged and dx * dx + dy * dy < 36 then return end
+    launcherDragged = true
+    local viewport = gui.AbsoluteSize
+    local x = math.clamp(launcherAbsolute.X + dx, 0, math.max(0, viewport.X - 48))
+    local y = math.clamp(launcherAbsolute.Y + dy, 0, math.max(0, viewport.Y - 48))
+    launcher.Position = UDim2.fromOffset(x, y + 48)
+  end)
   lifetime:connect(reopen.Activated, function()
-    window:Show()
+    if not launcherDragged and not Overlay.busy() then window:Show() end
+    launcherDragged = false
   end)
 
   -- Arrastar pela title bar.
@@ -736,7 +778,7 @@ function WindowModule.create(lib, config)
     navLabel.BackgroundTransparency = 1
     navLabel.Text = tabConfig.Title or "Tab"
     navLabel.TextTruncate = Enum.TextTruncate.AtEnd
-    navLabel.TextColor3 = theme.Text
+    navLabel.TextColor3 = Spec.textColor(navLabel, theme.Text)
     navLabel.Font = Enum.Font.GothamMedium
     navLabel.TextSize = 12
     navLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -750,8 +792,8 @@ function WindowModule.create(lib, config)
     tab._paint = function()
       local t = Theme.current
       motion:to(navButton, { BackgroundColor3 = window._selectedTab == tab and t.HeaderButtonActive or t.PageButton })
-      navLabel.TextColor3 = t.Text
-      navButtonStroke.Color = Theme.borderColor(t.PageButton)
+      navLabel.TextColor3 = Spec.textColor(navLabel, t.Text)
+      navButtonStroke.Color = t.Outline
     end
     local navCtx = Scope.attach(ctx, navButton)
     window._paints[tab._paint] = tab._paint
@@ -759,7 +801,7 @@ function WindowModule.create(lib, config)
     navCtx.lifetime:connect(navButton.Activated, function()
       window:SelectTab(tab)
     end)
-    if #window._tabs == 1 then
+    if not window._selectedTab then
       window:SelectTab(tab)
     end
     return tab
@@ -775,7 +817,11 @@ function WindowModule.create(lib, config)
     local previous = window._selectedTab
     window._selectedTab = tab
     tab.Instance.Position = UDim2.fromOffset(0,8)
-    motion:to(tab.Instance,{Position=UDim2.fromOffset(0,0)},.17)
+    motion:to(tab.Instance, { Position = UDim2.fromOffset(0, 0) }, Motion.Duration.Surface)
+    if pages:IsA("CanvasGroup") then
+      pages.GroupTransparency = 0.75
+      motion:to(pages, { GroupTransparency = 0 }, Motion.Duration.Surface)
+    end
     for _, other in ipairs(window._tabs) do
       other.Instance.Visible = other == tab
       if other == previous or other == tab then other._paint() end
@@ -855,7 +901,23 @@ function WindowModule.create(lib, config)
   end
 
   function window:Dialog(dialogConfig)
-    return Overlay.dialog(lifetime, dialogConfig, lib._lifetime, selectedFont, config.Animations)
+    dialogConfig = table.clone(dialogConfig or {})
+    dialogConfig.TextColor = dialogConfig.TextColor or gui:GetAttribute("ExodusTextColor")
+    local dialog = Overlay.dialog(lifetime, dialogConfig, lib._lifetime, selectedFont, config.Animations)
+    if not dialog then return nil end
+    if dialog.Body then
+      local dialogCtx = table.clone(ctx)
+      dialogCtx.lifetime = dialog._lifetime
+      dialogCtx.dialog = dialog
+      function dialog:AddSection(title)
+        return TabModule.createSection(dialogCtx, self.Body, title)
+      end
+      function dialog:AddGroup(properties)
+        return TabModule.createGroup(dialogCtx, self.Body, properties)
+      end
+      if type(dialogConfig.Build) == "function" then dialogConfig.Build(dialog) end
+    end
+    return dialog
   end
 
   if lib._windows then

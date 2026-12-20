@@ -25,6 +25,8 @@ local BUILTIN = {
 }
 
 BUILTIN["exodus.emblem"] = { Image = "emblem", Recolorable = true }
+BUILTIN["exodus.lock"] = { Image = "lock", Recolorable = true }
+BUILTIN["exodus.document"] = { Image = "document", Recolorable = true }
 BUILTIN["exodus.adjust"] = { Image = "adjust", Recolorable = true }
 BUILTIN["exodus.globe"] = { Image = "globe", Recolorable = true }
 for name, entry in pairs(BUILTIN) do
@@ -131,7 +133,7 @@ function Assets.createIcon(parent, icon, properties)
     return vector
   end
   local image = Assets.resolveImage(icon)
-  if entry and entry.Builtin and (not image or builtinName == "globe" or builtinName == "emblem" or builtinName == "adjust" or string.sub(image,1,11) == "rbxasset://") then
+  if entry and entry.Builtin and (not image or builtinName == "globe" or builtinName == "emblem" or builtinName == "adjust" or builtinName == "lock" or builtinName == "document" or string.sub(image,1,11) == "rbxasset://") then
     local vector = Instance.new("Frame")
     vector.BackgroundTransparency = 1
     vector.Name = "Icon"
@@ -164,6 +166,14 @@ function Assets.createIcon(parent, icon, properties)
       line(.21,.65,.11,.48)
       line(.79,.65,.11,.48)
       line(.5,.86,.66,.11)
+    elseif builtinName == "lock" then
+      line(.5,.34,.43,.55,0,true)
+      line(.5,.64,.68,.48)
+    elseif builtinName == "document" then
+      line(.5,.5,.68,.88,0,true)
+      line(.5,.38,.4,.08)
+      line(.5,.54,.4,.08)
+      line(.44,.7,.28,.08)
     elseif builtinName == "adjust" then
       line(.61,.29,.58,.09)
       line(.39,.71,.58,.09)

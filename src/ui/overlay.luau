@@ -12,20 +12,14 @@ local Motion = require(script.Parent.Parent.core.motion)
 local Overlay = {}
 local activeDialog
 
-local function own(parent, root, font, animations)
+local function own(parent, root, font)
   local lifetime = parent and parent:child() or Lifetime.new()
   lifetime:connect(root.Destroying, function() lifetime:destroy() end)
   lifetime:onDestroy(function() root:Destroy() end)
-  local function apply(object)
-    if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
-      Spec.applyFont(object, font, object.Font == Enum.Font.GothamBold and "strong" or (object.Font == Enum.Font.GothamMedium and "label" or "body"))
-    end
-  end
-  lifetime:connect(root.DescendantAdded, apply)
-  local scale = Instance.new("UIScale")
-  scale.Scale = animations == false and 1 or 0.96
-  scale.Parent = root
-  Motion.new(lifetime, animations):to(scale, { Scale = 1 }, 0.18)
+  lifetime:connect(root.DescendantAdded, function(object)
+    Spec.applyTextRole(object, font)
+    Spec.refreshTextColor(object)
+  end)
   return lifetime
 end
 
@@ -106,7 +100,7 @@ function Overlay.notify(lifetime, config, font)
   local title = config.Title or "ExodusUi"
   local content = config.Content or ""
   local duration = tonumber(config.Duration) or 5
-  local card = Instance.new("Frame")
+  local card = Instance.new(config.Animations == false and "Frame" or "CanvasGroup")
   card.Name = "Notification"
   card.BackgroundColor3 = theme.Notification
   card.BackgroundTransparency = theme.TransparencyTable.Notification or 0.2
@@ -114,19 +108,20 @@ function Overlay.notify(lifetime, config, font)
   card.Size = UDim2.new(1, 0, 0, 64)
   card.AutomaticSize = Enum.AutomaticSize.Y
   card.Parent = root
-  lifetime = own(lifetime, card, font, config.Animations)
+  lifetime = own(lifetime, card, font)
   local corner = Instance.new("UICorner")
   corner.CornerRadius = UDim.new(0, theme.RadiusTable.Notification or 14)
   corner.Parent = card
   local stroke = Instance.new("UIStroke")
   stroke.Color = Theme.borderColor(theme.Notification)
   stroke.Thickness = 1
+  stroke.Transparency = 0.46
   stroke.Parent = card
   local titleLabel = Instance.new("TextLabel")
   titleLabel.Name = "Title"
   titleLabel.BackgroundTransparency = 1
   titleLabel.Text = title
-  titleLabel.TextColor3 = theme.NotificationTitle
+  titleLabel.TextColor3 = config.TitleColor or config.TextColor or theme.NotificationTitle
   titleLabel.Font = Enum.Font.GothamBold
   titleLabel.TextSize = 13
   titleLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -137,7 +132,7 @@ function Overlay.notify(lifetime, config, font)
   contentLabel.Name = "Content"
   contentLabel.BackgroundTransparency = 1
   contentLabel.Text = content
-  contentLabel.TextColor3 = theme.NotificationText
+  contentLabel.TextColor3 = config.ContentColor or config.TextColor or theme.NotificationText
   contentLabel.TextTransparency = theme.TransparencyTable.BodyText
   contentLabel.Font = Enum.Font.Gotham
   contentLabel.TextSize = 12
@@ -166,17 +161,21 @@ function Overlay.notify(lifetime, config, font)
   end
   local destroyed = false
   local motion = Motion.new(lifetime,config.Animations)
+  card.Visible = false
+  Motion.reveal(motion, card, true)
   local function close()
     if destroyed then
       return
     end
     destroyed = true
-    motion:to(card:FindFirstChildOfClass("UIScale"),{Scale=.94},.12,function() lifetime:destroy() end)
+    card.Interactable = false
+    if card:IsA("CanvasGroup") then motion:to(card, { GroupTransparency = 1 }, Motion.Duration.Surface) end
+    motion:to(card:FindFirstChild("Reveal"), { Scale = 0.96 }, Motion.Duration.Surface, function() lifetime:destroy() end)
   end
   Theme.blur(card,lifetime)
   stroke.Color = Color3.new(1,1,1)
   local gradient = Instance.new("UIGradient")
-  gradient.Color = Theme.borderGradient(theme.Notification,1,true)
+  gradient.Color = ColorSequence.new(theme.Outline, Theme.borderColor(theme.Notification, true))
   gradient.Rotation = 20
   gradient.Parent = stroke
   titleLabel.Size = UDim2.new(1,config.Icon and -74 or -50,0,18)
@@ -186,7 +185,7 @@ function Overlay.notify(lifetime, config, font)
   dismiss.BackgroundTransparency = 1
   dismiss.Text = "×"
   dismiss.TextSize = 20
-  dismiss.TextColor3 = theme.Text
+  dismiss.TextColor3 = Spec.textColor(dismiss, theme.Text)
   dismiss.Size = UDim2.fromOffset(28,28)
   dismiss.Position = UDim2.new(1,-32,0,3)
   dismiss.Parent = card
@@ -200,7 +199,7 @@ function Overlay.notify(lifetime, config, font)
     line.Position = UDim2.new(0,12,1,-5)
     line.Size = UDim2.new(1,-24,0,2)
     line.Parent = card
-    if motion.Enabled then motion:to(line,{Size=UDim2.fromOffset(0,2)},duration) end
+    if motion.Enabled then motion:to(line, { Size = UDim2.fromOffset(0, 2) }, duration, nil, Enum.EasingStyle.Linear) end
     local ok = pcall(function()
       lifetime:delay(duration, close)
     end)
@@ -208,7 +207,11 @@ function Overlay.notify(lifetime, config, font)
       lifetime:onDestroy(close)
     end
   end
-  return { Close = close, Instance = card }
+  local notification = { Close = close, Instance = card }
+  function notification:SetTextColor(color, role) Spec.setTextColor(card, color, role) end
+  function notification:SetTitle(text) Motion.text(motion, titleLabel, text or "", 0) end
+  function notification:SetText(text) Motion.text(motion, contentLabel, text or "", theme.TransparencyTable.BodyText) end
+  return notification
 end
 
 -- Dialog modal. Buttons = { { Title, Callback } }.
@@ -219,8 +222,15 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     return nil
   end
   local theme = Theme.current
-  if activeDialog then activeDialog:Close(true) end
-  local height = config.Height or 180
+  local parentDialog = config._ParentDialog
+  if parentDialog then
+    if parentDialog ~= activeDialog then return nil end
+    parentDialog.Holder.Interactable = false
+  else
+    while activeDialog do activeDialog:Close(true) end
+  end
+  local width = math.clamp(tonumber(config.Width) or 360, 280, 800)
+  local height = math.clamp(tonumber(config.Height) or (config.Build and 400 or 180), 160, 800)
   local holder = Instance.new("Frame")
   holder.Name = "DialogHolder"
   holder.BackgroundColor3 = theme.DialogHolder
@@ -228,9 +238,9 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   holder.BorderSizePixel = 0
   holder.Size = UDim2.fromScale(1, 1)
   holder.Active = true
-  holder.ZIndex = 20
+  holder.ZIndex = parentDialog and parentDialog.Holder.ZIndex + 1 or 20
   holder.Parent = gui
-  lifetime = own(lifetime, holder, font, false)
+  lifetime = own(lifetime, holder, font)
   local outside = Instance.new("TextButton")
   outside.Name = "Backdrop"
   outside.Text = ""
@@ -238,7 +248,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   outside.Size = UDim2.fromScale(1,1)
   outside.Selectable = false
   outside.Parent = holder
-  local box = Instance.new("Frame")
+  local box = Instance.new(animations == false and "Frame" or "CanvasGroup")
   box.Active = true
   box.ZIndex = 2
   box.Name = "Dialog"
@@ -247,15 +257,20 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   box.BorderSizePixel = 0
   box.AnchorPoint = Vector2.new(0.5, 0.5)
   box.Position = UDim2.fromScale(0.5, 0.5)
-  box.Size = UDim2.fromOffset(360, height)
+  box.Size = UDim2.fromOffset(width, height)
   box.Parent = holder
   local motion = Motion.new(lifetime, animations)
+  lifetime:connect(box.DescendantAdded, function(object) Motion.feedback(object, motion, theme) end)
+  if box:IsA("CanvasGroup") then
+    box.GroupTransparency = 1
+    motion:to(box, { GroupTransparency = 0 }, Motion.Duration.Surface)
+  end
   local scale = Instance.new("UIScale")
   scale.Parent = box
   local function fit()
     local size = gui.AbsoluteSize
-    local goal = math.clamp(math.min((size.X-20)/360,(size.Y-20)/height),.1,1)
-    scale.Scale = goal*.94
+    local goal = math.clamp(math.min((size.X-20)/width,(size.Y-20)/height),.1,1)
+    if scale.Scale == 1 then scale.Scale = goal * 0.96 end
     motion:to(scale,{Scale=goal})
   end
   fit()
@@ -265,15 +280,12 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   local corner = Instance.new("UICorner")
   corner.CornerRadius = UDim.new(0, theme.RadiusTable.Card or 10)
   corner.Parent = box
-  local stroke = Instance.new("UIStroke")
-  stroke.Color = Theme.borderColor(theme.Dialog)
-  stroke.Thickness = 1
-  stroke.Parent = box
+  Motion.outline(box, theme.Outline)
   local titleLabel = Instance.new("TextLabel")
   titleLabel.Name = "Title"
   titleLabel.BackgroundTransparency = 1
   titleLabel.Text = config.Title or "Dialog"
-  titleLabel.TextColor3 = theme.Text
+  titleLabel.TextColor3 = config.TitleColor or config.TextColor or theme.Text
   titleLabel.Font = Enum.Font.GothamBold
   titleLabel.TextSize = 15
   titleLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -284,7 +296,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   contentLabel.Name = "Content"
   contentLabel.BackgroundTransparency = 1
   contentLabel.Text = config.Content or ""
-  contentLabel.TextColor3 = theme.TextMuted
+  contentLabel.TextColor3 = config.ContentColor or config.TextColor or theme.TextMuted
   contentLabel.TextTransparency = theme.TransparencyTable.BodyText
   contentLabel.Font = Enum.Font.Gotham
   contentLabel.TextSize = 12
@@ -296,7 +308,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   contentLabel.Parent = box
   local buttons = config.Buttons or { { Title = "OK" } }
   local destroyed = false
-  local dialog = { Instance = box }
+  local dialog = { Instance = box, Holder = holder, _lifetime = lifetime }
   activeDialog = dialog
   local input = game:GetService("UserInputService")
   local focus = input:GetFocusedTextBox()
@@ -306,7 +318,8 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   lifetime:onDestroy(function()
     destroyed = true
     if activeDialog == dialog then
-      activeDialog = nil
+      activeDialog = parentDialog and not parentDialog._lifetime._destroyed and parentDialog or nil
+      if parentDialog and not parentDialog._lifetime._destroyed then parentDialog.Holder.Interactable = true end
       service.SelectedObject = previous
     end
   end)
@@ -314,46 +327,110 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     if immediate then lifetime:destroy() return end
     if destroyed then return end
     destroyed = true
-    motion:to(scale,{Scale=scale.Scale*.94},.1)
-    motion:to(holder,{BackgroundTransparency=1},.1,function() lifetime:destroy() end)
+    box.Interactable = false
+    if box:IsA("CanvasGroup") then motion:to(box, { GroupTransparency = 1 }, Motion.Duration.Surface) end
+    motion:to(scale, { Scale = scale.Scale * 0.96 }, Motion.Duration.Surface)
+    motion:to(holder, { BackgroundTransparency = 1 }, Motion.Duration.Surface, function() lifetime:destroy() end)
   end
   lifetime:connect(outside.Activated,function() dialog:Close() end)
   lifetime:connect(input.InputBegan,function(key)
-    if key.KeyCode == Enum.KeyCode.Escape or key.KeyCode == Enum.KeyCode.ButtonB then dialog:Close() end
+    if dialog == activeDialog and (key.KeyCode == Enum.KeyCode.Escape or key.KeyCode == Enum.KeyCode.ButtonB) then dialog:Close() end
   end)
-  if config.Render then config.Render(box,lifetime,dialog) end
-  if #buttons == 0 then buttons = {{Title="OK"}} end
-  local buttonWidth = math.min(110, math.floor(336/#buttons)-8)
-  local totalWidth = #buttons * buttonWidth + (#buttons - 1) * 8
-  local startX = 360 - totalWidth - 16
-  for index, buttonConfig in ipairs(buttons) do
+  if config.Render then
+    config.Render(box, lifetime, dialog)
+  else
+    local body = Instance.new("ScrollingFrame")
+    body.Name = "DialogBody"
+    body.BackgroundTransparency = 1
+    body.BorderSizePixel = 0
+    body.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    body.CanvasSize = UDim2.new()
+    body.ScrollingDirection = Enum.ScrollingDirection.Y
+    body.ScrollBarThickness = Spec.SCROLLBAR
+    body.ScrollBarImageColor3 = theme.Scrollbar
+    body.Position = UDim2.fromOffset(12, 42)
+    body.Size = UDim2.new(1, -24, 1, -94)
+    body.Parent = box
+    local layout = Instance.new("UIListLayout")
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Padding = UDim.new(0, Spec.CARD_GAP)
+    layout.Parent = body
+    local padding = Instance.new("UIPadding")
+    padding.PaddingLeft = UDim.new(0, 4)
+    padding.PaddingRight = UDim.new(0, 8)
+    padding.PaddingTop = UDim.new(0, 2)
+    padding.PaddingBottom = UDim.new(0, 4)
+    padding.Parent = body
+    contentLabel.Parent = body
+    contentLabel.LayoutOrder = -1
+    contentLabel.Size = UDim2.new(1, 0, 0, 16)
+    contentLabel.AutomaticSize = Enum.AutomaticSize.Y
+    contentLabel.Visible = contentLabel.Text ~= ""
+    dialog.Body = body
+  end
+
+  local actions = Instance.new("ScrollingFrame")
+  actions.Name = "Actions"
+  actions.BackgroundTransparency = 1
+  actions.BorderSizePixel = 0
+  actions.ScrollingDirection = Enum.ScrollingDirection.X
+  actions.AutomaticCanvasSize = Enum.AutomaticSize.X
+  actions.CanvasSize = UDim2.new()
+  actions.ScrollBarThickness = 3
+  actions.ScrollBarImageColor3 = theme.Scrollbar
+  actions.Position = UDim2.new(0, 12, 1, -46)
+  actions.Size = UDim2.new(1, -24, 0, 38)
+  actions.Parent = box
+  local list = Instance.new("UIListLayout")
+  list.FillDirection = Enum.FillDirection.Horizontal
+  list.SortOrder = Enum.SortOrder.LayoutOrder
+  list.Padding = UDim.new(0, 8)
+  list.Parent = actions
+  if #buttons == 0 then buttons = { { Title = "OK" } } end
+  if #buttons * 110 + (#buttons-1)*8 <= width-24 then list.HorizontalAlignment = Enum.HorizontalAlignment.Right end
+  local count = 0
+  function dialog:SetText(text)
+    Motion.text(motion, contentLabel, text or "", theme.TransparencyTable.BodyText)
+    contentLabel.Visible = contentLabel.Text ~= ""
+  end
+  function dialog:SetTitle(text) Motion.text(motion, titleLabel, text or "", 0) end
+  function dialog:SetTextColor(color, role) Spec.setTextColor(box, color, role) end
+  if config.TextColor then dialog:SetTextColor(config.TextColor) end
+  if config.TitleColor then dialog:SetTextColor(config.TitleColor, "Title") end
+  if config.ContentColor then dialog:SetTextColor(config.ContentColor, "Content") end
+  function dialog:AddButton(buttonConfig)
+    if destroyed then return nil end
+    count += 1
     local button = Instance.new("TextButton")
     button.Name = "Button"
-    button.BackgroundColor3 = index == 1 and theme.DialogButtonPrimary or theme.DialogButton
+    local style = buttonConfig.Style or (count == 1 and "primary" or "secondary")
+    button.BackgroundColor3 = style == "danger" and theme.CloseButton
+      or (style == "primary" and theme.DialogButtonPrimary or theme.DialogButton)
     button.BorderSizePixel = 0
+    button.LayoutOrder = count
     button.Text = buttonConfig.Title or "OK"
-    button.TextColor3 = theme.Text
+    button.TextColor3 = buttonConfig.TextColor or config.TextColor or theme.Text
+    button.TextTruncate = Enum.TextTruncate.AtEnd
     button.Font = Enum.Font.GothamMedium
     button.TextSize = 13
-    button.Position = UDim2.fromOffset(startX + (index - 1) * (buttonWidth + 8), height-48)
-    button.Size = UDim2.fromOffset(buttonWidth, 32)
-    button.Parent = box
-    Motion.feedback(button,motion,theme)
-    if index == 1 and (previous or input.GamepadEnabled) then service.SelectedObject = button end
-    local buttonCorner = Instance.new("UICorner")
-    buttonCorner.CornerRadius = UDim.new(0, theme.RadiusTable.Control or 8)
-    buttonCorner.Parent = button
-    if lifetime then
-      lifetime:connect(button.Activated, function()
-        if destroyed or (buttonConfig.Validate and not buttonConfig.Validate()) then return end
-        local callback = buttonConfig.Callback
-        dialog:Close()
-        if type(callback) == "function" then
-          pcall(callback)
-        end
-      end)
-    end
+    button.Size = UDim2.fromOffset(110, 32)
+    local radius = Instance.new("UICorner")
+    radius.CornerRadius = UDim.new(0, theme.RadiusTable.Control)
+    radius.Parent = button
+    Motion.outline(button, theme.Outline)
+    button.Parent = actions
+    if buttonConfig.TextColor then Spec.setTextColor(button, buttonConfig.TextColor) end
+    if count == 1 and (previous or input.GamepadEnabled) then service.SelectedObject = button end
+    if count * 110 + (count-1)*8 > width-24 then list.HorizontalAlignment = Enum.HorizontalAlignment.Left end
+    lifetime:connect(button.Activated, function()
+      if activeDialog ~= dialog or destroyed then return end
+      if buttonConfig.Validate and not buttonConfig.Validate() then return end
+      if not buttonConfig.KeepOpen then dialog:Close() end
+      if type(buttonConfig.Callback) == "function" then pcall(buttonConfig.Callback, dialog) end
+    end)
+    return button
   end
+  for _, buttonConfig in ipairs(buttons) do dialog:AddButton(buttonConfig) end
   if lifetime then
     lifetime:onDestroy(function()
       dialog:Close()
@@ -363,5 +440,6 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
 end
 
 function Overlay.busy() return activeDialog ~= nil end
+function Overlay.canInteract(dialog) return activeDialog == dialog end
 
 return Overlay

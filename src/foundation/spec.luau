@@ -130,4 +130,40 @@ function Spec.applyFont(object, font, role)
   end
 end
 
+function Spec.applyTextRole(object, font)
+  if not (object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox")) then return end
+  local role = object:GetAttribute("ExodusFontRole")
+  if not role then
+    role = object.Font == Enum.Font.GothamBold and "strong"
+      or (object.Font == Enum.Font.GothamMedium and "label" or "body")
+    object:SetAttribute("ExodusFontRole", role)
+  end
+  Spec.applyFont(object, font, role)
+end
+
+function Spec.textColor(object, defaultColor)
+  local node = object
+  local role = "ExodusTextColor_" .. object.Name:gsub("[^%w_]", "_")
+  while node do
+    local color = node:GetAttribute(role) or node:GetAttribute("ExodusTextColor")
+    if typeof(color) == "Color3" then return color end
+    node = node.Parent
+  end
+  return defaultColor
+end
+
+function Spec.refreshTextColor(object)
+  if object:IsA("TextLabel") or object:IsA("TextBox") or object:IsA("TextButton") then
+    object.TextColor3 = Spec.textColor(object, object.TextColor3)
+  end
+end
+
+function Spec.setTextColor(root, color, role)
+  if typeof(color) ~= "Color3" then return end
+  if role ~= nil and (type(role) ~= "string" or not role:match("^[%w_]+$")) then return end
+  root:SetAttribute(role and ("ExodusTextColor_" .. role) or "ExodusTextColor", color)
+  Spec.refreshTextColor(root)
+  for _, object in ipairs(root:GetDescendants()) do Spec.refreshTextColor(object) end
+end
+
 return Spec

@@ -51,7 +51,7 @@ Font = {new=function(family,weight) return {_type="Font",Family=family,Weight=we
 local methods = {}
 local all = {}
 local signals = {Destroying=true,DescendantAdded=true,Activated=true,InputBegan=true,
-  InputChanged=true,InputEnded=true,Focused=true,FocusLost=true,MouseButton1Click=true,MouseEnter=true,MouseLeave=true}
+  InputChanged=true,InputEnded=true,SelectionGained=true,SelectionLost=true,Focused=true,FocusLost=true,MouseButton1Click=true,MouseEnter=true,MouseLeave=true}
 Instance = {}
 function Instance.new(class)
   if class == "UIBlur" then error("Unsupported") end
@@ -142,15 +142,21 @@ function Color3.new(...)
   return c
 end
 local root=Instance.new("Folder")
-local input={InputBegan=signal(),InputEnded=signal(),InputChanged=signal(),GetFocusedTextBox=function() return nil end}
+local input={InputBegan=signal(),InputEnded=signal(),InputChanged=signal(),WindowFocusReleased=signal(),GetFocusedTextBox=function() return nil end}
+local deferTweens = false
+local pendingTweens = {}
 local services={CoreGui=root,UserInputService=input,GuiService={},Players={LocalPlayer=nil},
   TweenService={Create=function(_,object,_,properties)
     local tween={Completed=signal()}
-    function tween:Cancel() end
+    function tween:Cancel() pendingTweens[self] = nil end
     function tween:Destroy() end
-    function tween:Play()
+    function tween:Finish()
+      pendingTweens[self] = nil
       for key,value in pairs(properties) do object[key]=value end
       self.Completed:Fire()
+    end
+    function tween:Play()
+      if deferTweens then pendingTweens[self] = true else self:Finish() end
     end
     return tween
   end}}
@@ -224,7 +230,7 @@ assert(clicks==0,"disabled button")
 local mini=window:AddMini("mini",{Title="Mini"})
 assert(mini.Instance.Visible==false,"mini starts hidden")
 window:Hide()
-assert(window.Gui:FindFirstChild("Reopen").Visible,"reopen")
+assert(window.Gui:FindFirstChild("Launcher").Visible,"reopen")
 window:Show()
 local footer=window:AddFooterButton({Id="custom",Title="Custom",Callback=function() clicks+=1 end})
 footer:SetEnabled(false)
@@ -305,6 +311,9 @@ local demoUi = loadLibrary()
 demo(demoUi)
 local win = demoUi._windows[1]
 local opts = demoUi.Options
+assert(not win.Instance.Visible and win.Gui:FindFirstChild("Launcher").Visible)
+win.Gui:FindFirstChild("Launcher"):FindFirstChild("Reopen").Activated:Fire()
+assert(win.Instance.Visible)
 local function find(parent,name,text)
   for _,obj in ipairs(parent:GetDescendants()) do
     if obj.Name == name and (not text or obj.Text == text) then return obj end
@@ -321,6 +330,20 @@ local description = control("AutoFarm","Description")
 assert(heading.TextColor3.B > heading.TextColor3.R and heading.TextTransparency > 0)
 assert(description.TextColor3.B > description.TextColor3.R and description.TextTransparency > heading.TextTransparency)
 assert(opts.WalkSpeed.Value == 32 and #win._tabs == 4)
+assert(opts.InlineColor.Instance.Parent.Name == "InlineControls")
+click(control("InlineColor", "OpenColor"))
+click(find(find(root, "Dialog"), "Button", "Cancelar"))
+assert(not opts.AutoFarm.Value)
+local card = opts.AutoFarm.Instance
+local clickArea = control("AutoFarm", "Click")
+local border = card.Parent:FindFirstChildOfClass("UIStroke")
+assert(border and not clickArea:FindFirstChildOfClass("UIStroke"))
+local press = {UserInputType=Enum.UserInputType.MouseButton1}
+local resting = border.Transparency
+clickArea.InputBegan:Fire(press)
+assert(border.Transparency < resting, "press uses the visible rounded surface stroke")
+clickArea.InputEnded:Fire(press)
+assert(border.Transparency == resting)
 click(control("AutoFarm","Expand"))
 assert(opts.AutoFarm:IsExpanded() and not opts.AutoFarm.Value)
 click(control("Nested","Click"))
@@ -341,6 +364,12 @@ local drag={UserInputType=Enum.UserInputType.Touch,Position={X=290,Y=0}}
 control("WalkSpeed","SliderHit").InputBegan:Fire(drag)
 assert(opts.WalkSpeed.Value==50)
 input.InputEnded:Fire(drag)
+local rail = control("WalkSpeed", "Rail")
+local trackStroke = rail:FindFirstChildOfClass("UIStroke")
+assert(rail.Size.X.Scale == 1 and trackStroke and trackStroke.Transparency < 1)
+opts.WalkSpeed:SetValue(0)
+assert(rail:FindFirstChild("Fill").Size.X.Scale == 0 and rail.Size.X.Scale == 1)
+opts.WalkSpeed:SetValue(50)
 edit(control("Search","Input"),"Volume")
 assert(not opts.Amount.Instance.Visible)
 edit(control("Search","Input"),"")
@@ -368,7 +397,9 @@ for _,exit in ipairs({"Cancelar","Backdrop","Escape","Aplicar"}) do
   local box=find(root,"Dialog")
   for _,name in ipairs({"SV","Hue"}) do
     local touch={UserInputType=Enum.UserInputType.Touch,Position={X=290,Y=230}}
-    find(box,name).InputBegan:Fire(touch)
+    local area = find(box,name)
+    local target = area:FindFirstChild("SliderHit") or area
+    target.InputBegan:Fire(touch)
     input.InputEnded:Fire(touch)
   end
   edit(find(box,"Hex"),"invalid")
@@ -376,7 +407,7 @@ for _,exit in ipairs({"Cancelar","Backdrop","Escape","Aplicar"}) do
   assert(box.Parent and opts.Tint.Value==initial)
   edit(find(box,"Hex"),"#F02040")
   local touch={UserInputType=Enum.UserInputType.Touch,Position={X=290,Y=0}}
-  find(box,"Alpha").InputBegan:Fire(touch)
+  find(find(box,"Alpha"),"SliderHit").InputBegan:Fire(touch)
   input.InputEnded:Fire(touch)
   if exit=="Backdrop" then click(find(root,"Backdrop"))
   elseif exit=="Escape" then input.InputBegan:Fire({KeyCode=Enum.KeyCode.Escape},false)
@@ -387,13 +418,89 @@ end
 assert(opts.Tint.Value:ToHex()=="F02040" and opts.Tint:GetTransparency()==.5)
 click(control("ShowMini","Click"))
 local mini=find(root,"Mini_Quick")
-assert(mini.Visible and find(mini,"State").Text=="OFF")
-click(mini)
-assert(opts.Enabled.Value and find(mini,"State").Text=="ON")
+assert(mini.Visible and find(mini,"ActionButton").Text=="OFF")
+click(find(mini,"ActionButton"))
+assert(opts.Enabled.Value and find(mini,"ActionButton").Text=="ON")
 click(find(win.Instance,"Button","Alternar pílula"))
 assert(find(root,"Mini_Pill").Visible)
+local locked = opts.LockedFeature
+assert(locked:IsLocked() and find(locked.Instance, "Locked").Visible)
+click(control("LockedFeature", "Click"))
+assert(not locked.Value)
+click(control("LockedFeature", "Expand"))
+click(control("UnlockedChild", "Click"))
+assert(locked:IsExpanded() and opts.UnlockedChild.Value)
+assert(opts.SharedChild.Instance.Parent.Name == "InlineChildren" and opts.SharedChild.Instance.Parent.Visible)
+click(find(opts.TriggerMode3.Instance, "Segment", "Auto"))
+assert(opts.TriggerMode3.Value == "Auto")
+click(find(opts.RateMode.Instance, "Segment", "MS"))
+edit(control("RateMode", "ValueInput"),"125")
+assert(opts.RateInterval.Value == 125 and opts.RatePerSecond.Value == 12)
+click(find(opts.RateMode.Instance, "Segment", "Auto"))
+assert(not control("RateMode", "ValueInput").TextEditable)
+click(find(win.Instance, "Button", "Mostrar painel manual"))
+local manual = find(root, "Mini_Manual")
+local action = find(manual, "ActionButton")
+local pointer = {UserInputType=Enum.UserInputType.Touch, Position={X=120,Y=120}}
+action.InputBegan:Fire(pointer)
+assert(opts.Status.Value == "Pressionado")
+input.InputEnded:Fire(pointer)
+assert(opts.Status.Value == "Solto")
+local header = find(manual, "DragHeader")
+header.InputBegan:Fire(pointer)
+pointer.Position = {X=140,Y=150}
+input.InputChanged:Fire(pointer)
+input.InputEnded:Fire(pointer)
+assert(manual.Position.X.Scale == 0)
+opts["Manual.Square"]:SetValue(true)
+opts["Manual.Scale"]:SetValue(150)
+opts["Manual.Transparency"]:SetValue(75)
+assert(manual:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 5)
+assert(manual.Size.X.Offset == 252 and action.BackgroundTransparency == 0.75)
+opts["Manual.Locked"]:SetValue(true)
+local position = manual.Position
+header.InputBegan:Fire(pointer)
+pointer.Position = {X=180,Y=180}
+input.InputChanged:Fire(pointer)
+input.InputEnded:Fire(pointer)
+assert(manual.Position == position)
+opts["Manual.Locked"]:SetValue(false)
+local mouse = {UserInputType=Enum.UserInputType.MouseButton1, Position={X=0,Y=0}}
+header.InputBegan:Fire(mouse)
+input.InputChanged:Fire({UserInputType=Enum.UserInputType.MouseMovement, Position={X=12,Y=20}})
+input.InputEnded:Fire(mouse)
+assert(manual.Position ~= position, "mouse can drag after unlocking")
+click(find(win.Instance, "Button", "Mostrar seletor flutuante"))
+local modes = find(find(root, "Mini_Modes"), "ActionButton")
+click(modes)
+assert(modes.Text:find("Toggle",1,true))
+click(modes)
+assert(modes.Text:find("Auto",1,true))
 click(find(win.Instance,"Button","Mostrar Dialog"))
 click(find(find(root,"Dialog"),"Button","OK"))
+click(find(win.Instance, "Button", "Editar no modal"))
+local editor = find(root, "Dialog")
+assert(find(editor, "DialogBody"):IsA("ScrollingFrame") and opts.ModalSize.Value == 48)
+click(find(editor, "Button", "Ler valores"))
+assert(find(editor, "Content").Text == "Valor atual: 48")
+edit(control("ModalTitle", "Input"), "Título atualizado")
+assert(find(editor, "Title").Text == "Título atualizado")
+click(control("ModalColor", "OpenColor"))
+local overlay = root:FindFirstChild("ExodusUiOverlay")
+local picker
+for _, holder in ipairs(overlay:GetChildren()) do
+  local box = holder:FindFirstChild("Dialog")
+  if box and box ~= editor then picker = box end
+end
+assert(picker and not editor.Parent.Interactable, "nested picker suspends parent")
+edit(find(picker, "Hex"), "#8090F0")
+click(find(picker, "Button", "Aplicar"))
+assert(not picker.Parent and editor.Parent.Interactable)
+assert(find(editor, "Title").TextColor3:ToHex() == "8090F0")
+click(find(editor, "Button", "Limpar"))
+assert(opts.ModalSize.Value == 0)
+click(find(editor, "Button", "Concluir"))
+assert(not editor.Parent and opts.ModalSize == nil)
 click(find(win.Instance,"Button","Notificar"))
 click(find(root,"Dismiss"))
 click(find(win.Instance,"Collapse"))
@@ -408,14 +515,35 @@ click(find(win.Instance,"Button","Carregar config"))
 assert(opts.Amount.Value==4 and opts.AutoFarm:IsExpanded() and opts.Tint:GetTransparency()==.5)
 click(find(win.Instance,"Button","Trocar tema"))
 assert(demoUi:GetTheme().Name=="Roxo")
+local tint = Color3.fromRGB(180, 205, 250)
+win:SetTextColor(tint)
+opts.Enabled:SetTextColor(Color3.fromRGB(160, 200, 240), "Title")
 click(find(win.Instance,"Button","Voltar ao tema Exodus"))
+assert(control("Enabled","Title").TextColor3:ToHex() == "A0C8F0")
+assert(control("AutoFarm","Title").TextColor3 == tint)
 click(find(win.Instance,"Info"))
 assert(win._selectedTab.Title=="Info")
 click(win._tabs[2].NavButton)
 click(find(win.Instance,"Button","Restaurar valores"))
+local function finishTweens()
+  while next(pendingTweens) do
+    for tween in pairs(table.clone(pendingTweens)) do
+      if pendingTweens[tween] then tween:Finish() end
+    end
+  end
+end
+deferTweens = true
 click(find(win.Instance,"Minimize"))
+assert(win.Instance.Visible, "hide completes with fade")
+win:Show()
+finishTweens()
+assert(win.Instance.Visible, "reopening cancels stale hide")
+click(find(win.Instance,"Minimize"))
+finishTweens()
 assert(not win.Instance.Visible)
 click(find(win.Gui,"Reopen"))
+finishTweens()
+deferTweens = false
 assert(win.Instance.Visible)
 click(find(win.Instance,"FooterButton_defaults"))
 click(find(find(root,"Dialog"),"Button","Cancelar"))

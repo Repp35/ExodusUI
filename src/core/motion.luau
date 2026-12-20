@@ -1,27 +1,32 @@
 --!optimize 2
--- One replaceable tween per object; no RenderStepped work.
-local Motion = {}
+local Theme = require(script.Parent.Parent.theme.theme)
+
+local Motion = {
+  Duration = { Feedback = 0.24, Control = 0.26, Surface = 0.32 },
+}
 
 function Motion.new(lifetime, enabled)
   local active = {}
   local motion = { Enabled = enabled ~= false }
-  function motion:to(object, properties, duration, done)
-    if lifetime._destroyed then return end
+  local function cancel(object)
     local previous = active[object]
-    if previous then
-      previous.connection:Disconnect()
-      previous.tween:Cancel()
-      previous.tween:Destroy()
-      active[object] = nil
-    end
-    if not motion.Enabled then
+    if not previous then return end
+    active[object] = nil
+    previous.connection:Disconnect()
+    previous.tween:Cancel()
+    previous.tween:Destroy()
+  end
+  function motion:to(object, properties, duration, done, easing)
+    if lifetime._destroyed then return end
+    cancel(object)
+    if not motion.Enabled or duration == 0 then
       for key, value in pairs(properties) do object[key] = value end
       if done then done() end
       return
     end
     local ok, tween = pcall(function()
       return game:GetService("TweenService"):Create(object,
-        TweenInfo.new(duration or 0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), properties)
+        TweenInfo.new(duration or Motion.Duration.Control, easing or Enum.EasingStyle.Quart, Enum.EasingDirection.Out), properties)
     end)
     if not ok then
       for key, value in pairs(properties) do object[key] = value end
@@ -30,9 +35,9 @@ function Motion.new(lifetime, enabled)
     end
     local record = { tween = tween }
     record.connection = tween.Completed:Connect(function()
-      record.connection:Disconnect()
       if active[object] ~= record then return end
       active[object] = nil
+      record.connection:Disconnect()
       tween:Destroy()
       if done and not lifetime._destroyed then done() end
     end)
@@ -40,12 +45,7 @@ function Motion.new(lifetime, enabled)
     tween:Play()
   end
   lifetime:onDestroy(function()
-    for _, record in pairs(active) do
-      record.connection:Disconnect()
-      record.tween:Cancel()
-      record.tween:Destroy()
-    end
-    table.clear(active)
+    for object in pairs(active) do cancel(object) end
   end)
   return motion
 end
@@ -55,43 +55,107 @@ function Motion.reveal(motion, container, show)
   if not scale then
     scale = Instance.new("UIScale")
     scale.Name = "Reveal"
-    scale.Scale = container.Visible and 1 or .94
+    scale.Scale = container.Visible and 1 or 0.96
     scale.Parent = container
   end
+  local duration = Motion.Duration.Surface
   if container:IsA("CanvasGroup") then
     if not container.Visible then container.GroupTransparency = 1 end
-    motion:to(container,{GroupTransparency=show and 0 or 1},.13)
+    motion:to(container, { GroupTransparency = show and 0 or 1 }, duration)
   end
   if show then container.Visible = true end
-  motion:to(scale,{Scale=show and 1 or .94},.14,function() container.Visible = show end)
+  container.Interactable = show
+  motion:to(scale, { Scale = show and 1 or 0.96 }, duration, function() container.Visible = show end)
 end
 
--- Button signals belong to the instance. No global pointer polling.
-function Motion.feedback(button,motion,theme)
-  if not (button:IsA("GuiButton") or button:IsA("TextBox")) or button:GetAttribute("Feedback") then return end
-  button:SetAttribute("Feedback",true)
-  if button:IsA("GuiButton") then button.AutoButtonColor = false end
-  local edge
-  local function highlight(strength)
-    if not edge then
-      edge = Instance.new("UIStroke")
-      edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-      edge.Transparency = 1
-      edge.Parent = button
+function Motion.text(motion, label, value, restingTransparency)
+  if label.Text == value then return end
+  label.Text = value
+  if restingTransparency == nil then restingTransparency = label.TextTransparency end
+  if not motion.Enabled then return end
+  restingTransparency = restingTransparency or 0
+  label.TextTransparency = math.min(1, restingTransparency + 0.25)
+  motion:to(label, { TextTransparency = restingTransparency })
+end
+
+function Motion.outline(surface, color)
+  local edge = surface:FindFirstChildOfClass("UIStroke")
+  if not edge then
+    edge = Instance.new("UIStroke")
+    edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    edge.Thickness = 1
+    edge.Parent = surface
+  end
+  edge.Color = color or Theme.current.Outline
+  edge.Transparency = 0.46
+  return edge
+end
+
+function Motion.feedback(button, motion, theme)
+  local textBox = button:IsA("TextBox")
+  if not (button:IsA("GuiButton") or textBox) or button:GetAttribute("Feedback") then return end
+  if button:GetAttribute("FeedbackSurface") == "None" then return end
+  button:SetAttribute("Feedback", true)
+  if not textBox then button.AutoButtonColor = false end
+  if not button:GetAttribute("FeedbackSurface") then Motion.outline(button, theme.Outline) end
+  local hovered, focused, pressed = false, false, nil
+  local pressScale
+  if not textBox and (button.BackgroundTransparency or 1) < 1 and not button:GetAttribute("FeedbackSurface") then
+    pressScale = Instance.new("UIScale")
+    pressScale.Name = "PressScale"
+    pressScale.Parent = button
+  end
+  local function highlight()
+    local surface = button
+    local target = button:GetAttribute("FeedbackSurface")
+    if target == "Parent" then surface = button.Parent end
+    if target == "Card" then
+      surface = button.Parent
+      while surface and not (surface.Name == "Card" or surface.Name == "Group") do
+        surface = surface.Parent
+      end
     end
-    motion:to(edge,{Color=strength == 2 and theme.ActiveIndicator or theme.FocusRing,
-      Transparency=strength == 2 and .06 or (strength == 1 and .38 or 1)},.09)
+    if surface and surface:GetAttribute("CombinedCard") then surface = surface.Parent end
+    if not surface or button.Interactable == false then return end
+    local edge = surface:FindFirstChildOfClass("UIStroke") or Motion.outline(surface, theme.Outline)
+    if surface:GetAttribute("Blocked") and button.Name ~= "Expand" then return end
+    local strength = pressed and 0.30 or ((hovered or focused) and 0.17 or 0)
+    local outline = theme.Outline
+    local background = surface.BackgroundColor3 or outline
+    local base = Color3.new(
+      outline.R * 0.85 + background.R * 0.15,
+      outline.G * 0.85 + background.G * 0.15,
+      outline.B * 0.85 + background.B * 0.15
+    )
+    local function lift(channel)
+      return channel + (1 - channel) * strength
+    end
+    motion:to(edge, {
+      Color = Color3.new(lift(base.R), lift(base.G), lift(base.B)),
+      Transparency = pressed and 0.13 or ((hovered or focused) and 0.28 or 0.46),
+    }, Motion.Duration.Feedback)
+    if pressScale then
+      motion:to(pressScale, { Scale = pressed and 0.97 or 1 }, Motion.Duration.Feedback)
+    end
   end
-  if button:IsA("TextBox") then
-    button.Focused:Connect(function() highlight(2) end)
-    button.FocusLost:Connect(function() highlight(0) end)
+  if textBox then
+    button.Focused:Connect(function() focused = true highlight() end)
+    button.FocusLost:Connect(function() focused = false highlight() end)
   end
-  button.MouseEnter:Connect(function() highlight(1) end)
-  button.MouseLeave:Connect(function() highlight(0) end)
+  button.SelectionGained:Connect(function() focused = true highlight() end)
+  button.SelectionLost:Connect(function() focused = false pressed = nil highlight() end)
+  button.MouseEnter:Connect(function() hovered = true highlight() end)
+  button.MouseLeave:Connect(function() hovered = false pressed = nil highlight() end)
   button.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch or input.KeyCode == Enum.KeyCode.ButtonA then highlight(2) end
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+      or input.KeyCode == Enum.KeyCode.ButtonA then
+      pressed = input
+      highlight()
+    end
   end)
-  button.InputEnded:Connect(function() highlight(0) end)
+  button.InputEnded:Connect(function(input)
+    if pressed == input then pressed = nil highlight() end
+  end)
 end
 
 return Motion
