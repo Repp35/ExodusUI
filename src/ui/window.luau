@@ -108,25 +108,13 @@ function WindowModule.create(lib, config)
   titleBar.Name = "TitleBar"
   titleBar.BackgroundColor3 = theme.TitleBar
   titleBar.BorderSizePixel = 0
-  titleBar.Size = UDim2.new(1, 0, 0, Spec.TITLE_H)
+  local topBarInset = 6
+  local contentTop = topBarInset + Spec.TITLE_H + 4
+  titleBar.Position = UDim2.fromOffset(topBarInset, topBarInset)
+  titleBar.Size = UDim2.new(1, -2 * topBarInset, 0, Spec.TITLE_H)
   titleBar.Parent = panel
   corner(titleBar, theme.RadiusTable.TitleBar or 14)
-  local titleBarBottom = Instance.new("Frame")
-  titleBarBottom.Name = "TitleBarBottom"
-  titleBarBottom.BackgroundColor3 = theme.TitleBar
-  titleBarBottom.BorderSizePixel = 0
-  titleBarBottom.AnchorPoint = Vector2.new(0, 1)
-  titleBarBottom.Position = UDim2.new(0, 0, 1, 0)
-  titleBarBottom.Size = UDim2.new(1, 0, 0, 14)
-  titleBarBottom.Parent = titleBar
-  local titleLine = Instance.new("Frame")
-  titleLine.Name = "TitleBarLine"
-  titleLine.BackgroundColor3 = theme.TitleBarLine
-  titleLine.BorderSizePixel = 0
-  titleLine.AnchorPoint = Vector2.new(0, 1)
-  titleLine.Position = UDim2.new(0, 0, 1, 0)
-  titleLine.Size = UDim2.new(1, 0, 0, 1)
-  titleLine.Parent = titleBar
+  local titleBarStroke = stroke(titleBar, theme.TitleBarLine)
   local logoHolder = Instance.new("Frame")
   logoHolder.Name = "LogoHolder"
   logoHolder.BackgroundTransparency = 1
@@ -163,50 +151,19 @@ function WindowModule.create(lib, config)
     subtitleLabel.Parent = titleBar
   end
 
-  -- The surface owns the scroll viewport, so neither its scrollbar nor its
-  -- tabs can paint a square edge over the capsule ends.
-  local railWidth = tabWidth - 16
-  local rail = Instance.new("CanvasGroup")
-  rail.Name = "NavSurface"
-  rail.BackgroundColor3 = theme.Surface
-  rail.BackgroundTransparency = 0.18
-  rail.BorderSizePixel = 0
-  rail.Position = UDim2.fromOffset(8, Spec.TITLE_H + 8)
-  rail.Size = UDim2.new(0, railWidth, 1, -Spec.TITLE_H - Spec.FOOTER_H - 16)
-  rail.ClipsDescendants = true
-  local railCorner = Instance.new("UICorner")
-  railCorner.CornerRadius = UDim.new(0.5, 0)
-  railCorner.Parent = rail
-  stroke(rail)
-  rail.Parent = panel
-
+  -- Nav (esquerda)
   local nav = Instance.new("ScrollingFrame")
   nav.Name = "Nav"
   nav.BackgroundTransparency = 1
   nav.BorderSizePixel = 0
+  nav.Position = UDim2.fromOffset(0, contentTop)
+  nav.Size = UDim2.new(0, tabWidth, 1, -contentTop - Spec.FOOTER_H)
   nav.ScrollBarThickness = Spec.SCROLLBAR
   nav.ScrollBarImageColor3 = theme.Scrollbar
   nav.AutomaticCanvasSize = Enum.AutomaticSize.Y
-  nav.CanvasSize = UDim2.new()
+  nav.CanvasSize = UDim2.new(0, 0, 0, 0)
   nav.ScrollingDirection = Enum.ScrollingDirection.Y
-  nav.Parent = rail
-
-  -- At this inset the cap is already wide enough for a full row. Convert
-  -- from rendered height to local offsets so AutoScale preserves the shape.
-  local sideInset = 12
-  local function fitNavViewport()
-    local rendered = rail.AbsoluteSize
-    local railHeight = rendered.X > 0 and rendered.Y * railWidth / rendered.X
-      or Spec.PANEL_H - Spec.TITLE_H - Spec.FOOTER_H - 16
-    local radius = math.min(railWidth, railHeight) / 2
-    local inset = math.min(sideInset, radius)
-    local endInset = math.ceil(radius - math.sqrt(inset * (2 * radius - inset))) + 3
-    endInset = math.min(endInset, math.max(0, math.floor((railHeight - Spec.NAV_BUTTON_H) / 2)))
-    nav.Position = UDim2.fromOffset(sideInset, endInset)
-    nav.Size = UDim2.new(1, -2 * sideInset, 1, -2 * endInset)
-  end
-  lifetime:connect(rail:GetPropertyChangedSignal("AbsoluteSize"), fitNavViewport)
-  fitNavViewport()
+  nav.Parent = panel
   local navLimitSize = Instance.new("UISizeConstraint")
   navLimitSize.MaxSize = Vector2.new(100000,navLimit*(Spec.NAV_BUTTON_H+6)+14)
   navLimitSize.Parent = nav
@@ -215,18 +172,18 @@ function WindowModule.create(lib, config)
   navLayout.Padding = UDim.new(0, 6)
   navLayout.Parent = nav
   local navPadding = Instance.new("UIPadding")
-  navPadding.PaddingTop = UDim.new(0, 2)
-  navPadding.PaddingBottom = UDim.new(0, 2)
-  navPadding.PaddingLeft = UDim.new(0, 2)
-  navPadding.PaddingRight = UDim.new(0, 5)
+  navPadding.PaddingTop = UDim.new(0, 10)
+  navPadding.PaddingBottom = UDim.new(0, 10)
+  navPadding.PaddingLeft = UDim.new(0, 10)
+  navPadding.PaddingRight = UDim.new(0, 10)
   navPadding.Parent = nav
 
   -- Pages (direita)
   local pages = Instance.new(config.Animations == false and "Frame" or "CanvasGroup")
   pages.Name = "Pages"
   pages.BackgroundTransparency = 1
-  pages.Position = UDim2.new(0, tabWidth, 0, Spec.TITLE_H)
-  pages.Size = UDim2.new(1, -tabWidth, 1, -Spec.TITLE_H - Spec.FOOTER_H)
+  pages.Position = UDim2.fromOffset(tabWidth, contentTop)
+  pages.Size = UDim2.new(1, -tabWidth, 1, -contentTop - Spec.FOOTER_H)
   pages.Parent = panel
 
   -- Footer (baixo)
@@ -366,8 +323,7 @@ function WindowModule.create(lib, config)
     end
     panelStroke.Color = t.Outline
     titleBar.BackgroundColor3 = t.TitleBar
-    titleBarBottom.BackgroundColor3 = t.TitleBar
-    titleLine.BackgroundColor3 = t.TitleBarLine
+    titleBarStroke.Color = t.TitleBarLine
     titleLabel.TextColor3 = Spec.textColor(titleLabel, t.Text)
     if subtitleLabel then
       subtitleLabel.TextColor3 = Spec.textColor(subtitleLabel, t.TextMuted)
@@ -397,6 +353,19 @@ function WindowModule.create(lib, config)
   divider.BorderSizePixel = 0
   divider.Parent = panel
   corner(divider,1)
+  local rail = Instance.new("Frame")
+  rail.Name = "NavSurface"
+  rail.BackgroundColor3 = theme.Surface
+  rail.BackgroundTransparency = .68
+  rail.BorderSizePixel = 0
+  rail.Position = UDim2.fromOffset(5, contentTop + 5)
+  rail.Size = UDim2.new(0, tabWidth - 10, 1, -contentTop - Spec.FOOTER_H - 10)
+  rail.ZIndex = 1
+  rail.ClipsDescendants = true
+  rail.Parent = panel
+  nav.ZIndex = 2
+  corner(nav,12)
+  corner(rail,12)
   local function headerAction(name,image,offset,callback)
     local action = Instance.new("TextButton")
     action.Name = name
