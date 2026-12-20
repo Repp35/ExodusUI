@@ -336,14 +336,24 @@ click(find(find(root, "Dialog"), "Button", "Cancelar"))
 assert(not opts.AutoFarm.Value)
 local card = opts.AutoFarm.Instance
 local clickArea = control("AutoFarm", "Click")
-local border = card.Parent:FindFirstChildOfClass("UIStroke")
-assert(border and not clickArea:FindFirstChildOfClass("UIStroke"))
+local track = control("AutoFarm", "Track")
+local border = track:FindFirstChildOfClass("UIStroke")
+local cardBorder = card.Parent:FindFirstChildOfClass("UIStroke")
+local cardColor, cardOpacity = card.BackgroundColor3, card.BackgroundTransparency
+local restingCardBorder = cardBorder.Transparency
+assert(clickArea.Parent == track and border and not clickArea:FindFirstChildOfClass("UIStroke"))
 local press = {UserInputType=Enum.UserInputType.MouseButton1}
 local resting = border.Transparency
 clickArea.InputBegan:Fire(press)
-assert(border.Transparency < resting, "press uses the visible rounded surface stroke")
+assert(border.Transparency < resting, "press highlights the switch")
+assert(cardBorder.Transparency == restingCardBorder, "press leaves the combined card border alone")
+assert(card.BackgroundColor3 == cardColor and card.BackgroundTransparency == cardOpacity)
 clickArea.InputEnded:Fire(press)
 assert(border.Transparency == resting)
+click(clickArea)
+assert(opts.AutoFarm.Value and control("AutoFarm", "Thumb").Position.X.Scale == 1)
+click(clickArea)
+assert(not opts.AutoFarm.Value)
 click(control("AutoFarm","Expand"))
 assert(opts.AutoFarm:IsExpanded() and not opts.AutoFarm.Value)
 click(control("Nested","Click"))

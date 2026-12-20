@@ -191,7 +191,7 @@ local function makeAdder(ctx, parent)
         indent.PaddingLeft = UDim.new(0, 18)
         indent.PaddingRight = UDim.new(0, 18)
         indent.PaddingTop = UDim.new(0, 1)
-        indent.PaddingBottom = UDim.new(0, 1)
+        indent.PaddingBottom = UDim.new(0, Spec.GAP)
         indent.Parent = body
         local children = makeAdder(branch, body)
         children.Instance = body
@@ -282,7 +282,7 @@ local function makeAdder(ctx, parent)
         icon.Parent = arrow
         Assets.createIcon(icon,"exodus.chevron")
         for _,child in ipairs(card:GetChildren()) do
-          if child.Name == "Title" or child.Name == "Description" or child.Name == "Click" or child.Name == "Button" or child.Name == "OpenColor" or child.Name == "Rail" or child.Name == "Bar" or child.Name == "Content" or child.Name == "Stars" or (child.Name == "Segments" and handle.Kind == "RateSelector") then
+          if child.Name == "Title" or child.Name == "Description" or child.Name == "Button" or child.Name == "OpenColor" or child.Name == "Rail" or child.Name == "Bar" or child.Name == "Content" or child.Name == "Stars" or (child.Name == "Segments" and handle.Kind == "RateSelector") then
             child.Position += UDim2.fromOffset(36,0)
             child.Size -= UDim2.fromOffset(36,0)
           end

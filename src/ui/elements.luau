@@ -271,6 +271,7 @@ function Elements.addToggle(ctx, parent, id, config)
   track.Size = UDim2.fromOffset(44, 22)
   track.Parent = card
   corner(track, 999)
+  local trackStroke = stroke(track)
   local thumb = Instance.new("Frame")
   thumb.Name = "Thumb"
   thumb.BackgroundColor3 = theme.ToggleThumb
@@ -284,9 +285,12 @@ function Elements.addToggle(ctx, parent, id, config)
   clickArea.Name = "Click"
   clickArea.BackgroundTransparency = 1
   clickArea.Text = ""
-  clickArea.Size = UDim2.fromScale(1, 1)
-  clickArea:SetAttribute("FeedbackSurface", "Card")
-  clickArea.Parent = card
+  clickArea.AnchorPoint = Vector2.new(1, 0.5)
+  clickArea.Position = UDim2.new(1, 6, 0.5, 0)
+  clickArea.Size = UDim2.fromOffset(54, 42)
+  clickArea.ZIndex = 2
+  clickArea:SetAttribute("FeedbackSurface", "Parent")
+  clickArea.Parent = track
   local handle
   local function apply(value)
     local on = value == true
@@ -308,6 +312,7 @@ function Elements.addToggle(ctx, parent, id, config)
     end
   end)
   ctx.paints[#ctx.paints + 1] = function()
+    trackStroke.Color = currentTheme().Outline
     thumb.BackgroundColor3 = currentTheme().ToggleThumb
   end
   return handle
