@@ -45,7 +45,7 @@ end }
 function UDim2.fromOffset(x,y) return UDim2.new(0,x,0,y) end
 function UDim2.fromScale(x,y) return UDim2.new(x,0,y,0) end
 Path2DControlPoint = {new=function(...) return {...} end}
-Vector2 = {new=function(x,y) return {X=x,Y=y} end}
+Vector2 = {new=function(x,y) return {_type="Vector2",X=x,Y=y} end}
 ColorSequence = {new=function(...) return {...} end}
 TweenInfo = {new=function(...) return {...} end}
 Font = {new=function(family,weight) return {_type="Font",Family=family,Weight=weight} end,fromEnum=function() return {Family="Gotham"} end}
@@ -274,7 +274,15 @@ local services = {
     end
     return tween
   end}}
-game={GetService=function(_,name) return services[name] end}
+-- BUNDLE_SOURCE
+game = {
+  GetService = function(_, name) return services[name] end,
+  -- Executor: a biblioteca chega por HttpGet + loadstring, nunca por require.
+  HttpGet = function(_, url)
+    assert(url:find("dist/main.luau", 1, true), "examples load the bundle over http")
+    return BUNDLE_SOURCE
+  end,
+}
 services.GuiService.GetGuiInset = function() return Vector2.zero end
 services.HttpService = {
   JSONEncode=function(_,data) services.snapshot=data return "json" end,
@@ -454,14 +462,19 @@ assert(input.InputBegan:Count()==0 and input.InputChanged:Count()==0 and input.I
 local function runExample(source)
   local example = assert(loadstring(source))
   local runtime
-  local function exampleRequire(module)
-    assert(module == replicated.ExodusUi.init, "example imports ReplicatedStorage.ExodusUi.init")
-    return { new = function()
-      runtime = library.new()
-      return runtime
-    end }
+  local function exampleLoadstring(chunk, name)
+    local compiled = assert(loadstring(chunk, name))
+    return function(...)
+      local lib = compiled(...)
+      local realNew = lib.new
+      lib.new = function(self, ...)
+        runtime = realNew(self, ...)
+        return runtime
+      end
+      return lib
+    end
   end
-  setfenv(example, setmetatable({ require = exampleRequire }, { __index = getfenv() }))
+  setfenv(example, setmetatable({ loadstring = exampleLoadstring }, { __index = getfenv() }))
   example()
   return runtime
 end
@@ -809,22 +822,30 @@ assert(find(geomWindow.Instance, "Nav").ScrollingDirection == Enum.ScrollingDire
 geometry:Destroy(true)
 
 local media = library.new()
-allowPixels = true
 assert(media:RegisterAsset("exodus.information", "rbxassetid://999") == nil)
 assert(media:RegisterAsset("exodus.info", "rbxassetid://999") == nil)
 assert(media:GetAsset("exodus.info").Image == media:GetAsset("exodus.information").Image)
-assert(media:GetAsset("exodus.activity").Animation.FrameCount == 64)
+assert(media:GetAsset("exodus.logo").Image == "emblem", "logo padrao e o fantasma em vetor")
+assert(media:GetAsset("exodus.activity").Image == "activity")
 assert(media:RegisterAsset("test.unused", "rbxassetid://999"))
 local mediaWindow = media:CreateWindow({ Title = "Recursos", DefaultPages = false })
 runTasks(deferred)
-assert(#images == 1 and not preloadCalls["rbxassetid://999"], "catalog entries load only when used")
+assert(#images == 0 and not preloadCalls["rbxassetid://999"], "catalog entries load only when used")
 local artwork = mediaWindow:AddTab({ Title = "Assets" }):AddSection("Catálogo")
 local logo = artwork:AddImage({ Image = "exodus.logo" })
-local animation = artwork:AddImage({ Image = "exodus.activity" })
-local still = artwork:AddImage({ Image = "exodus.activity", Animate = false })
-assert(#images == 2 and images[1].PixelCount == 144 * 112 and images[2].PixelCount == 352 * 352)
-assert(find(logo.Instance, "ImageLabel").ImageContent == images[1], "native ghost uses shared image")
-assert(heartbeat:Count() == 0, "hidden assets do not keep a frame listener")
+local vector = artwork:AddImage({ Image = "exodus.activity" })
+assert(find(logo.Instance, "ImageLabel") == nil, "logo em vetor nao usa ImageLabel")
+assert(find(vector.Instance, "ImageLabel") == nil, "icone em vetor nao usa ImageLabel")
+assert(heartbeat:Count() == 0, "vetores nao mantem listener de frame")
+-- Atlas animado via http (rbxassetid), nunca via pixels embutidos.
+media:RegisterAsset("test.animated", "rbxassetid://777", {
+  Animation = { Columns = 8, FrameCount = 64, FrameSize = Vector2.new(44, 44), FPS = 30 },
+})
+local animation = artwork:AddImage({ Image = "test.animated" })
+local still = artwork:AddImage({ Image = "test.animated", Animate = false })
+local animatedLabel = find(animation.Instance, "ImageLabel")
+assert(animatedLabel and animatedLabel.Image == "rbxassetid://777")
+assert(animatedLabel.ImageRectSize.X == 44 and animatedLabel.ImageRectSize.Y == 44)
 mediaWindow:Show()
 assert(heartbeat:Count() == 1, "visible animated assets share a clock")
 heartbeat:Fire(.1)
@@ -841,8 +862,7 @@ assert(find(remoteB.Instance, "ImageLabel").Image == "rbxassetid://3")
 media:SetAsset("test.fallback", "rbxassetid://4")
 assert(find(remoteA.Instance, "ImageLabel").Image == "rbxassetid://4")
 media:Destroy(true)
-assert(images[1].Destroyed and images[2].Destroyed and heartbeat:Count() == 0)
-allowPixels = false
+assert(heartbeat:Count() == 0)
 
 local ability = library.Native.createAbilityButton(root, { Animations = false })
 click(ability.Instance)

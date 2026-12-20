@@ -15,13 +15,13 @@ Implementado no checkout de `Repp35/ExodusUi` a partir da revisão `27936498c848
 
 ## Compatibilidade
 
-- O ponto de entrada recomendado é um ModuleScript cliente. `Visible = true` da versão anterior migra para `window:Show()` após a montagem. O novo tamanho é adaptado pela área segura e pelos limites da janela.
+- O ponto de entrada é o loadstring do `dist/main.luau` via HttpGet (executor). `Visible = true` da versão anterior migra para `window:Show()` após a montagem. O novo tamanho é adaptado pela área segura e pelos limites da janela.
 - Para reiniciar sem perder as páginas da aplicação, a biblioteca usa `Build(window, ui)` ou um handler explícito. Sem receita para reconstruir as janelas, o botão permanece desabilitado até registrar o handler. `Destroy(true)` mantém um caminho síncrono para desmontagem do host.
-- A persistência usa um provedor `Save/Load`, com leitura do formato JSON anterior. O acabamento acrílico é um gradiente de superfície. A marca padrão usa a imagem do fantasma comprimida. Se `EditableImage` estiver indisponível, o botão continua interativo com o rótulo **Menu**.
+- A persistência usa um provedor `Save/Load`, com leitura do formato JSON anterior. O acabamento acrílico é um gradiente de superfície. A marca padrão é o fantasma em vetor, sem download e sem base64.
 
 ## Validação executada
 
-- `python3 tools/build-dist.py --check` passou. A minificação reduz o código agregado de 333.564 para 273.830 bytes antes do cabeçalho. A distribuição completa passa de 260.702 para 274.877 bytes e incorpora os pixels comprimidos da marca e do atlas de 64 quadros.
+- `python3 tools/build-dist.py --check` passou. A minificação reduz o código agregado antes do cabeçalho. A distribuição não embute pixels: ícones são vetores e imagens são `rbxassetid://` via http.
 - `LUAU=<luau> python3 tools/test.py` passou executando os módulos-fonte e o bundle. Os três exemplos rodaram nas duas modalidades. A suíte cobre registro de IDs, controles, stack e canvas, estados, animações, modais, camadas, gestos, assets, armazenamento e limpeza.
 - `luau-compile --null` passou para os módulos, exemplos, suíte e distribuição. A análise `luau-lsp` com definições Roblox e mapa Rojo passou sem diagnósticos de código. `git diff --check` também passou.
 - A logo passou de 1.257.369 para 3.764 bytes e o atlas de atividade de 99.152 para 27.747 bytes. Os 158 PNGs opcionais passaram de 1.159.781 para 630.010 bytes e foram conferidos pixel a pixel. [Catálogo](../assets/README.md)

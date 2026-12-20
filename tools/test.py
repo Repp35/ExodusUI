@@ -76,6 +76,7 @@ def main():
     example_code = ",\n".join(f"  [{json.dumps(name)}] = {long_string(source)}" for name, source in examples.items())
     cases = (ROOT / "tests/runtime.luau").read_text(encoding="utf-8")
     cases = cases.replace("-- EXAMPLES", f"local examples = {{\n{example_code}\n}}")
+    cases = cases.replace("-- BUNDLE_SOURCE", f"local BUNDLE_SOURCE = {long_string(bundle)}")
     factories = {
         "modules": modular_factory(build),
         "bundle": f"function()\n{bundle}\nend",

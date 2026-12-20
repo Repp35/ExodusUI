@@ -2,14 +2,14 @@
 
 Biblioteca Luau para interfaces de experiências próprias no Roblox. Inclui janelas adaptativas, páginas, controles, Mini UIs vinculadas, diálogos, notificações e um catálogo de ícones.
 
-## Instalação no Roblox Studio
+## Instalação (loadstring para executor)
 
-1. Crie uma pasta `ExodusUi` em `ReplicatedStorage`. Instale `init.luau` como o ModuleScript `init`, com a árvore `src/` ao lado. Cada arquivo Luau de `src/` vira um ModuleScript com o nome do arquivo sem extensão.
-2. Para usar a distribuição em arquivo único, instale o conteúdo de `dist/main.luau` no ModuleScript `init`. Os dois formatos expõem a mesma API.
-3. Em um LocalScript, importe a biblioteca e monte a janela. O painel começa recolhido e o lançador o abre.
+Código por loadstring via HttpGet, imagens via http (`rbxassetid://`). Nada de `require`, nada de instalar no Roblox Studio.
 
 ```luau
-local ExodusUI = require(game:GetService("ReplicatedStorage").ExodusUi.init)
+local ExodusUI = loadstring(game:HttpGet(
+  "https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"
+))()
 local ui = ExodusUI.new()
 
 ui:CreateWindow({
@@ -27,7 +27,7 @@ ui:CreateWindow({
 `Build(window, ui)` também é a receita usada por **Reiniciar**. Para abrir a janela por código após montar os controles, chame `window:Show()`.
 
 - [API e migração](docs/api.md)
-- [Exemplos e roteiro de verificação no Studio](docs/examples.md)
+- [Exemplos e roteiro de verificação](docs/examples.md)
 - [Catálogo e processamento dos assets](assets/README.md)
 
 ## Build e testes

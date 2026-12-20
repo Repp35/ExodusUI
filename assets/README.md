@@ -1,14 +1,12 @@
 # Recursos visuais
 
-## Marca, ícones e atlas
+## Marca e ícones
 
-A marca padrão `exodus.logo` reproduz o fantasma fornecido no briefing. `WindowConfig.Logo`, `ui:SetLogo` e `window:SetLogo` aceitam um nome registrado ou uma imagem da experiência.
+A marca padrão `exodus.logo` é o fantasma em vetor (mesmo desenho da logo), desenhado localmente — sem download, sem base64, sem `EditableImage`. Para usar a logo PNG, suba `ghost-logo.png` no Roblox e associe o ID com `ui:SetAsset("exodus.logo", "rbxassetid://...")`. `WindowConfig.Logo`, `ui:SetLogo` e `window:SetLogo` aceitam um nome registrado ou uma imagem da experiência.
 
 Os ícones padrão usam traços do Lucide 0.468.0 convertidos em `Path2D`. A mesma família cobre navegação, ações, estados e controles. Os traços seguem a cor do tema e são desenhados localmente ao montar o controle. Use `ui:GetAssetNames()` para consultar o catálogo instalado. [Licença dos ícones](LUCIDE-LICENSE.txt)
 
-`exodus.activity` usa um atlas PNG com os 64 quadros originais de 44 × 44 px e duração total de 1,92 s. `Animate = false` e a preferência por movimento reduzido mantêm o primeiro quadro do mesmo atlas. A biblioteca só avança os quadros enquanto o recurso está visível.
-
-A marca e o atlas usam os pixels de `ghost-logo.png` e `activity.png` comprimidos com Zstandard. A biblioteca decodifica cada imagem no primeiro uso e compartilha sua textura na instância. Se `EditableImage` estiver indisponível, o lançador exibe o rótulo **Menu** e continua interativo. Para exibir a mesma marca nessa condição, importe `ghost-logo.png` na experiência e associe o ID com `ui:SetAsset("exodus.logo", "rbxassetid://...")`. [Documentação de EditableImage](https://create.roblox.com/docs/reference/engine/classes/EditableImage)
+`exodus.activity` é um ícone em vetor. Atlas animado só funciona com imagem registrada por `rbxassetid://` e descritor `Animation` (veja abaixo). `Animate = false` e a preferência por movimento reduzido mantêm o primeiro quadro do atlas. A biblioteca só avança os quadros enquanto o recurso está visível.
 
 ## Imagens da experiência
 
@@ -24,18 +22,11 @@ Os 158 PNGs de `assets/optional/` conservam os nomes, as dimensões e os pixels 
 
 ## Proveniência e tamanhos
 
-| Saída | Origem no ZIP fornecido | Antes | PNG otimizado |
-| --- | --- | ---: | ---: |
-| `ghost-logo.png` | `branding/ghost-logo.png` | 1.257.369 B | 3.764 B |
-| `activity.png` | WebP animado em `assets/` | 99.152 B | 27.747 B |
-| `optional/` | 158 PNGs em `assets/` | 1.159.781 B | 630.010 B |
-
-A geração preserva os originais. A marca é dimensionada para 144 × 112 px. A marca e o atlas usam paleta com alfa. Os PNGs opcionais usam compressão sem perda.
+Os arquivos em `assets/` são fonte/referência e **não** são carregados pela biblioteca: `ghost-logo.png` (logo da marca, 3.764 B) e `activity.png` (27.747 B) ficam no repo como arquivos, e os 158 PNGs de `optional/` são um catálogo opcional — importe na experiência só os que for usar e registre os IDs.
 
 ```sh
-python3 tools/build-assets.py /caminho/para/o/pacote-descompactado
 python3 tools/build-icons.py /caminho/para/lucide-0.468.0/icons
 python3 tools/build-dist.py
 ```
 
-O gerador de imagens usa Pillow, `zopfli` e `zstandard`. O conversor SVG usa `svgpathtools`. O build do código Luau e a suíte utilizam as saídas já geradas.
+O conversor SVG usa `svgpathtools`. O build do código Luau e a suíte utilizam as saídas já geradas.

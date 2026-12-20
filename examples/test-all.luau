@@ -1,16 +1,8 @@
--- LocalScript em examples, com dist/main como ModuleScript, ou loadstring.
--- loadLibrary executa a library do zero: o Reiniciar usa ela para o
--- reload de verdade (destroi a instancia e carrega outra).
-local function loadLibrary()
-  if script and script.Parent and script.Parent.Parent and script.Parent.Parent:FindFirstChild("dist") then
-    return require(script.Parent.Parent.dist.main)
-  end
-  return loadstring(game:HttpGet(
-    "https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"
-  ))()
-end
-
-local ExodusUi = loadLibrary()
+-- Loadstring para executor: codigo por HttpGet, imagens via http.
+-- Nada de require, nada de ReplicatedStorage.
+local ExodusUi = loadstring(game:HttpGet(
+  "https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"
+))()
 local runtime = ExodusUi.new()
 
 local profiles = {}
@@ -142,8 +134,8 @@ local function build(Window, ExodusUi)
   Visual:AddAlert({ Title = "Erro", Content = "Isto é um Alert do tipo error.", Type = "error" })
   Visual:AddDivider()
   Visual:AddImage({ Title = "Logo padrão", Image = "exodus.logo", Size = UDim2.fromOffset(120, 72) })
-  Visual:AddImage({ Title = "Atlas animado", Image = "exodus.activity", Size = UDim2.fromOffset(52, 52) })
-  Visual:AddImage({ Title = "Frame estático", Image = "exodus.activity", Animate = false, Size = UDim2.fromOffset(40, 40) })
+  ExodusUi:RegisterAsset("catalog", "rbxassetid://6031265976", { Recolorable = true })
+  Visual:AddImage({ Title = "Imagem por rbxassetid", Image = "catalog", Size = UDim2.fromOffset(52, 52) })
   Visual:AddSpacer({ Height = 12 })
   Visual:AddButton({
     Title = "Mostrar Dialog",

@@ -1,14 +1,8 @@
--- LocalScript em examples, com dist/main como ModuleScript, ou loadstring.
-local function loadLibrary()
-  if script and script.Parent and script.Parent.Parent and script.Parent.Parent:FindFirstChild("dist") then
-    return require(script.Parent.Parent.dist.main)
-  end
-  return loadstring(game:HttpGet(
-    "https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"
-  ))()
-end
-
-local ExodusUi = loadLibrary().new()
+-- Loadstring para executor: codigo por HttpGet, imagens via http.
+-- Nada de require, nada de ReplicatedStorage.
+local ExodusUi = loadstring(game:HttpGet(
+  "https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"
+))().new()
 local window = ExodusUi:CreateWindow({
   Title = "Exodus",
   SubTitle = "Catálogo de componentes",

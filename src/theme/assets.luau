@@ -1,6 +1,8 @@
 --!optimize 2
+-- Imagens via http: icones sao vetores desenhados (sem download) e imagens
+-- sao rbxassetid:// (o cliente baixa por http). Nada de base64 embutido,
+-- nada de EditableImage: a biblioteca carrega por loadstring no executor.
 local Icons = require(script.Parent.icons)
-local Images = require(script.Parent.image_data)
 
 local Assets = {}
 
@@ -9,11 +11,10 @@ for _, name in ipairs(Icons.names()) do
   builtins["exodus." .. name] = { Image = name, Builtin = true, Recolorable = true }
 end
 local aliases = { ["exodus.info"] = "exodus.information", ["exodus.assists"] = "exodus.home" }
-builtins["exodus.logo"] = { Image = "ghost-logo", Pixels = "ghost-logo", Builtin = true }
-builtins["exodus.activity"] = {
-  Image = "activity", Pixels = "activity", Builtin = true,
-  Animation = { Columns = 8, FrameCount = 64, FrameSize = Vector2.new(44, 44), FPS = 1 / .03 },
-}
+-- Logo padrao: o fantasma em vetor (mesmo desenho da logo, sem download).
+-- Para usar a logo PNG, suba ela no Roblox e use SetLogo com o rbxassetid.
+builtins["exodus.logo"] = { Image = "emblem", Builtin = true, Recolorable = true }
+builtins["exodus.activity"] = { Image = "activity", Builtin = true, Recolorable = true }
 
 local function isImage(image)
   return type(image) == "string" and (image:match("^rbxassetid://%d+$") or image:match("^rbxasset://.+$"))
@@ -27,18 +28,6 @@ local function validateAnimation(descriptor)
   if type(columns) ~= "number" or columns < 1 or columns > count or columns % 1 ~= 0 then return nil end
   if type(fps) ~= "number" or not (fps >= 1 and fps <= 60) then return nil end
   return { FrameSize = size, FrameCount = count, Columns = columns, FPS = fps }
-end
-
-local function loadPixels(lifetime, definition)
-  local size = Vector2.new(definition.Width, definition.Height)
-  local asset = game:GetService("AssetService"):CreateEditableImage({ Size = size })
-  if not asset then return nil end
-  lifetime:add(function() asset:Destroy() end)
-  local encoding = game:GetService("EncodingService")
-  local compressed = encoding:Base64Decode(buffer.fromstring(definition.Data))
-  local pixels = encoding:DecompressBuffer(compressed, Enum.CompressionAlgorithm.Zstd)
-  asset:WritePixelsBuffer(Vector2.zero, size, pixels)
-  return Content.fromObject(asset)
 end
 
 function Assets.new(lifetime, theme)
@@ -233,20 +222,7 @@ function Assets.new(lifetime, theme)
         visual = nil
       end
       local entry = registry[name] or (isImage(name) and { Image = name }) or {}
-      local bitmap
-      if entry.Pixels then
-        bitmap = cache[entry.Pixels]
-        if bitmap == nil then
-          local ok, result = pcall(function() return loadPixels(lifetime, Images[entry.Pixels]()) end)
-          bitmap = ok and result or false
-          cache[entry.Pixels] = bitmap
-        end
-      end
-      if entry.Pixels and not bitmap then
-        holder:SetAttribute("AssetAvailable", false)
-        return
-      end
-      if not bitmap and (entry.Builtin or not entry.Image) then
+      if entry.Builtin or not entry.Image then
         visual = Icons.create(holder, entry.Image or "image", ink())
         holder:SetAttribute("AssetAvailable", true)
         return
@@ -258,7 +234,7 @@ function Assets.new(lifetime, theme)
       image.ImageTransparency = properties.ImageTransparency or 0
       image.ImageColor3 = properties.ImageColor3 or (entry.Recolorable and (entry.Builtin and theme.Icon or theme.AccentLight))
         or Color3.new(1, 1, 1)
-      if bitmap then image.ImageContent = bitmap else image.Image = entry.Image end
+      image.Image = entry.Image
       image.Parent = holder
       local animation = entry.Animation
       if animation then
@@ -270,31 +246,29 @@ function Assets.new(lifetime, theme)
       end
       visual = image
       holder:SetAttribute("AssetAvailable", true)
-      if not bitmap then
-        preload(entry.Image, function(loaded)
-          if loaded or visual ~= image or not image.Parent then return end
-          if animationLife then
-            animationLife:destroy()
-            animationLife = nil
-          end
-          image.ImageRectSize = Vector2.zero
-          image.ImageRectOffset = Vector2.zero
-          if entry.Fallback and entry.Fallback ~= entry.Image then
-            image.Image = entry.Fallback
-            preload(entry.Fallback, function(fallbackLoaded)
-              if not fallbackLoaded and visual == image and image.Parent then
-                image:Destroy()
-                visual = nil
-                holder:SetAttribute("AssetAvailable", false)
-              end
-            end)
-          else
-            image:Destroy()
-            visual = nil
-            holder:SetAttribute("AssetAvailable", false)
-          end
-        end)
-      end
+      preload(entry.Image, function(loaded)
+        if loaded or visual ~= image or not image.Parent then return end
+        if animationLife then
+          animationLife:destroy()
+          animationLife = nil
+        end
+        image.ImageRectSize = Vector2.zero
+        image.ImageRectOffset = Vector2.zero
+        if entry.Fallback and entry.Fallback ~= entry.Image then
+          image.Image = entry.Fallback
+          preload(entry.Fallback, function(fallbackLoaded)
+            if not fallbackLoaded and visual == image and image.Parent then
+              image:Destroy()
+              visual = nil
+              holder:SetAttribute("AssetAvailable", false)
+            end
+          end)
+        else
+          image:Destroy()
+          visual = nil
+          holder:SetAttribute("AssetAvailable", false)
+        end
+      end)
     end
     mounts[holder] = {
       Name = name,

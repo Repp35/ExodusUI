@@ -1,6 +1,6 @@
 # Exemplos da ExodusUI
 
-Instale a biblioteca em `ReplicatedStorage.ExodusUi.init` conforme o [README](../README.md). Execute cada exemplo como LocalScript em `StarterPlayerScripts`. Eles criam instâncias independentes da biblioteca.
+Carregue a biblioteca por loadstring conforme o [README](../README.md) e execute cada exemplo no executor. Eles criam instâncias independentes da biblioteca.
 
 | Arquivo | Demonstração |
 | --- | --- |
@@ -53,14 +53,14 @@ python3 tools/render-test-all.py --renderer /caminho/para/r-interface \
 
 Use `--case 06-celular` para repetir apenas o caso de toque em retrato. Use `--no-png` para obter as árvores, sem renderizar imagens.
 
-## Roteiro de validação no Studio
+## Roteiro de validação no executor
 
-1. Execute o TestAll com **Play**. Abra pelo fantasma, recolha e reabra rapidamente. Acione Fechar e Reiniciar, primeiro cancelando. Depois confirme e confira que o reinício deixa somente o lançador da nova instância.
+1. Execute o test-all pelo loadstring. Abra pelo fantasma, recolha e reabra rapidamente. Acione Fechar e Reiniciar, primeiro cancelando. Depois confirme e confira que o reinício deixa somente o lançador da nova instância.
 2. Em **Fim da página**, expanda o grupo aninhado, adicione o último item e role até ele. Remova o item com o grupo aberto. Redimensione durante uma expansão. Confira a margem inferior, a reação do canvas e o espaçamento entre o filho bloqueado e o sempre visível.
 3. Compare as avaliações com 5, 12 e 20 estrelas. Alterne a largura do painel. Confira as margens acima e abaixo da grade e se ela ocupa a largura antes de quebrar a próxima linha.
 4. Abra **Cor**. Arraste matiz e opacidade até os extremos, edite o HEX, cancele e aplique. A ponta opaca deve usar a cor selecionada e a outra deve mostrar o quadriculado. Compare os contornos dos botões em **Confirmar** e no seletor.
 5. Teste a Mini quadrada, a pílula vinculada e o painel manual. Verifique que o estado vinculado muda nos dois lugares e que o clique no painel manual move somente o botão. Arraste uma Mini para trás do painel e abra dropdowns e modais.
-6. No emulador de dispositivos, teste mouse e toque em retrato e paisagem. Faça um arraste imediato pela borda, depois pressione sem mover e faça resize. Abra os mesmos modais perto das bordas e com descrições longas. Teste Escape e foco por gamepad quando disponível.
-7. Use as ferramentas do Studio para comparar tempo de montagem e de frame, contagem de instâncias e recursos após ciclos de reinício. Teste o catálogo com as APIs de imagem ativadas e desativadas e com um ID de imagem sem acesso.
+6. No celular, teste mouse e toque em retrato e paisagem. Faça um arraste imediato pela borda, depois pressione sem mover e faça resize. Abra os mesmos modais perto das bordas e com descrições longas. Teste Escape e foco por gamepad quando disponível.
+7. Compare tempo de montagem e de frame, contagem de instâncias e recursos após ciclos de reinício. Teste o catálogo com um ID de imagem sem acesso.
 
 O addon `ui.Native` exporta `createAbilityButton(parent, config)` e `createMouseLock(config)`. Use `window:Own(handle)` para vinculá-los à duração da janela. O botão suporta `SetState` e `IsOn`. O mouse lock suporta `SetEnabled` e `IsEnabled` e restaura o comportamento anterior ao sair.
