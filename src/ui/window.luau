@@ -777,9 +777,13 @@ function WindowModule.create(lib, config)
     if not panel.Visible then
       scale.Scale = targetScale * 0.96
       if panel:IsA("CanvasGroup") then panel.GroupTransparency = 1 end
+      -- O contorno nao segue o GroupTransparency: sem animar ele junto,
+      -- aparecia antes do painel e sumia depois do resto.
+      panelStroke.Transparency = 1
     end
     panel.Visible = true
     if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 0 }, Motion.Duration.Surface) end
+    motion:to(panelStroke, { Transparency = 0.46 }, Motion.Duration.Surface)
     motion:to(scale, { Scale = targetScale }, Motion.Duration.Surface)
     -- O launcher PERMANECE VISIVEL com o hub aberto: fica menor e
     -- transparente (estado "aberto") e segue clicavel para fechar.
@@ -793,6 +797,7 @@ function WindowModule.create(lib, config)
     panel.Interactable = false
     if panel.Visible then
       if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 1 }, Motion.Duration.Surface) end
+      motion:to(panelStroke, { Transparency = 1 }, Motion.Duration.Surface)
       motion:to(scale, { Scale = targetScale * 0.96 }, Motion.Duration.Surface, function()
         if window._minimized then panel.Visible = false end
       end)
@@ -808,6 +813,7 @@ function WindowModule.create(lib, config)
     launcher.Interactable = false
     if not panel.Visible then destroyNow() return end
     if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 1 }, Motion.Duration.Surface) end
+    motion:to(panelStroke, { Transparency = 1 }, Motion.Duration.Surface)
     motion:to(scale, { Scale = targetScale * 0.96 }, Motion.Duration.Surface, function()
       destroyNow()
     end)

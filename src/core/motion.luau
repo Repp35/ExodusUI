@@ -67,9 +67,25 @@ function Motion.reveal(motion, container, show)
   -- sem ele o contorno pisca (aparece antes ou some depois do fade).
   -- Superficie sem contorno (ex.: mini invisivel): nao animar o
   -- contorno, senao o reveal reexibe o contorno escondido.
+  -- Inclui o contorno dos filhos diretos (ex.: o do botao dentro do
+  -- launcher): sem isso ele ficava visivel com o objeto transparente
+  -- e sumia depois do resto. Ao mostrar, o contorno nasce invisivel
+  -- (Transparency 1) e clareia junto; antes o tween ia de 0.46 para
+  -- 0.46 e o contorno aparecia na hora, antes do fade.
+  local edges = {}
   local edge = container:FindFirstChildOfClass("UIStroke")
-  if edge and not container:GetAttribute("NoOutline") then
-    motion:to(edge, { Transparency = show and 0.46 or 1 }, duration)
+  if edge then table.insert(edges, edge) end
+  for _, child in ipairs(container:GetChildren()) do
+    if child:IsA("GuiObject") then
+      local childEdge = child:FindFirstChildOfClass("UIStroke")
+      if childEdge then table.insert(edges, childEdge) end
+    end
+  end
+  if not container:GetAttribute("NoOutline") then
+    for _, e in ipairs(edges) do
+      if show and not container.Visible then e.Transparency = 1 end
+      motion:to(e, { Transparency = show and 0.46 or 1 }, duration)
+    end
   end
   if show then container.Visible = true end
   container.Interactable = show

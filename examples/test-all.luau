@@ -1,13 +1,28 @@
 -- LocalScript em examples, com dist/main como ModuleScript, ou loadstring.
+-- Tudo (load inicial e Reiniciar) usa o ultimo commit: resolve o SHA pela
+-- API do GitHub e, se ela falhar (rate limit), usa a main com um
+-- cache-buster para o raw nao servir codigo velho em cache.
+local function latestRef()
+  local ok, sha = pcall(function()
+    return game:HttpGet("https://api.github.com/repos/Repp35/ExodusUi/commits/main"):match('"sha"%s*:%s*"(%x+)"')
+  end)
+  if ok and type(sha) == "string" and sha ~= "" then return sha end
+  return nil
+end
+local REF = latestRef()
+local function rawUrl(path)
+  if REF then
+    return "https://raw.githubusercontent.com/Repp35/ExodusUi/" .. REF .. "/" .. path
+  end
+  return "https://raw.githubusercontent.com/Repp35/ExodusUi/main/" .. path .. "?v=" .. os.time()
+end
 -- loadLibrary executa a library do zero: o Reiniciar usa ela para o
 -- reload de verdade (destroi a instancia e carrega outra).
 local function loadLibrary()
   if script and script.Parent and script.Parent.Parent and script.Parent.Parent:FindFirstChild("dist") then
     return require(script.Parent.Parent.dist.main)
   end
-  return loadstring(game:HttpGet(
-    "https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"
-  ))()
+  return loadstring(game:HttpGet(rawUrl("dist/main.luau")))()
 end
 
 local ExodusUi = loadLibrary()
@@ -261,14 +276,36 @@ local function mount(visible)
     Position = UDim2.fromOffset(96, 290),
   })
   Linha:AddButton({ Title = "Mostrar mini configurada", Callback = function() configured:Toggle() end })
+  -- Re-executa o test-all do ultimo commit (nunca o script atual). Sem
+  -- rede/HttpGet (teste), cai para o loadLibrary atual. Mora dentro do
+  -- mount para enxergar o mount no fallback.
+  local function reloadScript()
+    local ref
+    local ok, sha = pcall(function()
+      return game:HttpGet("https://api.github.com/repos/Repp35/ExodusUi/commits/main"):match('"sha"%s*:%s*"(%x+)"')
+    end)
+    if ok and type(sha) == "string" and sha ~= "" then ref = sha end
+    local url
+    if ref then
+      url = "https://raw.githubusercontent.com/Repp35/ExodusUi/" .. ref .. "/examples/test-all.luau"
+    else
+      url = "https://raw.githubusercontent.com/Repp35/ExodusUi/main/examples/test-all.luau?v=" .. os.time()
+    end
+    local okSrc, src = pcall(function() return game:HttpGet(url) end)
+    if okSrc and type(src) == "string" and src ~= "" then
+      return loadstring(src)()
+    end
+    ExodusUi = loadLibrary()
+    mount(true)
+  end
   Window:AddFooterButton({
     Id = "reload", Title = "Reiniciar",
     Callback = function()
-      -- Reload de verdade: destroi esta janela E a instancia, carrega
-      -- a library do zero e monta de novo. Sempre.
+      -- Reload de verdade: destroi esta janela E a instancia, busca o
+      -- test-all do ultimo commit e executa de novo. Nunca re-executa
+      -- o script atual.
       Window:Destroy()
-      ExodusUi = loadLibrary()
-      mount(true)
+      reloadScript()
     end,
   })
   Window:AddFooterButton({
