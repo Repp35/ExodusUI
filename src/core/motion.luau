@@ -50,7 +50,7 @@ function Motion.new(lifetime, enabled)
   return motion
 end
 
-function Motion.reveal(motion, container, show)
+function Motion.reveal(motion, container, show, onComplete)
   local scale = container:FindFirstChild("Reveal")
   if not scale then
     scale = Instance.new("UIScale")
@@ -89,7 +89,10 @@ function Motion.reveal(motion, container, show)
   end
   if show then container.Visible = true end
   container.Interactable = show
-  motion:to(scale, { Scale = show and 1 or 0.92 }, duration, function() container.Visible = show end)
+  motion:to(scale, { Scale = show and 1 or 0.92 }, duration, function()
+    container.Visible = show
+    if onComplete then onComplete() end
+  end)
 end
 
 -- Animacao de pressao (original do hub): ao clicar, o objeto fica

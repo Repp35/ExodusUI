@@ -354,8 +354,10 @@ function WindowModule.create(lib, config)
   function window:Destroy()
     if window._destroyed or window._closing then return end
     -- Fechar era instantaneo ("duro"): o Destroy destruia o gui na hora.
-    -- Janela visivel some com fade + encolhe e so depois desmonta.
-    if panel.Visible and panel:IsA("CanvasGroup") then
+    -- Com a UI na tela (janela visivel ou so a mini), some com fade e
+    -- so depois desmonta. Minimizada, so a mini esta na tela e ela some
+    -- com fade pelo Close() tambem.
+    if (panel.Visible or launcher.Visible) and panel:IsA("CanvasGroup") then
       window:Close()
       return
     end
@@ -811,7 +813,20 @@ function WindowModule.create(lib, config)
     window._closing = true
     panel.Interactable = false
     launcher.Interactable = false
-    if not panel.Visible then destroyNow() return end
+    -- A mini some junto com a janela: sem o fade ela ficava congelada
+    -- no estado "aberto" (0.9 / 0.5) e sumia seca quando o gui era
+    -- destruido, sem nenhuma animacao.
+    if not panel.Visible then
+      -- Janela minimizada: so a mini esta na tela. Espera o fade dela
+      -- terminar antes de desmontar; sem nada na tela, desmonta na hora.
+      if launcher.Visible then
+        Motion.reveal(motion, launcher, false, destroyNow)
+      else
+        destroyNow()
+      end
+      return
+    end
+    if launcher.Visible then Motion.reveal(motion, launcher, false) end
     if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 1 }, Motion.Duration.Surface) end
     motion:to(panelStroke, { Transparency = 1 }, Motion.Duration.Surface)
     motion:to(scale, { Scale = targetScale * 0.96 }, Motion.Duration.Surface, function()

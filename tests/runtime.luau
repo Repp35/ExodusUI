@@ -759,11 +759,13 @@ assert(enteringPanel.GroupTransparency == 0, "entrance ends opaque")
 assert(enteringScale.Scale > startScale, "entrance ends at full size")
 -- Saida: Destroy() some com fade antes de desmontar.
 deferTweens = true
+local enteringLauncher = entering.Gui:FindFirstChild("Launcher")
 entering:Destroy()
 assert(enteringPanel.Visible, "exit keeps the panel until the fade ends")
 assert(not entering._destroyed, "exit destroys only after the fade")
 finishTweens()
 assert(entering._destroyed, "exit destroys after the fade")
+assert(enteringLauncher.GroupTransparency == 1, "exit fades the mini out with the window")
 deferTweens = false
 click(find(win.Instance,"FooterButton_reload"))
 local newUi = instances[#instances]
