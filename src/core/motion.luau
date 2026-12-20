@@ -55,7 +55,7 @@ function Motion.reveal(motion, container, show)
   if not scale then
     scale = Instance.new("UIScale")
     scale.Name = "Reveal"
-    scale.Scale = container.Visible and 1 or 0.96
+    scale.Scale = container.Visible and 1 or 0.92
     scale.Parent = container
   end
   local duration = Motion.Duration.Surface
@@ -63,9 +63,43 @@ function Motion.reveal(motion, container, show)
     if not container.Visible then container.GroupTransparency = 1 end
     motion:to(container, { GroupTransparency = show and 0 or 1 }, duration)
   end
+  -- O contorno some e aparece junto com o objeto, na mesma duracao:
+  -- sem ele o contorno pisca (aparece antes ou some depois do fade).
+  local edge = container:FindFirstChildOfClass("UIStroke")
+  if edge then
+    motion:to(edge, { Transparency = show and 0.46 or 1 }, duration)
+  end
   if show then container.Visible = true end
   container.Interactable = show
-  motion:to(scale, { Scale = show and 1 or 0.96 }, duration, function() container.Visible = show end)
+  motion:to(scale, { Scale = show and 1 or 0.92 }, duration, function() container.Visible = show end)
+end
+
+-- Animacao de pressao (original do hub): ao clicar, o objeto fica
+-- transparente e diminui; ao soltar, volta. Devolve start/finish para
+-- o chamador ligar nos proprios handlers de input.
+function Motion.press(motion, root)
+  local pressScale = root:FindFirstChild("PressScale")
+  if not pressScale then
+    pressScale = Instance.new("UIScale")
+    pressScale.Name = "PressScale"
+    pressScale.Scale = 1
+    pressScale.Parent = root
+  end
+  local baseTransparency
+  local function start()
+    if root:IsA("CanvasGroup") then
+      baseTransparency = root.GroupTransparency
+      motion:to(root, { GroupTransparency = math.min(1, baseTransparency + 0.4) }, Motion.Duration.Feedback)
+    end
+    motion:to(pressScale, { Scale = 0.9 }, Motion.Duration.Feedback)
+  end
+  local function finish()
+    if root:IsA("CanvasGroup") and baseTransparency ~= nil then
+      motion:to(root, { GroupTransparency = baseTransparency }, Motion.Duration.Feedback)
+    end
+    motion:to(pressScale, { Scale = 1 }, Motion.Duration.Feedback)
+  end
+  return start, finish
 end
 
 function Motion.text(motion, label, value, restingTransparency)
@@ -105,7 +139,36 @@ function Motion.feedback(button, motion, theme)
     pressScale.Name = "PressScale"
     pressScale.Parent = button
   end
-  local function highlight()
+  -- Posicao atual do mouse (Roblox). Sem mouse (stub/CLI), devolve nil
+  -- e o highlight usa o comportamento antigo.
+  local function mousePosition()
+    local ok, players = pcall(function() return game:GetService("Players") end)
+    if not ok or not players then return nil end
+    local okPlayer, player = pcall(function() return players.LocalPlayer end)
+    if not okPlayer or not player then return nil end
+    local okMouse, mouse = pcall(function() return player:GetMouse() end)
+    if not okMouse or not mouse then return nil end
+    return { X = mouse.X, Y = mouse.Y }
+  end
+  -- So o botao do TOPO naquela posicao clareia: o input do Roblox chega
+  -- em TODOS os GuiButtons sobrepostos, entao sem isso clicar no switch
+  -- do toggle clareava tambem o botao de fundo do card inteiro.
+  -- Sem posicao (hover por teclado/selecao, ou ambiente sem a API),
+  -- cai no comportamento antigo.
+  local function topmostAt(position)
+    if not position or type(position.X) ~= "number" or type(position.Y) ~= "number" then return true end
+    local ancestor = button
+    while ancestor and ancestor.ClassName ~= "ScreenGui" do ancestor = ancestor.Parent end
+    if not ancestor then return true end
+    local ok, objects = pcall(function() return ancestor:GetGuiObjectsAtPosition(position.X, position.Y) end)
+    if not ok or type(objects) ~= "table" then return true end
+    for _, object in ipairs(objects) do
+      if object:IsA("GuiButton") then return object == button end
+    end
+    return true
+  end
+  local function highlight(position)
+    if not topmostAt(position) then return end
     local surface = button
     local target = button:GetAttribute("FeedbackSurface")
     if target == "Parent" then surface = button.Parent end
@@ -144,13 +207,13 @@ function Motion.feedback(button, motion, theme)
   end
   button.SelectionGained:Connect(function() focused = true highlight() end)
   button.SelectionLost:Connect(function() focused = false pressed = nil highlight() end)
-  button.MouseEnter:Connect(function() hovered = true highlight() end)
+  button.MouseEnter:Connect(function() hovered = true highlight(mousePosition()) end)
   button.MouseLeave:Connect(function() hovered = false pressed = nil highlight() end)
   button.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
       or input.KeyCode == Enum.KeyCode.ButtonA then
       pressed = input
-      highlight()
+      highlight(input.Position)
     end
   end)
   button.InputEnded:Connect(function(input)

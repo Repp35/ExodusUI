@@ -188,15 +188,16 @@ local function newHandle(ctx, id, kind, initial, apply, root, titleLabel)
   function handle:SetLocked(locked)
     handle._locked = locked == true
     if handle._locked and handle._onLock then handle._onLock() end
-    -- Bloqueado: uma camada cinza por cima do componente INTEIRO, com o
-    -- cadeado centralizado. Os filhos ficam fora do card, entao continuam
-    -- visiveis e acessiveis; a seta de expandir (ZIndex 5) fica por cima
-    -- da camada (ZIndex 4) para continuar clicavel.
+    -- Bloqueado: uma camada cinza ESCURA por cima do componente INTEIRO,
+    -- com o cadeado centralizado. Os filhos de verdade (os de dentro,
+    -- abertos pelo `^`) trancam junto; a seta de expandir (ZIndex 5)
+    -- fica por cima da camada (ZIndex 4) para continuar clicavel e os
+    -- filhos continuarem visiveis.
     if handle._locked and not badge then
       badge = Instance.new("Frame")
       badge.Name = "Locked"
-      badge.BackgroundColor3 = Color3.fromRGB(128, 128, 135)
-      badge.BackgroundTransparency = 0.45
+      badge.BackgroundColor3 = Color3.fromRGB(28, 28, 34)
+      badge.BackgroundTransparency = 0.3
       badge.BorderSizePixel = 0
       badge.Size = UDim2.fromScale(1, 1)
       badge.ZIndex = 4
@@ -213,6 +214,22 @@ local function newHandle(ctx, id, kind, initial, apply, root, titleLabel)
       Assets.createIcon(lockIcon, "exodus.lock", { Size = UDim2.fromScale(1, 1) })
     end
     if badge then badge.Visible = handle._locked end
+    -- Propaga para os filhos de verdade do container dobrado. Filhos
+    -- trancados pelo pai destrancam junto; filho trancado por conta
+    -- propria (_lockedByParent == false) continua trancado.
+    if handle._foldedChildren then
+      for _, child in ipairs(handle._foldedChildren) do
+        if child ~= handle and type(child.SetLocked) == "function" then
+          if locked then
+            child._lockedByParent = true
+            child:SetLocked(true)
+          elseif child._lockedByParent then
+            child:SetLocked(false)
+          end
+        end
+      end
+    end
+    if not locked then handle._lockedByParent = false end
     updateAvailability()
   end
   function handle:Destroy()
@@ -306,6 +323,7 @@ function Elements.addToggle(ctx, parent, id, config)
   thumb.Size = UDim2.fromOffset(16, 16)
   thumb.Parent = track
   corner(thumb, 999)
+  stroke(thumb)
   local clickArea = Instance.new("TextButton")
   clickArea.Name = "Click"
   clickArea.BackgroundTransparency = 1
@@ -829,6 +847,7 @@ local function addSegments(ctx, parent, id, config, withNumber)
   indicator.Size = UDim2.new(1 / count, -4, 1, -4)
   indicator.Visible = #values > 0
   corner(indicator, theme.RadiusTable.Control)
+  stroke(indicator)
   indicator.Parent = row
 
   local buttons = {}
@@ -1195,6 +1214,7 @@ function Elements.addReadout(ctx, parent, id, config)
   valuePadding.PaddingRight = UDim.new(0, 12)
   valuePadding.Parent = valueLabel
   corner(valueLabel, theme.RadiusTable.Control)
+  stroke(valueLabel)
   local handle
   local function apply(value)
     Motion.text(ctx.motion, valueLabel, tostring(value or ""), 0)
@@ -1225,6 +1245,7 @@ function Elements.addProgressBar(ctx, parent, id, config)
   bar.Size = UDim2.new(1, -24, 0, 8)
   bar.Parent = card
   corner(bar, 999)
+  stroke(bar)
   local fill = Instance.new("Frame")
   fill.Name = "Fill"
   fill.BackgroundColor3 = theme.ProgressFill
@@ -1232,6 +1253,7 @@ function Elements.addProgressBar(ctx, parent, id, config)
   fill.Size = UDim2.new(0, 0, 1, 0)
   fill.Parent = bar
   corner(fill, 999)
+  stroke(fill)
   local handle
   local function apply(value)
     local number = State.clampNumber(value, min, max, min)

@@ -112,6 +112,32 @@ function methods:GetPropertyChangedSignal(name)
   if not self._signals[name] then self._signals[name]=signal() end
   return self._signals[name]
 end
+-- GuiObjects na posicao, do topo para baixo (por ZIndex): o input do
+-- Roblox chega em todos os botoes sobrepostos, e o feedback so pode
+-- clarear o do topo. A geometria do stub e plana (tudo 0,0/580,460),
+-- entao a ordem vem do ZIndex; sem empate no cenario de teste.
+function methods:GetGuiObjectsAtPosition(x, y)
+  local out = {}
+  for _, object in ipairs(self:GetDescendants()) do
+    if object:IsA("GuiButton") then
+      local visible = true
+      local ancestor = object
+      while ancestor do
+        if ancestor.Visible == false then visible = false break end
+        ancestor = ancestor.Parent
+      end
+      if visible then
+        local pos = object.AbsolutePosition
+        local size = object.AbsoluteSize
+        if x >= pos.X and x <= pos.X + size.X and y >= pos.Y and y <= pos.Y + size.Y then
+          table.insert(out, object)
+        end
+      end
+    end
+  end
+  table.sort(out, function(a, b) return (a.ZIndex or 1) > (b.ZIndex or 1) end)
+  return out
+end
 function methods:Destroy()
   if self._dead then return end
   self._dead=true
@@ -307,6 +333,16 @@ ui:Notify({Title="Notification"})
 window:Destroy()
 assert(ui.Options.alive==nil,"window destroys Options")
 assert(root:FindFirstChild("ExodusUiOverlay"),"overlay survives individual window")
+-- Reiniciar na mesma instancia: destruir a janela e criar outra com os
+-- mesmos Ids tem que funcionar (nada de Id preso em Options).
+local again = ui:CreateWindow({Title="Again"})
+local againSection = again:AddTab({Title="Main"}):AddSection("S")
+local againToggle = againSection:AddToggle("toggle",{Title="Toggle"})
+assert(againToggle and ui.Options.toggle == againToggle,"recreate after destroy reuses Ids")
+againToggle:SetValue(true)
+assert(againToggle.Value == true,"recreated toggle works")
+again:Destroy()
+assert(ui.Options.toggle == nil,"recreated window cleanup")
 ui:Destroy()
 assert(#root:GetChildren()==0,"library destroys all guis")
 assert(input.InputBegan:Count()==0 and input.InputChanged:Count()==0 and input.InputEnded:Count()==0,"all global input listeners released")
@@ -322,6 +358,18 @@ orphan.Parent=root
 local fresh=loadLibrary()
 assert(orphan._dead,"orphan cleanup")
 fresh:Destroy()
+-- Executor com acesso a arquivo: o PNG embutido do cadeado resolve pelo
+-- getcustomasset (mesmo caminho do logo). Sem isso o stub nao tem arquivo.
+shared.getcustomasset = function(path) return "rbxasset://" .. path end
+-- O Reiniciar do test-all chama loadLibrary() de novo: registra as
+-- instancias para achar a nova depois do reload.
+local instances = {}
+local factory = loadLibrary
+loadLibrary = function()
+  local lib = factory()
+  instances[#instances + 1] = lib
+  return lib
+end
 local demoUi = loadLibrary()
 demo(demoUi)
 local win = demoUi._windows[1]
@@ -337,6 +385,26 @@ local function find(parent,name,text)
 end
 local function click(obj) obj.Activated:Fire() end
 local function control(id,name) return find(opts[id].Instance,name) end
+-- Topbar: botoes de acao no extremo direito, com contorno inteiro.
+local actionsBar = find(win.Instance, "HeaderActions")
+assert(actionsBar.Size.Y.Offset == 34, "actions bar leaves room for the button outline")
+local actionsLayout = actionsBar:FindFirstChildOfClass("UIListLayout")
+assert(actionsLayout.HorizontalAlignment == Enum.HorizontalAlignment.Right, "header actions align right")
+assert(actionsLayout.VerticalAlignment == Enum.VerticalAlignment.Center, "header actions centred")
+for _, action in ipairs(actionsBar:GetChildren()) do
+  if action:IsA("TextButton") then
+    assert(action:FindFirstChildOfClass("UIStroke"), "header action has an outline")
+  end
+end
+-- _headers nao seta mais Position a mao (o layout manda).
+local infoBtn = find(win.Instance, "Info")
+assert(infoBtn.Position.X.Scale == 0, "header shortcut position comes from the layout")
+-- Sidebar: a superficie nao tem contorno, os botoes de pagina tem.
+local rail = find(win.Instance, "NavSurface")
+assert(not rail:FindFirstChildOfClass("UIStroke"), "nav surface has no outline")
+for _, tab in ipairs(win._tabs) do
+  assert(tab.NavButton:FindFirstChildOfClass("UIStroke"), "page button has an outline")
+end
 assert(win.Instance:FindFirstChild("TitleBar"):FindFirstChild("Title").Font == Enum.Font.GothamBold)
 assert(control("AutoFarm","Title").FontFace.Weight == Enum.FontWeight.SemiBold)
 assert(control("AutoFarm","Description").Font == Enum.Font.Gotham)
@@ -472,6 +540,39 @@ local locked = opts.LockedFeature
 assert(locked:IsLocked() and find(locked.Instance, "Locked").Visible)
 local lockLayer = find(locked.Instance, "Locked")
 assert(lockLayer.BackgroundTransparency < 1 and find(lockLayer, "LockIcon"), "locked overlay covers the card with a lock")
+-- Cinza escuro no bloqueio.
+assert(lockLayer.BackgroundColor3.R < 0.2 and lockLayer.BackgroundTransparency == 0.3, "locked overlay is dark grey")
+-- O cadeado e um asset de imagem, nao um vetor desenhado.
+local lockIcon = find(lockLayer, "LockIcon")
+assert(lockIcon:FindFirstChildOfClass("ImageLabel"), "lock is a real image asset")
+-- Filhos de verdade trancam junto com o pai; o sempre-visivel nao.
+assert(opts.UnlockedChild:IsLocked() and find(opts.UnlockedChild.Instance, "Locked").Visible, "folded child locks with its parent")
+assert(not opts.SharedChild:IsLocked(), "always-visible child is not locked with the parent")
+-- Filhos: sem margem gigante no fim; sempre-visivel igual ao dobrado.
+local function bodyPadding(body)
+  for _, child in ipairs(body:GetChildren()) do
+    if child.ClassName == "UIPadding" then return child end
+  end
+  return nil
+end
+local foldedBody = opts.UnlockedChild.Instance.Parent
+local inlineBody = opts.SharedChild.Instance.Parent
+local foldedPad = bodyPadding(foldedBody)
+local inlinePad = bodyPadding(inlineBody)
+assert(foldedPad and foldedPad.PaddingTop.Offset == 0 and foldedPad.PaddingBottom.Offset == 0, "folded children have no end margin")
+assert(inlinePad and inlinePad.PaddingTop.Offset == 0 and inlinePad.PaddingBottom.Offset == 0, "always-visible children have no end margin")
+assert(foldedPad.PaddingLeft.Offset == inlinePad.PaddingLeft.Offset and foldedPad.PaddingRight.Offset == inlinePad.PaddingRight.Offset, "children share the same indent")
+assert(opts.UnlockedChild.Instance.Size.Y.Offset == opts.SharedChild.Instance.Size.Y.Offset, "folded and always-visible children are the same height")
+-- Expandir e recolher usam a mesma duracao: a altura anima junto.
+-- (O corpo dobrado do AutoFarm: Nested + Interval, 44 + 44 + gap 6.)
+local autoBody = opts.Nested.Instance.Parent
+local expandConstraint = autoBody:FindFirstChildOfClass("UISizeConstraint")
+assert(expandConstraint and autoBody.ClipsDescendants, "folded children animate their height")
+opts.AutoFarm:SetExpanded(false)
+assert(expandConstraint.MaxSize.Y == 0, "collapsed children have zero height")
+opts.AutoFarm:SetExpanded(true)
+assert(expandConstraint.MaxSize.Y == 94, "expanded children size to their content")
+assert(autoBody.Visible, "expanded children are visible")
 assert(control("Amount", "Number").TextXAlignment == Enum.TextXAlignment.Center, "stepper value centred")
 assert(control("Status", "Value").AutomaticSize == Enum.AutomaticSize.X, "readout value is content-sized")
 local stars = find(opts.Rating.Instance, "Stars")
@@ -482,11 +583,42 @@ assert(find(win.Instance, "FooterLine").Position.X.Offset == 12, "footer divider
 local defaultWin = demoUi:CreateWindow({Title = "DefaultVisible"})
 assert(defaultWin.Instance.Visible, "Visible defaults to true")
 defaultWin:Destroy()
+-- Clique de verdade no switch: o input chega no switch E no fundo do
+-- card; so o switch (topo) pode clarear. Janela limpa: so o switch tem
+-- ZIndex 2, entao o stub (geometria plana) resolve o topo por ele.
+local topWin = demoUi:CreateWindow({Title = "Topmost"})
+local topToggle = topWin:AddTab({Title = "Main"}):AddSection("S"):AddToggle("top", {Title = "Top"})
+local topCard = topToggle.Instance
+local topClick, topBackground, topTrack = nil, nil, nil
+for _, object in ipairs(topCard:GetDescendants()) do
+  if object.Name == "Click" then topClick = object end
+  if object.Name == "Background" then topBackground = object end
+  if object.Name == "Track" then topTrack = object end
+end
+local topTrackBorder = topTrack:FindFirstChildOfClass("UIStroke")
+local topCardBorder = topCard:FindFirstChildOfClass("UIStroke")
+local topResting = topTrackBorder.Transparency
+local topCardResting = topCardBorder.Transparency
+local realClick = {UserInputType = Enum.UserInputType.MouseButton1, Position = {X = 100, Y = 100}}
+topClick.InputBegan:Fire(realClick)
+topBackground.InputBegan:Fire(realClick)
+assert(topTrackBorder.Transparency < topResting, "real switch press brightens the track")
+assert(topCardBorder.Transparency == topCardResting, "real switch press leaves the card border alone")
+topClick.InputEnded:Fire(realClick)
+topBackground.InputEnded:Fire(realClick)
+assert(topTrackBorder.Transparency == topResting, "switch border rests after release")
+topWin:Destroy()
 click(control("LockedFeature", "Click"))
 assert(not locked.Value)
 click(control("LockedFeature", "Expand"))
+assert(locked:IsExpanded())
+-- Filho de verdade trancado junto: clicar nao muda nada.
 click(control("UnlockedChild", "Click"))
-assert(locked:IsExpanded() and opts.UnlockedChild.Value)
+assert(not opts.UnlockedChild.Value, "locked child does not toggle")
+locked:SetLocked(false)
+assert(not opts.UnlockedChild:IsLocked(), "unlocking the parent unlocks the child")
+click(control("UnlockedChild", "Click"))
+assert(opts.UnlockedChild.Value)
 assert(opts.SharedChild.Instance.Parent.Name == "InlineChildren" and opts.SharedChild.Instance.Parent.Visible)
 click(find(opts.TriggerMode3.Instance, "Segment", "Auto"))
 assert(opts.TriggerMode3.Value == "Auto")
@@ -603,11 +735,14 @@ finishTweens()
 deferTweens = false
 assert(win.Instance.Visible)
 click(find(win.Instance,"FooterButton_reload"))
-local reloaded = demoUi._windows[1]
+local newUi = instances[#instances]
+assert(newUi and newUi ~= demoUi, "reload loads a fresh library instance")
+local reloaded = newUi._windows[1]
 assert(win._destroyed and reloaded ~= win and reloaded.Instance.Visible)
-assert(#demoUi._windows == 1 and opts.WalkSpeed.Value == 32)
+assert(#newUi._windows == 1 and newUi.Options.WalkSpeed.Value == 32)
 click(find(reloaded.Instance,"FooterButton_close"))
-assert(reloaded._destroyed and next(opts)==nil)
+assert(reloaded._destroyed and next(newUi.Options)==nil)
+newUi:Destroy()
 demoUi:Destroy()
 assert(input.InputBegan:Count()==0 and input.InputChanged:Count()==0 and input.InputEnded:Count()==0)
 print("Runtime lifecycle/state and test-all checks passed")

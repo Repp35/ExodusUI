@@ -1,6 +1,6 @@
 --!optimize 2
 -- Icons embutidos da ExodusUi (reaproveitados da base).
--- 4 PNGs base64 (assists, settings, chevron, minimize) + logo.
+-- 5 PNGs base64 (assists, settings, chevron, minimize, lock) + logo.
 -- close / check / information sao desenhados com Frames (vetor), como na base.
 -- Nenhum outro modulo toca arquivos do executor: o cache em disco passa
 -- por src/core/env.luau e usa a pasta "ExodusUi".
@@ -35,6 +35,16 @@ local IMAGES = {
       "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAA1ElEQVR42u3WTQ7BQBiH8bZshLiGxL4LO5yES7kNt2BhLbbWiEz/kplEmmbUR9+SPE2exMa0P32nlTjnkn8uAQAAAAAAAAAAAAAAAAAAPw5IfVYXVvt8dRbLSp8tCufrfApIHxYaGN6BruqXruFlQPglcrVVB7VWG4N26qiWFVNQCxBmsKf2rr3jpsYxxLPRGaqTX+xi2NV3Pyax/RAbofCFhTq3dAdWFRv7rU08UnM1VTOj8iYeo9al33qRZX6krOOvBAAAAAAAAAAAAAAAAAAAaKoC/b1kd0qdb08AAAAASUVORK5CYII=",
     }),
     fallback = "rbxasset://textures/ui/Settings/Slider/Less.png",
+  },
+  lock = {
+    png = table.concat({
+      "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAABG0lEQVR4nO2awRKDIAxEodP//2V6csZxShUCu0x579hWs1mTgNqU",
+      "AAAAAAAANiQ7gpZSSu27nLNUkzTYr8SvqIx4KYKk1JZ8z+97me7yiERmVoOsAlZlagW0DjvHcJxmQC2ZJ4lEjm1F2gJPE1AuhVMM",
+      "mDXBZ5xXVgGtV/Xv9gGrggFuAW4wwC3ADQa4BbgZutaqbmFTGrdPGHISZeJXokaEW8CZ/Ij4IQPcyR9EdGw/BLsNWOXqH/TqoQLc",
+      "Aty8zfHPS5ilpVwGfFu7j8+kRmzfAg4D7nZu0td1VIBbgBuHAXdDjiGoBAPcAtxggFuAG5cBtUkvvx8I7bpWeibQ+2yQFogcrP5P",
+      "X42IjnAFuE2Ixt/+xQgAAADsywff4lpJUfw6cwAAAABJRU5ErkJggg==",
+    }),
+    fallback = "",
   },
 }
 

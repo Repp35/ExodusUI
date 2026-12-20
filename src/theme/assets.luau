@@ -133,7 +133,10 @@ function Assets.createIcon(parent, icon, properties)
     return vector
   end
   local image = Assets.resolveImage(icon)
-  if entry and entry.Builtin and (not image or builtinName == "globe" or builtinName == "emblem" or builtinName == "adjust" or builtinName == "lock" or builtinName == "document" or string.sub(image,1,11) == "rbxasset://") then
+  -- "lock" e asset de imagem (PNG embutido), nunca vetor: cai no
+  -- ImageLabel abaixo; sem acesso a arquivo, resolveImage devolve nil
+  -- e createIcon devolve nil (mesmo padrao do logo).
+  if builtinName ~= "lock" and entry and entry.Builtin and (not image or builtinName == "globe" or builtinName == "emblem" or builtinName == "adjust" or builtinName == "document" or string.sub(image,1,11) == "rbxasset://") then
     local vector = Instance.new("Frame")
     vector.BackgroundTransparency = 1
     vector.Name = "Icon"
@@ -166,9 +169,6 @@ function Assets.createIcon(parent, icon, properties)
       line(.21,.65,.11,.48)
       line(.79,.65,.11,.48)
       line(.5,.86,.66,.11)
-    elseif builtinName == "lock" then
-      line(.5,.34,.43,.55,0,true)
-      line(.5,.64,.68,.48)
     elseif builtinName == "document" then
       line(.5,.5,.68,.88,0,true)
       line(.5,.38,.4,.08)

@@ -70,6 +70,7 @@ function Controls.slider(parent, life, motion, spec)
   fill.BackgroundColor3 = theme.SliderFill
   fill.Parent = rail
   Controls.corner(fill, theme.RadiusTable.Pill)
+  Motion.outline(fill)
 
   local thumb = Instance.new("Frame")
   thumb.Name = "Thumb"

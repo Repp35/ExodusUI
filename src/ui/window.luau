@@ -252,6 +252,17 @@ function WindowModule.create(lib, config)
   Assets.createIcon(reopenLogo,"exodus.emblem")
   corner(reopen, theme.RadiusTable.Pill or 999)
   local reopenStroke = stroke(reopen)
+  -- O lanchador E uma mini: mesma animacao de pressao do hub — ao
+  -- clicar fica transparente e diminui (escala 0.9), ao soltar volta.
+  local launcherPress, launcherRelease = Motion.press(motion, launcher)
+  lifetime:connect(reopen.InputBegan, function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+      or input.KeyCode == Enum.KeyCode.ButtonA then
+      launcherPress()
+    end
+  end)
+  lifetime:connect(reopen.InputEnded, function() launcherRelease() end)
+  lifetime:connect(reopen.Activated, function() launcherRelease() end)
 
   local window = {}
   window.Title = config.Title
@@ -382,26 +393,42 @@ function WindowModule.create(lib, config)
   nav.ZIndex = 2
   corner(nav, theme.RadiusTable.Card)
   corner(rail, theme.RadiusTable.Card)
-  local railStroke = stroke(rail)
-  -- Acoes do header numa faixa com rolagem: se um dia houver mais icones,
-  -- eles rolam em vez de cobrir o titulo.
+  -- A superficie da sidebar (o local onde os botoes de pagina ficam)
+  -- NAO tem contorno; os botoes de pagina tem (cada NavButton tem o
+  -- proprio UIStroke, criado em AddTab).
+  -- Acoes do header numa faixa: os botoes ficam alinhados a direita, no
+  -- extremo direito da topbar. A faixa e 4px mais alta que os botoes e
+  -- tem padding de 2px, para o contorno (que sai 0.5px para fora do
+  -- botao) nao ser cortado pela borda do ScrollingFrame. Sem
+  -- AutomaticCanvasSize: com CanvasSize 0 o canvas tem o tamanho da
+  -- faixa, e o layout alinha os botoes a direita DELA (com canvas
+  -- automatico o canvas era so o conteudo, e os botoes ficavam 42px
+  -- antes do extremo direito).
   local actionsBar = Instance.new("ScrollingFrame")
   actionsBar.Name = "HeaderActions"
   actionsBar.BackgroundTransparency = 1
   actionsBar.BorderSizePixel = 0
   actionsBar.AnchorPoint = Vector2.new(1, 0)
-  actionsBar.Position = UDim2.new(1, -10, 0, 10)
-  actionsBar.Size = UDim2.fromOffset(146, 30)
+  actionsBar.Position = UDim2.new(1, -10, 0, 8)
+  actionsBar.Size = UDim2.fromOffset(146, 34)
   actionsBar.ScrollingDirection = Enum.ScrollingDirection.X
   actionsBar.ScrollBarThickness = 0
-  actionsBar.AutomaticCanvasSize = Enum.AutomaticSize.X
+  actionsBar.AutomaticCanvasSize = Enum.AutomaticSize.None
   actionsBar.CanvasSize = UDim2.new(0, 0, 0, 0)
   actionsBar.Parent = titleBar
   local actionsLayout = Instance.new("UIListLayout")
   actionsLayout.FillDirection = Enum.FillDirection.Horizontal
   actionsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+  actionsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+  actionsLayout.VerticalAlignment = Enum.VerticalAlignment.Center
   actionsLayout.Padding = UDim.new(0, 7)
   actionsLayout.Parent = actionsBar
+  local actionsPadding = Instance.new("UIPadding")
+  actionsPadding.PaddingTop = UDim.new(0, 2)
+  actionsPadding.PaddingBottom = UDim.new(0, 2)
+  actionsPadding.PaddingLeft = UDim.new(0, 2)
+  actionsPadding.PaddingRight = UDim.new(0, 2)
+  actionsPadding.Parent = actionsBar
   local function headerAction(name,image,order,callback)
     local action = Instance.new("TextButton")
     action.Name = name
@@ -444,14 +471,15 @@ function WindowModule.create(lib, config)
     shortcuts[key] = shortcut
   end
   function window:_headers()
-    local offset = 37
+    -- So liga/desliga os atalhos; a posicao e do UIListLayout da
+    -- actionsBar (alinhamento a direita). Antes este codigo setava
+    -- Position a mao, o que brigava com o layout e empurrava os botoes
+    -- para fora do extremo direito.
     for _,key in ipairs({"Config","Info"}) do
       local button = shortcuts[key]
       button.Visible = false
       for _,tab in ipairs(window._tabs) do
         if tab.Header == key and tab.NavButton.Visible then
-          button.Position = UDim2.new(1,-42-offset,0,10)
-          offset += 37
           button.Visible = true
           break
         end
@@ -460,7 +488,6 @@ function WindowModule.create(lib, config)
   end
   window._paints[#window._paints+1] = function()
     rail.BackgroundColor3 = theme.Surface
-    railStroke.Color = theme.Outline
     divider.BackgroundColor3 = theme.Divider
   end
 
@@ -610,6 +637,7 @@ function WindowModule.create(lib, config)
     local menuCtx = Scope.attach(ctx, overflowMenu)
     local visibleIndex = 0
     corner(overflowMenu, theme.RadiusTable.Control)
+    stroke(overflowMenu)
     local menuLayout = Instance.new("UIListLayout")
     menuLayout.SortOrder = Enum.SortOrder.LayoutOrder
     menuLayout.Padding = UDim.new(0, Spec.CARD_GAP)
@@ -634,6 +662,7 @@ function WindowModule.create(lib, config)
         item.Size = UDim2.new(1, 0, 0, 28)
         item.Parent = overflowMenu
         corner(item, theme.RadiusTable.Control)
+        stroke(item)
         menuCtx.lifetime:connect(item.Activated, function()
           overflowMenu:Destroy()
           overflowMenu = nil

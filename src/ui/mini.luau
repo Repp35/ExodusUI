@@ -78,6 +78,7 @@ function Mini.create(ctx, id, config)
     header.TextSize = 13
     header.Active = true
     header.Parent = root
+    Motion.outline(header, theme.Outline)
   end
 
   local button = Instance.new("TextButton")
@@ -92,6 +93,8 @@ function Mini.create(ctx, id, config)
   if panel then
     Motion.outline(button, theme.Outline)
   else
+    -- O botao preenche a mini inteira: contorno proprio, alem do da raiz.
+    Motion.outline(button, theme.Outline)
     button:SetAttribute("FeedbackSurface", "Parent")
   end
   button.Parent = root
@@ -238,9 +241,15 @@ function Mini.create(ctx, id, config)
     sync("Square", square)
   end
 
+  -- Animacao de pressao do hub: ao clicar a mini fica transparente e
+  -- diminui (escala 0.9); ao soltar volta. A entrada/saida com fade e
+  -- escala vem do Motion.reveal em Show()/Hide().
+  local miniPress, miniRelease = Motion.press(motion, root)
+
   local function release()
     if not held then return end
     held = nil
+    miniRelease()
     if type(config.OnRelease) == "function" then pcall(config.OnRelease) end
   end
   function mini:Show()
@@ -303,6 +312,7 @@ function Mini.create(ctx, id, config)
     moved = false
     if not canInteract() or held then return end
     held = event
+    miniPress()
     if type(config.OnPress) == "function" then pcall(config.OnPress, event) end
   end)
   life:connect(input.InputEnded, function(event) if event == held then release() end end)

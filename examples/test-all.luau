@@ -1,16 +1,23 @@
 -- LocalScript em examples, com dist/main como ModuleScript, ou loadstring.
-local ExodusUi
-if script and script.Parent and script.Parent.Parent and script.Parent.Parent:FindFirstChild("dist") then
-  ExodusUi = require(script.Parent.Parent.dist.main)
-else
-  ExodusUi = loadstring(game:HttpGet(
+-- loadLibrary executa a library do zero: o Reiniciar usa ela para o
+-- reload de verdade (destroi a instancia e carrega outra).
+local function loadLibrary()
+  if script and script.Parent and script.Parent.Parent and script.Parent.Parent:FindFirstChild("dist") then
+    return require(script.Parent.Parent.dist.main)
+  end
+  return loadstring(game:HttpGet(
     "https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"
   ))()
 end
 
+local ExodusUi = loadLibrary()
+
 ExodusUi:RegisterAsset("catalog", "rbxassetid://6031265976", { Recolorable = true })
 
 local function mount(visible)
+  -- O asset do catalogo vive na instancia: no reload ele precisa ser
+  -- registrado de novo na instancia nova.
+  ExodusUi:RegisterAsset("catalog", "rbxassetid://6031265976", { Recolorable = true })
   local Window = ExodusUi:CreateWindow({
     Title = "Exodus",
     SubTitle = "Teste de componentes",
@@ -227,7 +234,10 @@ local function mount(visible)
   Window:AddFooterButton({
     Id = "reload", Title = "Reiniciar",
     Callback = function()
+      -- Reload de verdade: destroi esta janela E a instancia, carrega
+      -- a library do zero e monta de novo. Sempre.
       Window:Destroy()
+      ExodusUi = loadLibrary()
       mount(true)
     end,
   })

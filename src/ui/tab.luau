@@ -196,10 +196,28 @@ local function makeAdder(ctx, parent)
         local indent = Instance.new("UIPadding")
         indent.PaddingLeft = UDim.new(0, 18)
         indent.PaddingRight = UDim.new(0, 18)
-        indent.PaddingTop = UDim.new(0, 1)
-        indent.PaddingBottom = UDim.new(0, Spec.GAP)
+        -- Sem margem extra no fim: o gap entre o ultimo filho e o
+        -- proximo componente e o CARD_GAP do layout da secao, igual ao
+        -- gap entre quaisquer dois componentes.
+        indent.PaddingTop = UDim.new(0, 0)
+        indent.PaddingBottom = UDim.new(0, 0)
         indent.Parent = body
-        local children = makeAdder(branch, body)
+        -- Filhos de verdade (os de dentro, abertos pelo `^`): quando o
+        -- pai e trancado, eles trancam junto. Os sempre-visiveis podem
+        -- pertencer a mais de um pai e ficam como estao.
+        local containerHandles = {}
+        local childCtx = table.clone(branch)
+        if not alwaysVisible then
+          childCtx.registerCallback = function(childHandle)
+            containerHandles[#containerHandles + 1] = childHandle
+            if handle._locked then
+              childHandle._lockedByParent = true
+              childHandle:SetLocked(true)
+            end
+          end
+        end
+        local children = makeAdder(childCtx, body)
+        children._handles = containerHandles
         children.Instance = body
         local owners = { handle }
         function children:GetParents() return table.clone(owners) end
@@ -279,7 +297,8 @@ local function makeAdder(ctx, parent)
           end
         end
         arrow.ZIndex = 5
-        arrow:SetAttribute("FeedbackSurface", "Card")
+        -- Sem FeedbackSurface "Card": clicar na seta clareia so a seta,
+        -- nunca o card inteiro. O outline da seta vem do feedback.
         arrow.Parent = card
         local icon = Instance.new("Frame")
         icon.BackgroundTransparency = 1
@@ -294,12 +313,54 @@ local function makeAdder(ctx, parent)
           end
         end
         folded = childContainer(false)
+        handle._foldedChildren = folded._handles
         function handle:SetExpanded(show)
           show = show == true
           if expanded == show then return end
           expanded = show
           motion:to(icon, { Rotation = expanded and 180 or 0 })
-          Motion.reveal(motion, folded.Instance, expanded)
+          -- Abrir e fechar com a MESMA duracao e o MESMO movimento:
+          -- a altura anima junto com o fade (antes a altura pulava
+          -- aberta na hora e so o fade demorava para fechar).
+          local body = folded.Instance
+          body.ClipsDescendants = true
+          local sizeConstraint = body:FindFirstChildOfClass("UISizeConstraint")
+          if not sizeConstraint then
+            sizeConstraint = Instance.new("UISizeConstraint")
+            sizeConstraint.Name = "ExpandSize"
+            sizeConstraint.MinSize = Vector2.new(0, 0)
+            sizeConstraint.MaxSize = Vector2.new(math.huge, 0)
+            sizeConstraint.Parent = body
+          end
+          local layout = body:FindFirstChildOfClass("UIListLayout")
+          local contentHeight = 0
+          if layout then
+            local ok, size = pcall(function() return layout.AbsoluteContentSize end)
+            if ok and size then contentHeight = size.Y or 0 end
+          end
+          if contentHeight <= 0 and layout then
+            -- Sem layout medido ainda: soma a altura dos filhos.
+            local padding = layout.Padding and layout.Padding.Offset or 0
+            local total, count = 0, 0
+            for _, child in ipairs(body:GetChildren()) do
+              if child:IsA("GuiObject") and child.Size and child.Size.Y then
+                total += child.Size.Y.Offset or 0
+                count += 1
+              end
+            end
+            if count > 0 then contentHeight = total + padding * (count - 1) end
+          end
+          if contentHeight <= 0 then
+            contentHeight = body.AbsoluteSize and body.AbsoluteSize.Y or 0
+          end
+          if show then
+            sizeConstraint.MaxSize = Vector2.new(math.huge, 0)
+            body.Visible = true
+            motion:to(sizeConstraint, { MaxSize = Vector2.new(math.huge, contentHeight) }, Motion.Duration.Surface)
+          else
+            motion:to(sizeConstraint, { MaxSize = Vector2.new(math.huge, 0) }, Motion.Duration.Surface)
+          end
+          Motion.reveal(motion, body, show)
         end
         life:connect(arrow.Activated,function() handle:SetExpanded(not expanded) end)
         return folded
@@ -395,7 +456,7 @@ function Tab.createGroup(ctx, parent, config)
     click.TextColor3 = Spec.textColor(click, theme.Icon)
     click.TextXAlignment = Enum.TextXAlignment.Right
     click.Text = config.Collapsed and "+" or "−"
-    click:SetAttribute("FeedbackSurface", "Card")
+    -- Sem FeedbackSurface "Card": clicar no recolher clareia so ele.
     click.Parent = title
     ctx.lifetime:connect(click.Activated, function() groupHandle:SetCollapsed(not collapsed) end)
     groupHandle:SetCollapsed(config.Collapsed == true)
