@@ -123,6 +123,13 @@ def minify_luau(source: str) -> str:
     (mantem espaco ao redor do operador de concatenacao).
     """
     out = []
+    literals = []
+
+    def literal(value):
+        token = f"EXODUSLITERAL{len(literals)}TOKEN"
+        literals.append(value)
+        return token
+
     i = 0
     n = len(source)
     while i < n:
@@ -155,7 +162,7 @@ def minify_luau(source: str) -> str:
                 if source[j] == "\n":
                     break
                 j += 1
-            out.append(source[i:j])
+            out.append(literal(source[i:j]))
             i = j
             continue
         # long string [[...]] ou [==[...]==]
@@ -166,10 +173,10 @@ def minify_luau(source: str) -> str:
                 close = "]" + level + "]"
                 end = source.find(close, i + m.end())
                 if end == -1:
-                    out.append(source[i:])
+                    out.append(literal(source[i:]))
                     i = n
                 else:
-                    out.append(source[i:end + len(close)])
+                    out.append(literal(source[i:end + len(close)]))
                     i = end + len(close)
                 continue
         out.append(c)
@@ -189,7 +196,8 @@ def minify_luau(source: str) -> str:
             result.append(ch)
         else:
             result.append(ch)
-    return "".join(result).strip()
+    compact = "".join(result).strip()
+    return re.sub(r"EXODUSLITERAL(\d+)TOKEN", lambda m: literals[int(m.group(1))], compact)
 
 
 def build() -> tuple[str, int, int]:

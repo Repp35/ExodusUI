@@ -12,6 +12,7 @@ Spec.TITLE_H = 50
 Spec.FOOTER_H = 44
 Spec.PAD = 14
 Spec.GAP = 12
+Spec.BLOCK_GAP = 12
 Spec.CARD_GAP = 6
 Spec.CARD_H = 44
 Spec.SLIDER_H = 60
@@ -72,6 +73,9 @@ end
 -- Valor invalido ou indisponivel cai para Gotham. Uma funcao so, usada
 -- por todos os componentes.
 function Spec.resolveFont(font)
+  if type(font) == "table" and font.body and font.label then
+    return font
+  end
   if font == nil then
     return FontFamilies.Gotham()
   end

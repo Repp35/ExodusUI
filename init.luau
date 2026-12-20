@@ -6,7 +6,7 @@
 --   ))()
 --   local Window = ExodusUi:CreateWindow({ Title = "Exodus" })
 -- Tambem da para dar require neste arquivo quando a pasta esta no jogo.
--- Sem animacao, key system ou analytics na v1. So o tema Exodus.
+-- Tema Exodus; animacoes curtas e opcionais.
 
 local Env = require(script.Parent.src.core.env)
 local Lifetime = require(script.Parent.src.core.lifetime)
@@ -48,7 +48,7 @@ local function destroyPreviousInstance()
     local okChildren, children = pcall(parentGui.GetChildren, parentGui)
     if okChildren and type(children) == "table" then
       for _, child in ipairs(children) do
-        if type(child) == "table" and child.Name == "ExodusUi" and type(child.Destroy) == "function" then
+        if (typeof(child) == "Instance" or type(child) == "table") and (child.Name == "ExodusUi" or child.Name == "ExodusUiOverlay") and type(child.Destroy) == "function" then
           pcall(child.Destroy, child)
         end
       end
@@ -119,6 +119,7 @@ function ExodusUi:SetFont(font)
 end
 
 function ExodusUi:Notify(config)
+  if ExodusUi._destroyed then return nil end
   return Overlay.notify(ExodusUi._lifetime, config)
 end
 

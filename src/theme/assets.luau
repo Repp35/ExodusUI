@@ -143,8 +143,9 @@ function Assets.createIcon(parent, icon, properties)
   if entry and entry.Recolorable then
     label.ImageColor3 = Theme.current.AccentLight
   else
-    label.ImageColor3 = Theme.current.Icon
+    label.ImageColor3 = Color3.new(1, 1, 1)
   end
+  label:SetAttribute("ExodusAsset", icon)
   label.Parent = parent
   return label
 end

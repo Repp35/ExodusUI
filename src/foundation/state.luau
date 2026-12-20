@@ -20,7 +20,8 @@ function State.register(id, handle)
   return true
 end
 
-function State.unregister(id)
+function State.unregister(id, handle)
+  if handle and options[id] ~= handle then return end
   options[id] = nil
 end
 
@@ -38,7 +39,7 @@ end
 
 function State.clampNumber(value, min, max, default)
   local number = tonumber(value)
-  if number == nil then
+  if number == nil or number ~= number or math.abs(number) == math.huge then
     return default
   end
   if min ~= nil then
