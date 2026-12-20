@@ -1,11 +1,11 @@
-# ExodusUi — API (v1)
+# ExodusUi — API (v1.1)
 
 `ExodusUi` é a instância retornada por `init.luau` ou `dist/main.luau`. Chamadas inválidas geram `warn` e são ignoradas.
 
 ## Library (`ExodusUi`)
 
 ```lua
-ExodusUi.Version                  -- "1.0.0"
+ExodusUi.Version                  -- "1.1.0"
 ExodusUi.Options                  -- { [Id] = elementHandle }
 
 ExodusUi:CreateWindow(config)     -- -> Window
@@ -37,6 +37,8 @@ ExodusUi:CreateWindow({
     TabWidth = 160,
     NavLimit = 8,                 -- botões visíveis na nav; resto rola
     FooterLimit = 4,              -- botões de baixo visíveis; resto vai pra "..."
+    Animations = true,            -- false aplica o estado final sem tween
+    AutoScale = true,             -- ajusta a janela ao viewport; false mantém escala 1
     Acrylic = true,               -- blur atrás (desliga se o executor não suporta)
     MinimizeKey = Enum.KeyCode.LeftControl,
     Folder = "ExodusUi",          -- pasta de config desta janela
@@ -84,22 +86,28 @@ Acesse elementos com estado por `ExodusUi.Options[Id]` ou pelo handle retornado 
 
 ```lua
 Tab:AddSection(title)             -- -> Section
-Tab:AddGroup({ Title })           -- -> Group (mesmos Add* da Section)
+Tab:AddGroup({ Title, Collapsible = false, Collapsed = false })           -- -> Group (mesmos Add* da Section)
 Tab:Select()
 Tab:SetTitle(t) / Tab:SetIcon(icon) / Tab:SetVisible(b)
 Tab:Destroy()
 
+Section:AddCheckbox(id,  { Title, Description, Default = false, Callback })
+Section:AddStepper(id,   { Title, Default = 0, Min, Max, Step = 1, Callback })
 Section:AddToggle(id, config)     -- e todos os Add* abaixo
 Section:AddRow()                  -- -> Row; elementos dentro ficam lado a lado
 Section:SetTitle(t) / Section:Destroy()
+Section:SetFilter(query)          -- filtra títulos dos elementos diretos; "" restaura
+Section:SetCollapsed(b) / Section:IsCollapsed() -- também em Group
 ```
 
 ## Elementos
 
-Todo handle tem: `Value`, `GetValue()`, `SetValue(v)`, `OnChanged(fn)`, `SetTitle(t)`, `SetVisible(b)`, `SetEnabled(b)`, `Destroy()`. `Callback` na criação e `OnChanged` depois fazem a mesma coisa.
+Todo handle tem: `Value`, `GetValue()`, `SetValue(v)`, `OnChanged(fn)`, `SetTitle(t)`, `SetVisible(b)`, `SetEnabled(b)`, `Destroy()`. `Callback` na criação e `OnChanged` depois recebem o valor normalizado quando ele muda. Em `Keybind`, `Callback` recebe o estado booleano de ativação; `OnChanged` recebe a tecla. Valores numéricos são limitados e ajustados ao passo antes de entrar em `Options`. Destruir um container remove seus elementos de `Options`.
 
 ```lua
 -- Com estado (Id obrigatório, entram em ExodusUi.Options)
+Section:AddCheckbox(id,  { Title, Description, Default = false, Callback })
+Section:AddStepper(id,   { Title, Default = 0, Min, Max, Step = 1, Callback })
 Section:AddToggle(id,    { Title, Description, Default = false, Callback })
 Section:AddSlider(id,    { Title, Default = 0, Min = 0, Max = 100, Step = 1, Suffix, Callback })
 Section:AddInput(id,     { Title, Default = "", Placeholder = "", Callback })
@@ -120,6 +128,8 @@ Section:AddDisplay({ Title, Content, Icon })
 Section:AddAlert({ Title, Content, Type = "info" })        -- "info" | "warn" | "error"
 Section:AddDivider()
 ```
+
+Config salva também preserva `Color3` e teclas (`Enum.KeyCode`); arquivos antigos com valores simples continuam aceitos.
 
 Extras por tipo: `Dropdown:SetValues(values)`; `Keybind:GetState()`; `Colorpicker:SetTransparency(t)`; `Slider:SetRange(min, max)`.
 
