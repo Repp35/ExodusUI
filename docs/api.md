@@ -42,7 +42,10 @@ ExodusUi:CreateWindow({
     Acrylic = true,               -- blur atrás (desliga se o executor não suporta)
     MinimizeKey = Enum.KeyCode.LeftControl,
     Folder = "ExodusUi",          -- pasta de config desta janela
-    Visible = true,
+    Visible = false,               -- inicia mostrando apenas o lançador
+    TextColor = nil,               -- Color3 opcional para os textos da janela
+    TitleColor = nil,
+    DescriptionColor = nil,
 })
 
 Window:AddTab({ Title, Icon, Description, Header }) -- -> Tab (botão da nav + página)
@@ -53,10 +56,12 @@ Window:SetFooterButtons({ {...}, {...} })         -- substitui todos os de baixo
 Window:RemoveFooterButton(id)
 Window:SetLogo(image)
 Window:SetFont(font)
+Window:SetTextColor(color, role)
 Window:AddMini(id, config)      -- -> Mini
 Window:Dialog({ Title, Content, Buttons = { { Title, Callback } } }) -- -> Dialog
 Window:Show() / Window:Hide() / Window:Toggle()
-Window:Destroy()
+Window:Close()                    -- encerra com transição
+Window:Destroy()                  -- encerra e libera recursos imediatamente
 ```
 
 ### FooterButtons
@@ -115,7 +120,11 @@ parent:SetExpanded(true)
 print(parent:IsExpanded())
 ```
 
-`AddChildren()` retorna o mesmo container a cada chamada. O chevron alterna os filhos sem alterar o valor do pai. Eles começam recolhidos. Em controles com ID, `SaveConfig` guarda a expansão junto do valor. Cada filho com estado precisa de um ID único.
+`AddChildren()` retorna o mesmo container a cada chamada. `AddChildren({ AlwaysVisible = true, Parents = { outroHandle } })` cria um container sempre visível abaixo do componente que o criou. O container renderiza uma vez e expõe `AddParent(handle)` e `GetParents()` para registrar e consultar os vínculos.
+
+`AddInline()` retorna um container dentro do mesmo cartão. O toque do controle principal fica na própria área e cada controle inserido conserva ID, callbacks e estado. Use `AddChildren()` para áreas recolhíveis e `AddInline()` para controles que devem ficar disponíveis no cartão.
+
+O chevron alterna os filhos sem alterar o valor do pai. Eles começam recolhidos. Em controles com ID, `SaveConfig` guarda a expansão junto do valor. Cada filho com estado precisa de um ID único.
 
 ## Elementos
 
@@ -130,7 +139,12 @@ Section:AddSlider(id,    { Title, Default = 0, Min = 0, Max = 100, Step = 1, Suf
 Section:AddInput(id,     { Title, Default = "", Placeholder = "", Callback })
 Section:AddNumber(id,    { Title, Default = 0, Min, Max, Step = 1, Callback })
 Section:AddDropdown(id,  { Title, Values = {}, Default, Multi = false, Callback })
-Section:AddSegmented(id, { Title, Values = {}, Default, Callback })
+Section:AddSegmented(id, { Title, Values = { "Hold", "Toggle", "Auto" }, Default, Callback })
+Section:AddRateSelector(id, { Title, Modes = {
+    { Value = "CPS", Option = "RatePerSecond" },
+    { Value = "MS", Option = "RateInterval" },
+    { Value = "Auto", ReadOnly = true },
+}, Default, Callback })
 Section:AddRate(id,      { Title, Default = 0, Max = 5, Callback })
 Section:AddColorpicker(id, { Title, Default = Color3.fromRGB(233,240,255), Transparency = 0, Callback })
 Section:AddKeybind(id,   { Title, Default = Enum.KeyCode.Unknown, Mode = "Toggle", Callback })
@@ -146,6 +160,10 @@ Section:AddAlert({ Title, Content, Type = "info" })        -- "info" | "warn" | 
 Section:AddDivider()
 ```
 
+Os controles com estado aceitam `Locked = true`, `SetLocked(bool)` e `IsLocked()`. O cadeado bloqueia a interação do controle principal. Filhos continuam disponíveis e scripts podem restaurar o valor por `SetValue()`.
+
+`AddSegmented` aceita duas, três ou mais opções. `AddRateSelector` associa cada modo editável ao ID de um valor numérico em `Options`. Use `ReadOnly` em modos sem valor editável. Os nomes dos modos são livres.
+
 Config salva valores simples, seleções múltiplas, cores (`Color3`) e teclas (`Enum.KeyCode`). Sem suporte a arquivos, `SaveConfig` retorna `false` e `LoadConfig` retorna `0`.
 
 Clicar no cartão de cor abre o seletor HSV. Edite o hexadecimal `#RRGGBB` ou a opacidade e confirme com Aplicar. Cancelar, Escape e clique fora descartam a edição. A transparência é o inverso da opacidade e integra a config.
@@ -159,23 +177,28 @@ Extras por tipo: `Dropdown:SetValues(values)`; `Keybind:GetState()`; `Colorpicke
 ```lua
 Window:AddMini(id, {
     Title, Icon,
-    Size = 48,
-    Shape = "circle",             -- "circle", "pill" ou "panel"
-    Bind = nil,                   -- ID de uma opção booleana
-    VisibleWhen = nil,            -- ID que controla a visibilidade ao mudar
-    Default = false,              -- estado local sem Bind
-    Transparency = 0,
-    Movable = true,
-    Locked = false,
-    Callback,                     -- ao clicar
+    Shape = "circle",             -- "circle", "square", "pill" ou "panel"
+    Size = 48, Scale = 1,         -- Scale de 0.5 a 2
+    Width = nil, Height = nil, Position = nil,
+    Square = false, Transparency = 0, Color = nil, TextColor = nil,
+    Movable = true, Locked = false, Acrylic = true,
+    Bind = nil, VisibleWhen = nil, Default = false,
+    States = nil,                 -- { { Value, Text, Color } }
+    Action = false, ActionText = nil, OnPress = nil, OnRelease = nil,
+    Callback,                     -- executado após ativar
 })
 Mini:Show() / Mini:Hide() / Mini:Toggle()
-Mini:SetPosition(udim2) / Mini:SetSize(n) / Mini:SetTransparency(n)
-Mini:SetState(b) / Mini:GetState()
+Mini:SetPosition(udim2) / Mini:SetSize(n) / Mini:SetDimensions(w, h)
+Mini:SetScale(n) / Mini:SetSquare(b) / Mini:SetTransparency(n)
+Mini:SetColor(color, state) / Mini:SetTextColor(color, role)
+Mini:SetState(v) / Mini:GetState()
 Mini:SetLocked(b) / Mini:IsLocked() / Mini:Destroy()
+Mini:AddSettings(container, prefix)
 ```
 
-Minis começam ocultas. Use `Show()`, `Toggle()` ou uma mudança em `VisibleWhen` para exibi-las. Crie as opções vinculadas antes da mini. As formas `pill` e `panel` exibem ON/OFF. A ação alterna o valor e chama `Callback(estado)`.
+A mini começa oculta. Use `Show()`, `Toggle()` ou um toggle ligado por `VisibleWhen`. Arraste o botão compacto ou o cabeçalho do painel com mouse ou toque. `Bind` sincroniza o valor com uma opção existente. `States` percorre os estados declarados. Com `Action = true`, o botão chama `Callback` e pode avisar o script ao pressionar e soltar através de `OnPress` e `OnRelease`.
+
+`AddSettings` insere ajustes de cantos, escala, transparência, cor e trava de posição na seção ou grupo indicado. As opções ficam em `Options` sob o prefixo indicado, para salvamento e carregamento com as outras preferências.
 
 ## Reabrir o menu
 
@@ -192,7 +215,11 @@ Notification.Close()              -- handle retornado por Notify
 
 `Channel = "toast"` centraliza a notificação embaixo. `"corner"` usa o canto inferior direito. `Duration = 0` mantém o cartão até o fechamento manual.
 
-`Window:Dialog` aceita `Height` em pixels e `Render(box, lifetime, dialog)` para montar conteúdo personalizado. Use `lifetime:connect(sinal, função)` para eventos do modal. Cada botão aceita `Validate()` que deve retornar verdadeiro para confirmar. Escape, botão B ou clique no fundo fecham sem confirmar.
+`Window:Dialog` aceita `Width`, `Height` e `Build(dialog)`. Use `dialog:AddSection(title)` e `dialog:AddGroup(config)` para colocar controles da página no conteúdo rolável. IDs criados no diálogo ficam em `Options` até ele fechar. Um seletor de cor dentro do diálogo retorna ao diálogo pai.
+
+`dialog:AddButton({ Title, Style, TextColor, KeepOpen, Validate, Callback })` aceita os estilos `"primary"`, `"secondary"` e `"danger"`. Botões excedentes rolam na horizontal. `Validate()` deve retornar verdadeiro para executar a ação. `KeepOpen` mantém o diálogo aberto depois do clique. Escape, botão B ou clique no fundo fecham o diálogo ativo. `Render(box, lifetime, dialog)` continua disponível para conteúdo com layout próprio.
+
+Notificações e diálogos aceitam `TextColor`, `TitleColor` e `ContentColor`. Os handles oferecem `SetTitle(text)`, `SetText(text)` e `SetTextColor(color, role)`. Janela, aba, seção, grupo, componente e mini também oferecem `SetTextColor`. Omita `role` para todo o texto do elemento, ou indique o nome do texto, como `"Title"`, `"PageDescription"` ou `"ActionButton"`.
 
 ## Tema e assets
 
@@ -211,4 +238,4 @@ Fontes aceitas: `Enum.Font`, `Font` e nomes `"Gotham"`, `"BuilderSans"`, `"Monts
 
 Marque apenas imagens brancas com `Recolorable = true` para receber `AccentLight`. Imagens coloridas usam `false` por padrão. Ícones monocromáticos embutidos usam `Icon`, inclusive os vetores. `exodus.emblem` é o fantasma monocromático padrão. `exodus.logo` usa o PNG colorido quando disponível e o desenho vetorial como alternativa. `Icon` aceita nomes registrados e URLs `rbxassetid://...`.
 
-Assets embutidos: `exodus.emblem`, `exodus.adjust`, `exodus.globe`, `exodus.logo`, `exodus.close`, `exodus.check`, `exodus.information`, `exodus.home`, `exodus.settings`, `exodus.chevron`, `exodus.minimize`.
+Assets embutidos: `exodus.emblem`, `exodus.document`, `exodus.lock`, `exodus.adjust`, `exodus.globe`, `exodus.logo`, `exodus.close`, `exodus.check`, `exodus.information`, `exodus.home`, `exodus.settings`, `exodus.chevron`, `exodus.minimize`.

@@ -70,6 +70,8 @@ children:AddToggle("Details", { Title = "Detalhes" })
 
 Abra a seta à esquerda de Habilitado e clique em Cor. Aplicar confirma a cor e a opacidade. Cancelar preserva os valores salvos.
 
+Para manter o controle no mesmo cartão, use `ExodusUi.Options.Enabled:AddInline():AddColorpicker("InlineTint", { Title = "Cor" })`.
+
 ## Atalhos
 
 ```lua
@@ -112,6 +114,7 @@ local mini = Window:AddMini("Quick", {
     Callback = function(active) print(active) end,
 })
 -- mini:Hide()
+mini:AddSettings(Advanced, "QuickMini")
 -- mini:SetLocked(true)
 ```
 
@@ -159,6 +162,17 @@ local dialog = Window:Dialog({
     },
 })
 -- dialog:Close()
+
+Window:Dialog({
+    Title = "Aparência", Height = 380,
+    Build = function(editor)
+        local section = editor:AddSection("Menu")
+        section:AddColorpicker("Dialog.Text", {
+            Title = "Cor do texto",
+            Callback = function(color) Window:SetTextColor(color) end,
+        })
+    end,
+})
 ```
 
 ## Addon opcional (native)
