@@ -4,6 +4,7 @@
 
 local Theme = require(script.Parent.Parent.theme.theme)
 local Env = require(script.Parent.Parent.core.env)
+local Assets = require(script.Parent.Parent.theme.assets)
 
 local Lifetime = require(script.Parent.Parent.core.lifetime)
 local Spec = require(script.Parent.Parent.foundation.spec)
@@ -189,6 +190,9 @@ function Overlay.notify(lifetime, config, font)
   dismiss.Size = UDim2.fromOffset(28,28)
   dismiss.Position = UDim2.new(1,-32,0,3)
   dismiss.Parent = card
+  -- Sem contorno: o "x" e so o glifo, o contorno ficaria uma caixa
+  -- em volta dele.
+  dismiss:SetAttribute("FeedbackSurface", "None")
   Motion.feedback(dismiss,motion,theme)
   lifetime:connect(dismiss.Activated,close)
   if duration and duration > 0 then
@@ -289,6 +293,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   titleLabel.Font = Enum.Font.GothamBold
   titleLabel.TextSize = 15
   titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+  titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
   titleLabel.Position = UDim2.fromOffset(16, 12)
   titleLabel.Size = UDim2.new(1, -32, 0, 22)
   titleLabel.Parent = box
@@ -386,9 +391,25 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   list.SortOrder = Enum.SortOrder.LayoutOrder
   list.Padding = UDim.new(0, 8)
   list.Parent = actions
+  -- Largura do botao do rodape: so icone fica quadrado e pequeno
+  -- (36); com texto fica como hoje (110). O total decide o
+  -- alinhamento da faixa de acoes.
+  local function dialogButtonWidth(buttonConfig)
+    local iconOnly = type(buttonConfig.Icon) == "string" and buttonConfig.Icon ~= ""
+      and (type(buttonConfig.Title) ~= "string" or buttonConfig.Title == "")
+    return iconOnly and 36 or 110
+  end
+  local function totalButtonsWidth(list)
+    local total = 0
+    for index, item in ipairs(list) do
+      total += dialogButtonWidth(item) + (index > 1 and 8 or 0)
+    end
+    return total
+  end
   if #buttons == 0 then buttons = { { Title = "OK" } } end
-  if #buttons * 110 + (#buttons-1)*8 <= width-24 then list.HorizontalAlignment = Enum.HorizontalAlignment.Right end
+  if totalButtonsWidth(buttons) <= width-24 then list.HorizontalAlignment = Enum.HorizontalAlignment.Right end
   local count = 0
+  local totalWidth = 0
   function dialog:SetText(text)
     Motion.text(motion, contentLabel, text or "", theme.TransparencyTable.BodyText)
     contentLabel.Visible = contentLabel.Text ~= ""
@@ -401,6 +422,14 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   function dialog:AddButton(buttonConfig)
     if destroyed then return nil end
     count += 1
+    -- Icon (opcional): nome de asset registrado. So icone fica
+    -- quadrado e pequeno; icone + texto fica com o icone ao lado do
+    -- texto; so texto fica exatamente como hoje.
+    local hasIcon = type(buttonConfig.Icon) == "string" and buttonConfig.Icon ~= ""
+    local hasText = type(buttonConfig.Title) == "string" and buttonConfig.Title ~= ""
+    local iconOnly = hasIcon and not hasText
+    local buttonWidth = iconOnly and 36 or 110
+    totalWidth += buttonWidth + (count > 1 and 8 or 0)
     local button = Instance.new("TextButton")
     button.Name = "Button"
     local style = buttonConfig.Style or (count == 1 and "primary" or "secondary")
@@ -408,20 +437,40 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
       or (style == "primary" and theme.DialogButtonPrimary or theme.DialogButton)
     button.BorderSizePixel = 0
     button.LayoutOrder = count
-    button.Text = buttonConfig.Title or "OK"
+    button.Text = hasText and buttonConfig.Title or (hasIcon and "" or "OK")
     button.TextColor3 = buttonConfig.TextColor or config.TextColor or theme.Text
     button.TextTruncate = Enum.TextTruncate.AtEnd
     button.Font = Enum.Font.GothamMedium
     button.TextSize = 13
-    button.Size = UDim2.fromOffset(110, 32)
+    button.Size = UDim2.fromOffset(buttonWidth, 32)
     local radius = Instance.new("UICorner")
     radius.CornerRadius = UDim.new(0, theme.RadiusTable.Control)
     radius.Parent = button
     Motion.outline(button, theme.Outline)
+    if hasIcon then
+      local holder = Instance.new("Frame")
+      holder.Name = "Icon"
+      holder.BackgroundTransparency = 1
+      holder.Size = UDim2.fromOffset(18, 18)
+      if iconOnly then
+        holder.AnchorPoint = Vector2.new(0.5, 0.5)
+        holder.Position = UDim2.fromScale(0.5, 0.5)
+      else
+        holder.AnchorPoint = Vector2.new(0, 0.5)
+        holder.Position = UDim2.new(0, 10, 0.5, 0)
+      end
+      holder.Parent = button
+      Assets.createIcon(holder, buttonConfig.Icon)
+      if not iconOnly then
+        local textPadding = Instance.new("UIPadding")
+        textPadding.PaddingLeft = UDim.new(0, 32)
+        textPadding.Parent = button
+      end
+    end
     button.Parent = actions
     if buttonConfig.TextColor then Spec.setTextColor(button, buttonConfig.TextColor) end
     if count == 1 and (previous or input.GamepadEnabled) then service.SelectedObject = button end
-    if count * 110 + (count-1)*8 > width-24 then list.HorizontalAlignment = Enum.HorizontalAlignment.Left end
+    if totalWidth > width-24 then list.HorizontalAlignment = Enum.HorizontalAlignment.Left end
     lifetime:connect(button.Activated, function()
       if activeDialog ~= dialog or destroyed then return end
       if buttonConfig.Validate and not buttonConfig.Validate() then return end

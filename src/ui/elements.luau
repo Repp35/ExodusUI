@@ -47,15 +47,21 @@ local function makeCard(ctx, parent, config, height)
   card.BorderSizePixel = 0
   card.AutomaticSize = Enum.AutomaticSize.Y
   if inRow then
-    card.Size = UDim2.new(0.5, -4, 0, height or 44)
+    card.Size = UDim2.new(0.5, -4, 0, height or Spec.CARD_H)
   else
-    card.Size = UDim2.new(1, 0, 0, height or 44)
+    card.Size = UDim2.new(1, 0, 0, height or Spec.CARD_H)
   end
   card.Parent = parent
   ctx = Scope.attach(ctx, card)
   ctx.motion = Motion.new(ctx.lifetime, ctx.animations)
   corner(card, theme.RadiusTable.Card or 10)
-  local cardStroke = stroke(card)
+  -- Sem contorno proprio quando o contexto pede (filho de Group
+  -- colapsavel ou de container de filho): o contorno do Group / do
+  -- pai ja cobre o componente. O atributo marca a superficie para o
+  -- Motion.feedback nao recriar o contorno no hover/clique.
+  local cardStroke
+  if not ctx.noCardOutline then cardStroke = stroke(card) end
+  if ctx.noCardOutline then card:SetAttribute("NoOutline", true) end
   local title = Instance.new("TextLabel")
   title.Name = "Title"
   title.BackgroundTransparency = 1
@@ -90,7 +96,16 @@ local function makeCard(ctx, parent, config, height)
       card.BackgroundColor3 = alert == "warn" and t.Warning or (alert == "error" and t.Error or (alert and t.ToastInfo or t.Element))
       card.BackgroundTransparency = card:GetAttribute("CombinedCard") and 1 or (alert and 0.85 or t.TransparencyTable.Element)
       card:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, t.RadiusTable.Card)
-      cardStroke.Color = t.Outline
+      if cardStroke then
+        -- Bloqueado: contorno apagado (mais transparente), acompanhando
+        -- o estado; o atributo "Locked" e setado por handle:SetLocked.
+        -- Cartao combinado nao tem contorno proprio (o do wrapper
+        -- cobre): nao mexer na transparencia dele aqui.
+        cardStroke.Color = t.Outline
+        if not card:GetAttribute("CombinedCard") then
+          cardStroke.Transparency = card:GetAttribute("Locked") == true and 0.75 or 0.46
+        end
+      end
       title.TextColor3 = Spec.textColor(title, t.Text)
       if description then
         description.TextColor3 = Spec.textColor(description, t.TextMuted)
@@ -214,6 +229,28 @@ local function newHandle(ctx, id, kind, initial, apply, root, titleLabel)
       Assets.createIcon(lockIcon, "exodus.lock", { Size = UDim2.fromScale(1, 1) })
     end
     if badge then badge.Visible = handle._locked end
+    -- Contorno apagado quando bloqueado, acompanhando o estado: o
+    -- contorno normal some e volta ao destrancar. Vale para o cartao,
+    -- para o selo cinza por cima dele e, quando o componente tem
+    -- filhos, para o contorno do bloco combinado (o wrapper e o
+    -- contorno visivel nesse caso). A pintura do tema le o atributo
+    -- "Locked" e mantem o contorno apagado.
+    root:SetAttribute("Locked", handle._locked)
+    local function dimEdge(edge)
+      if not edge then return end
+      edge.Color = currentTheme().Outline
+      edge.Transparency = handle._locked and 0.75 or 0.46
+    end
+    local combined = root:GetAttribute("CombinedCard") == true
+    if not combined then
+      dimEdge(root:FindFirstChildOfClass("UIStroke"))
+    end
+    if badge then dimEdge(badge:FindFirstChildOfClass("UIStroke")) end
+    if combined and root.Parent then
+      -- Cartao combinado: o contorno visivel e o do wrapper, nao o do
+      -- cartao (que fica escondido); apagar o do wrapper.
+      dimEdge(root.Parent:FindFirstChildOfClass("UIStroke"))
+    end
     -- Propaga para os filhos de verdade do container dobrado. Filhos
     -- trancados pelo pai destrancam junto; filho trancado por conta
     -- propria (_lockedByParent == false) continua trancado.
@@ -289,7 +326,7 @@ end
 function Elements.addToggle(ctx, parent, id, config)
   config = config or {}
   local theme = currentTheme()
-  local card, title, description, ctx = makeCard(ctx, parent, config, 44)
+  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
   title.Size = UDim2.new(1, -68, 0, 18)
   title.TextTruncate = Enum.TextTruncate.AtEnd
   if description then description.Size = UDim2.new(1, -68, 0, 18) end
@@ -372,7 +409,7 @@ function Elements.addSlider(ctx, parent, id, config)
   local min = State.clampNumber(config.Min, nil, nil, 0)
   local max = math.max(min, State.clampNumber(config.Max, nil, nil, 100))
   local step = State.clampNumber(config.Step, 0.000001, nil, 1)
-  local card, title, description, ctx = makeCard(ctx, parent, config, 60)
+  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.SLIDER_H)
   title.Size = UDim2.new(1, -104, 0, 18)
   title.TextTruncate = Enum.TextTruncate.AtEnd
   if description then description.Size = UDim2.new(1, -104, 0, 18) end
@@ -384,6 +421,7 @@ function Elements.addSlider(ctx, parent, id, config)
   valueLabel.Font = Enum.Font.GothamMedium
   valueLabel.TextSize = 12
   valueLabel.TextXAlignment = Enum.TextXAlignment.Right
+  valueLabel.TextTruncate = Enum.TextTruncate.AtEnd
   valueLabel.AnchorPoint = Vector2.new(1, 0)
   valueLabel.Position = UDim2.new(1, -12, 0, 6)
   valueLabel.Size = UDim2.new(0, 80, 0, 18)
@@ -434,7 +472,7 @@ end
 function Elements.addInput(ctx, parent, id, config)
   config = config or {}
   local theme = currentTheme()
-  local card, title, description, ctx = makeCard(ctx, parent, config, 44)
+  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
   title.Size = UDim2.new(0.45, -24, 0, 18)
   title.TextTruncate = Enum.TextTruncate.AtEnd
   if description then description.Size = UDim2.new(0.45, -24, 0, 18) end
@@ -486,7 +524,7 @@ function Elements.addNumber(ctx, parent, id, config)
   local min = config.Min ~= nil and State.clampNumber(config.Min, nil, nil, 0) or nil
   local max = config.Max ~= nil and State.clampNumber(config.Max, min, nil, min or 100) or nil
   local step = State.clampNumber(config.Step, 0.000001, nil, 1)
-  local card, title, description, ctx = makeCard(ctx, parent, config, 44)
+  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
   title.Size = UDim2.new(1, -114, 0, 18)
   title.TextTruncate = Enum.TextTruncate.AtEnd
   if description then description.Size = UDim2.new(1, -114, 0, 18) end
@@ -510,7 +548,7 @@ function Elements.addNumber(ctx, parent, id, config)
     local number = State.clampNumber(value, min, max, config.Default or 0)
     number = State.snapStep(number, step, min)
     number = State.clampNumber(number, min, max, 0)
-    box.Text = tostring(number)
+    Motion.text(ctx.motion, box, tostring(number), 0)
     return true, number
   end
   handle = newHandle(ctx, id, "Number", State.clampNumber(config.Default, min, max, 0), apply, card, title)
@@ -543,7 +581,7 @@ function Elements.addDropdown(ctx, parent, id, config)
   local theme = currentTheme()
   local values = config.Values or {}
   local multi = config.Multi == true
-  local card, title, description, ctx = makeCard(ctx, parent, config, 44)
+  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
   title.Size = UDim2.new(0.45, -24, 0, 18)
   title.TextTruncate = Enum.TextTruncate.AtEnd
   if description then description.Size = UDim2.new(0.45, -24, 0, 18) end
@@ -580,7 +618,7 @@ function Elements.addDropdown(ctx, parent, id, config)
   listSurface.Name = "Choices"
   listSurface.BackgroundTransparency = 1
   listSurface.BorderSizePixel = 0
-  listSurface.Position = UDim2.fromOffset(7, 44)
+  listSurface.Position = UDim2.fromOffset(7, Spec.CARD_H)
   listSurface.Size = UDim2.new(1, -14, 0, 0)
   listSurface.Visible = false
   listSurface.Parent = card
@@ -603,13 +641,17 @@ function Elements.addDropdown(ctx, parent, id, config)
   stroke(list)
   local listLayout = Instance.new("UIListLayout")
   listLayout.SortOrder = Enum.SortOrder.LayoutOrder
-  listLayout.Padding = UDim.new(0, 2)
+  -- Respiro entre as opcoes: o contorno de uma nao encosta no da
+  -- outra (antes o gap era so 2px).
+  listLayout.Padding = UDim.new(0, Spec.CARD_GAP)
   listLayout.Parent = list
   local padding = Instance.new("UIPadding")
-  padding.PaddingTop = UDim.new(0, Spec.CARD_GAP)
-  padding.PaddingBottom = UDim.new(0, Spec.CARD_GAP)
-  padding.PaddingLeft = UDim.new(0, Spec.CARD_GAP)
-  padding.PaddingRight = UDim.new(0, Spec.CARD_GAP)
+  -- Padding interno maior: o contorno das opcoes nao encosta no
+  -- contorno da borda da lista.
+  padding.PaddingTop = UDim.new(0, 8)
+  padding.PaddingBottom = UDim.new(0, 8)
+  padding.PaddingLeft = UDim.new(0, 8)
+  padding.PaddingRight = UDim.new(0, 8)
   padding.Parent = list
   local handle
   local currentValues = {}
@@ -630,7 +672,8 @@ function Elements.addDropdown(ctx, parent, id, config)
   local opened = false
   local function expand(show)
     opened = show
-    local height = math.min(180,#currentValues*30+8)
+    -- Altura da lista: n opcoes de 28 + (n-1) gaps de 6 + padding 8+8.
+    local height = math.min(180, #currentValues * 34 + 10)
     if opened then
       if not listSurface.Visible and listSurface:IsA("CanvasGroup") then listSurface.GroupTransparency = 1 end
       listSurface.Visible = true
@@ -638,7 +681,7 @@ function Elements.addDropdown(ctx, parent, id, config)
     end
     list.Interactable = opened
     ctx.motion:to(chevronHolder, { Rotation = opened and 180 or 0 })
-    ctx.motion:to(card, { Size = UDim2.new(card.Size.X.Scale, card.Size.X.Offset, 0, opened and height + 54 or 44) }, Motion.Duration.Surface)
+    ctx.motion:to(card, { Size = UDim2.new(card.Size.X.Scale, card.Size.X.Offset, 0, opened and height + 54 or Spec.CARD_H) }, Motion.Duration.Surface)
     local properties = { Size = UDim2.new(1, -14, 0, opened and height + 2 or 0) }
     if listSurface:IsA("CanvasGroup") then properties.GroupTransparency = opened and 0 or 1 end
     ctx.motion:to(listSurface, properties, Motion.Duration.Surface, function()
@@ -819,7 +862,7 @@ end
 local function addSegments(ctx, parent, id, config, withNumber)
   local theme = currentTheme()
   local values = config.Values or {}
-  local card, title, description, ctx = makeCard(ctx, parent, config, withNumber and 76 or 44)
+  local card, title, description, ctx = makeCard(ctx, parent, config, withNumber and 76 or Spec.CARD_H)
   local row = Instance.new("Frame")
   row.Name = "Segments"
   row.BorderSizePixel = 0
@@ -957,20 +1000,19 @@ function Elements.addRate(ctx, parent, id, config)
   config = config or {}
   local theme = currentTheme()
   local max = math.floor(State.clampNumber(config.Max, 1, 20, 5))
-  local card, title, description, ctx = makeCard(ctx, parent, config, 64)
-  -- Estrelas centralizadas no card, sem espaco vazio sobrando.
+  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
+  -- Igual aos outros componentes: titulo a esquerda, estrelas a
+  -- direita, na mesma linha, como o toggle. Com muitas estrelas, elas
+  -- quebram PRA BAIXO (varias linhas) e o cartao cresce na altura, em
+  -- vez de estourar a largura.
+  local starsWidth = max * 28 + (max - 1) * 4
   local row = Instance.new("Frame")
   row.Name = "Stars"
   row.BackgroundTransparency = 1
-  row.AnchorPoint = Vector2.new(0.5, 0)
-  row.Position = UDim2.new(0.5, 0, 0, 28)
-  row.Size = UDim2.fromOffset(max * 28 + (max - 1) * 4, 28)
+  row.AnchorPoint = Vector2.new(1, 0.5)
+  row.Position = UDim2.new(1, -12, 0.5, 0)
+  row.Size = UDim2.fromOffset(starsWidth, 28)
   row.Parent = card
-  local layout = Instance.new("UIListLayout")
-  layout.FillDirection = Enum.FillDirection.Horizontal
-  layout.SortOrder = Enum.SortOrder.LayoutOrder
-  layout.Padding = UDim.new(0, 4)
-  layout.Parent = row
   local stars = {}
   local handle
   local function apply(value)
@@ -994,8 +1036,11 @@ function Elements.addRate(ctx, parent, id, config)
     star.Font = Enum.Font.Gotham
     star.TextSize = 20
     star.Size = UDim2.fromOffset(28, 28)
-    corner(star, 999)
-    stroke(star)
+    -- Sem contorno: a estrela e so o glifo, o contorno ficaria uma
+    -- caixa (ou um circulo) em volta do texto. Sem FeedbackSurface:
+    -- o feedback nao recria o contorno no hover (a cor da estrela
+    -- ja muda ao marcar).
+    star:SetAttribute("FeedbackSurface", "None")
     star.Parent = row
     stars[index] = star
     connectClick(ctx, star, function()
@@ -1004,6 +1049,43 @@ function Elements.addRate(ctx, parent, id, config)
       end
     end)
   end
+  -- Layout das estrelas: uma linha a direita quando cabe titulo +
+  -- estrelas no cartao; senao as estrelas vao para baixo do titulo,
+  -- quebrando em varias linhas, e o cartao (AutomaticSize Y) cresce.
+  local function layoutStars()
+    local cardWidth = card.AbsoluteSize.X
+    if cardWidth <= 0 then cardWidth = 400 end
+    local singleLine = (starsWidth + 140) <= cardWidth
+    if singleLine then
+      title.Position = UDim2.fromOffset(12, description and 6 or 13)
+      title.Size = UDim2.new(1, -(starsWidth + 24), 0, 18)
+      title.TextTruncate = Enum.TextTruncate.AtEnd
+      if description then description.Size = UDim2.new(1, -(starsWidth + 24), 0, 18) end
+      row.AnchorPoint = Vector2.new(1, 0.5)
+      row.Position = UDim2.new(1, -12, 0.5, 0)
+      row.Size = UDim2.fromOffset(starsWidth, 28)
+      for index, star in ipairs(stars) do
+        star.Position = UDim2.fromOffset((index - 1) * 32, 0)
+      end
+    else
+      title.Position = UDim2.fromOffset(12, 6)
+      title.Size = UDim2.new(1, -24, 0, 18)
+      title.TextTruncate = Enum.TextTruncate.AtEnd
+      if description then description.Size = UDim2.new(1, -24, 0, 18) end
+      row.AnchorPoint = Vector2.new(0, 0)
+      row.Position = UDim2.new(0, 12, 0, description and 42 or 36)
+      local perRow = math.max(1, math.floor((cardWidth - 24 + 4) / 32))
+      local rows = math.ceil(max / perRow)
+      row.Size = UDim2.fromOffset(perRow * 32 - 4, rows * 28 + (rows - 1) * 4)
+      for index, star in ipairs(stars) do
+        local column = (index - 1) % perRow
+        local line = math.floor((index - 1) / perRow)
+        star.Position = UDim2.fromOffset(column * 32, line * 32)
+      end
+    end
+  end
+  ctx.lifetime:connect(card:GetPropertyChangedSignal("AbsoluteSize"), layoutStars)
+  layoutStars()
   apply(handle.Value)
   if type(config.Callback) == "function" then
     handle:OnChanged(config.Callback)
@@ -1015,7 +1097,7 @@ function Elements.addColorpicker(ctx, parent, id, config)
   config = config or {}
   local theme = currentTheme()
   local defaultColor = config.Default or Color3.fromRGB(233,240,255)
-  local card, title, description, ctx = makeCard(ctx, parent, config, 44)
+  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
   title.Size = UDim2.new(1, -68, 0, 18)
   title.TextTruncate = Enum.TextTruncate.AtEnd
   if description then description.Size = UDim2.new(1, -68, 0, 18) end
@@ -1089,7 +1171,7 @@ function Elements.addKeybind(ctx, parent, id, config)
   config = config or {}
   local theme = currentTheme()
   local mode = config.Mode or "Toggle"
-  local card, title, description, ctx = makeCard(ctx, parent, config, 44)
+  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
   title.Size = UDim2.new(1, -134, 0, 18)
   title.TextTruncate = Enum.TextTruncate.AtEnd
   if description then description.Size = UDim2.new(1, -134, 0, 18) end
@@ -1122,7 +1204,7 @@ function Elements.addKeybind(ctx, parent, id, config)
       value = key
     end
     if typeof(value) ~= "EnumItem" or value.EnumType ~= Enum.KeyCode then return false end
-    button.Text = keyName(value)
+    Motion.text(ctx.motion, button, keyName(value), 0)
     return true, value
   end
   handle = newHandle(ctx, id, "Keybind", config.Default or Enum.KeyCode.Unknown, apply, card, title)
@@ -1131,6 +1213,11 @@ function Elements.addKeybind(ctx, parent, id, config)
   end
   function handle:GetState()
     return held
+  end
+  -- Segurado: o botao fica com a cor de ativo enquanto a tecla esta
+  -- pressionada (modo Hold) ou ativada (modo Toggle).
+  local function paintHeld()
+    ctx.motion:to(button, { BackgroundColor3 = held and currentTheme().ToggleToggled or currentTheme().Keybind })
   end
   apply(handle.Value)
   local okUis, uis = pcall(function()
@@ -1161,6 +1248,7 @@ function Elements.addKeybind(ctx, parent, id, config)
         elseif mode == "Toggle" then
           held = not held
         end
+        paintHeld()
         if type(config.Callback) == "function" then
           pcall(config.Callback, held)
         end
@@ -1169,6 +1257,7 @@ function Elements.addKeybind(ctx, parent, id, config)
     ctx.lifetime:connect(uis.InputEnded, function(input)
       if handle._enabled and mode == "Hold" and held and input.KeyCode == handle.Value then
         held = false
+        paintHeld()
         if type(config.Callback) == "function" then pcall(config.Callback, false) end
       end
     end)
@@ -1176,11 +1265,11 @@ function Elements.addKeybind(ctx, parent, id, config)
   connectClick(ctx, button, function()
     if handle._enabled then
       capturing = not capturing
-      button.Text = capturing and "..." or keyName(handle.Value)
+      Motion.text(ctx.motion, button, capturing and "..." or keyName(handle.Value), 0)
     end
   end)
   ctx.paints[#ctx.paints + 1] = function()
-    button.BackgroundColor3 = currentTheme().Keybind
+    button.BackgroundColor3 = held and currentTheme().ToggleToggled or currentTheme().Keybind
     button.TextColor3 = Spec.textColor(button, currentTheme().Text)
   end
   return handle
@@ -1189,11 +1278,13 @@ end
 function Elements.addReadout(ctx, parent, id, config)
   config = config or {}
   local theme = currentTheme()
-  local card, title, description, ctx = makeCard(ctx, parent, config, 44)
+  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
   title.Size = UDim2.new(0.45, -24, 0, 18)
   title.TextTruncate = Enum.TextTruncate.AtEnd
   if description then description.Size = UDim2.new(0.45, -24, 0, 18) end
   -- Campo compacto, do tamanho do conteudo: sem retangulo gigante vazio.
+  -- Mas com teto: no maximo metade da largura do cartao, senao um valor
+  -- longo cobre o titulo e sai do cartao. Acima do teto, trunca com "...".
   local valueLabel = Instance.new("TextLabel")
   valueLabel.Name = "Value"
   valueLabel.BackgroundColor3 = theme.Readout
@@ -1204,11 +1295,22 @@ function Elements.addReadout(ctx, parent, id, config)
   valueLabel.Font = Enum.Font.Gotham
   valueLabel.TextSize = 12
   valueLabel.TextXAlignment = Enum.TextXAlignment.Center
+  valueLabel.TextTruncate = Enum.TextTruncate.AtEnd
   valueLabel.AutomaticSize = Enum.AutomaticSize.X
   valueLabel.AnchorPoint = Vector2.new(1, 0.5)
   valueLabel.Position = UDim2.new(1, -12, 0.5, 0)
   valueLabel.Size = UDim2.new(0, 0, 0, 28)
   valueLabel.Parent = card
+  local valueCap = Instance.new("UISizeConstraint")
+  valueCap.MaxSize = Vector2.new(200, 28)
+  valueCap.Parent = valueLabel
+  local function capValue()
+    local cardWidth = card.AbsoluteSize.X
+    if cardWidth <= 0 then cardWidth = 400 end
+    valueCap.MaxSize = Vector2.new(math.max(60, cardWidth * 0.5), 28)
+  end
+  ctx.lifetime:connect(card:GetPropertyChangedSignal("AbsoluteSize"), capValue)
+  capValue()
   local valuePadding = Instance.new("UIPadding")
   valuePadding.PaddingLeft = UDim.new(0, 12)
   valuePadding.PaddingRight = UDim.new(0, 12)
@@ -1236,7 +1338,7 @@ function Elements.addProgressBar(ctx, parent, id, config)
   local theme = currentTheme()
   local min = State.clampNumber(config.Min, nil, nil, 0)
   local max = State.clampNumber(config.Max, min, nil, math.max(min, 100))
-  local card, title, description, ctx = makeCard(ctx, parent, config, 44)
+  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
   local bar = Instance.new("Frame")
   bar.Name = "Bar"
   bar.BackgroundColor3 = theme.SliderRail
@@ -1280,7 +1382,7 @@ function Elements.addButton(ctx, parent, config)
     warn("[ExodusUi] AddButton precisa de um Callback.")
     return nil
   end
-  local card, title, description, ctx = makeCard(ctx, parent, config, 44)
+  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
   title.Size = UDim2.new(1, -134, 0, 18)
   title.TextTruncate = Enum.TextTruncate.AtEnd
   if description then description.Size = UDim2.new(1, -134, 0, 14) end
@@ -1404,7 +1506,7 @@ end
 function Elements.addParagraph(ctx, parent, config)
   config = config or {}
   local theme = currentTheme()
-  local card, title, description, ctx = makeCard(ctx, parent, config, 44)
+  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
   local body = Instance.new("TextLabel")
   body.Name = "Content"
   body.BackgroundTransparency = 1
@@ -1460,7 +1562,7 @@ end
 function Elements.addDisplay(ctx, parent, config)
   config = config or {}
   local theme = currentTheme()
-  local card, title, description, ctx = makeCard(ctx, parent, config, 44)
+  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
   local body = Instance.new("TextLabel")
   body.Name = "Content"
   body.BackgroundTransparency = 1
@@ -1529,7 +1631,7 @@ function Elements.addAlert(ctx, parent, config)
   local alertType = config.Type or "info"
   local alertColor = alertType == "warn" and theme.Warning
     or (alertType == "error" and theme.Error or theme.ToastInfo)
-  local card, title, description, ctx = makeCard(ctx, parent, config, 44)
+  local card, title, description, ctx = makeCard(ctx, parent, config, Spec.CARD_H)
   card:SetAttribute("ExodusAlert", alertType)
   card.BackgroundColor3 = alertColor
   card.BackgroundTransparency = 0.85
@@ -1663,7 +1765,7 @@ function Elements.addImage(ctx, parent, config)
   config = config or {}
   local size = config.Size
   if typeof(size) ~= "UDim2" then size = UDim2.fromOffset(120, 120) end
-  local height = 44 + size.Y.Offset
+  local height = Spec.CARD_H + size.Y.Offset
   local card, title, description, ctx = makeCard(ctx, parent, config, height)
   local holder = Instance.new("Frame")
   holder.Name = "Image"
@@ -1777,8 +1879,10 @@ function Elements.addStepper(ctx, parent, id, config)
   local card = handle.Instance
   local scoped = Scope.attach(ctx, card)
   local box = card:FindFirstChild("Number")
-  box.Position = UDim2.new(1, -43, 0.5, 0)
-  box.Size = UDim2.fromOffset(58, 28)
+  -- Respiro de 8px entre os botoes e o campo: menos (-138..-110),
+  -- campo (-102..-48), mais (-40..-12).
+  box.Position = UDim2.new(1, -48, 0.5, 0)
+  box.Size = UDim2.fromOffset(54, 28)
   box.TextXAlignment = Enum.TextXAlignment.Center
   card:FindFirstChild("Title").Size = UDim2.new(1, -156, 0, 18)
   local step = State.clampNumber(config.Step, 0.001, nil, 1)
@@ -1791,7 +1895,7 @@ function Elements.addStepper(ctx, parent, id, config)
     button.BackgroundColor3 = Theme.current.HeaderButton
     button.BorderSizePixel = 0
     button.AnchorPoint = Vector2.new(1, 0.5)
-    button.Position = UDim2.new(1, index == 1 and -104 or -12, 0.5, 0)
+    button.Position = UDim2.new(1, index == 1 and -110 or -12, 0.5, 0)
     button.Size = UDim2.fromOffset(28, 28)
     button.Parent = card
     corner(button, Theme.current.RadiusTable.Control)

@@ -167,7 +167,7 @@ function WindowModule.create(lib, config)
   nav.Parent = panel
   local navLayout = Instance.new("UIListLayout")
   navLayout.SortOrder = Enum.SortOrder.LayoutOrder
-  navLayout.Padding = UDim.new(0, 6)
+  navLayout.Padding = UDim.new(0, Spec.CARD_GAP)
   navLayout.Parent = nav
   local navPadding = Instance.new("UIPadding")
   navPadding.PaddingTop = UDim.new(0, Spec.GAP)
@@ -221,14 +221,22 @@ function WindowModule.create(lib, config)
   lifetime:connect(footerLayout:GetPropertyChangedSignal("AbsoluteContentSize"), updateFooterScroll)
   lifetime:connect(footer:GetPropertyChangedSignal("AbsoluteSize"), updateFooterScroll)
 
-  -- Lançador flutuante, visível com a janela minimizada.
+  -- Lançador flutuante: mini de abrir/fechar o hub. Fica SEMPRE
+  -- visivel: com o hub aberto fica menor e transparente, com o hub
+  -- fechado volta ao tamanho e opacidade normais.
+  -- Forma editavel: LauncherShape = "circle" (padrao, 48x48),
+  -- "square" (48x48, cantos 5px) ou "pill" (72x48).
+  local launcherShape = config.LauncherShape
+  if launcherShape ~= "square" and launcherShape ~= "pill" then launcherShape = "circle" end
+  local launcherW = launcherShape == "pill" and 72 or 48
+  local launcherH = 48
   local launcher = Instance.new(config.Animations == false and "Frame" or "CanvasGroup")
   launcher.Name = "Launcher"
   launcher.BackgroundTransparency = 1
   launcher.BorderSizePixel = 0
   launcher.AnchorPoint = Vector2.new(0, 1)
   launcher.Position = UDim2.new(0, 16, 1, -16)
-  launcher.Size = UDim2.fromOffset(48, 48)
+  launcher.Size = UDim2.fromOffset(launcherW, launcherH)
   launcher.Visible = false
   launcher.ZIndex = 11
   launcher.Parent = gui
@@ -245,16 +253,52 @@ function WindowModule.create(lib, config)
   reopen.Size = UDim2.new(1, -2, 1, -2)
   reopen.Parent = launcher
   local reopenLogo = Instance.new("Frame")
+  reopenLogo.AnchorPoint = Vector2.new(0.5, 0.5)
+  reopenLogo.Position = UDim2.fromScale(0.5, 0.5)
   reopenLogo.Size = UDim2.fromOffset(26,26)
-  reopenLogo.Position = UDim2.fromOffset(10,10)
   reopenLogo.BackgroundTransparency = 1
   reopenLogo.Parent = reopen
-  Assets.createIcon(reopenLogo,"exodus.emblem")
-  corner(reopen, theme.RadiusTable.Pill or 999)
+  -- Conteudo: logo do hub (padrao, aplicado por applyLogo) ou, com
+  -- LauncherContent = "letter", a primeira letra do titulo em
+  -- maiusculo.
+  local reopenLetter = Instance.new("TextLabel")
+  reopenLetter.Name = "Letter"
+  reopenLetter.BackgroundTransparency = 1
+  reopenLetter.Size = UDim2.fromScale(1, 1)
+  reopenLetter.Font = Enum.Font.GothamBold
+  reopenLetter.TextSize = 20
+  reopenLetter.TextColor3 = Spec.textColor(reopenLetter, theme.Text)
+  reopenLetter.TextXAlignment = Enum.TextXAlignment.Center
+  reopenLetter.TextYAlignment = Enum.TextYAlignment.Center
+  reopenLetter.Parent = reopen
+  local launcherLetter = config.LauncherContent == "letter"
+  local function applyLauncherContent()
+    if launcherLetter then
+      local title = config.Title or ""
+      reopenLetter.Text = title ~= "" and title:sub(1, 1):upper() or "E"
+      reopenLogo.Visible = false
+      reopenLetter.Visible = true
+    else
+      reopenLetter.Visible = false
+      reopenLogo.Visible = true
+    end
+  end
+  applyLauncherContent()
+  corner(reopen, launcherShape == "square" and (Spec.RADIUS.square or 5) or (theme.RadiusTable.Pill or 999))
   local reopenStroke = stroke(reopen)
-  -- O lanchador E uma mini: mesma animacao de pressao do hub — ao
-  -- clicar fica transparente e diminui (escala 0.9), ao soltar volta.
-  local launcherPress, launcherRelease = Motion.press(motion, launcher)
+  -- Pressao do launcher: so a escala (PressScale). A transparencia e
+  -- do estado aberto/fechado, nao da pressao — senao a pressao brigava
+  -- com o estado e o launcher ficava preso meio transparente.
+  local launcherPressScale = Instance.new("UIScale")
+  launcherPressScale.Name = "PressScale"
+  launcherPressScale.Scale = 1
+  launcherPressScale.Parent = launcher
+  local function launcherPress()
+    motion:to(launcherPressScale, { Scale = 0.9 }, Motion.Duration.Feedback)
+  end
+  local function launcherRelease()
+    motion:to(launcherPressScale, { Scale = 1 }, Motion.Duration.Feedback)
+  end
   lifetime:connect(reopen.InputBegan, function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
       or input.KeyCode == Enum.KeyCode.ButtonA then
@@ -323,8 +367,25 @@ function WindowModule.create(lib, config)
     if logo then
       Assets.createIcon(logoHolder, logo, { Size = UDim2.fromScale(1,1) })
     end
+    -- O launcher mostra o mesmo logo do hub (quando nao e letra).
+    if not launcherLetter then
+      for _, child in ipairs(reopenLogo:GetChildren()) do
+        child:Destroy()
+      end
+      Assets.createIcon(reopenLogo, logo or "exodus.emblem")
+    end
   end
   applyLogo()
+
+  -- Estado do launcher: aberto = menor (escala 0.9) e transparente
+  -- (GroupTransparency 0.5); fechado = tamanho e opacidade normais.
+  -- A escala usa o "Reveal" (a pressao usa o PressScale, separado);
+  -- a transparencia e do estado, nao da pressao.
+  local function launcherOpen(open)
+    local revealScale = launcher:FindFirstChild("Reveal")
+    if revealScale then motion:to(revealScale, { Scale = open and 0.9 or 1 }, Motion.Duration.Surface) end
+    if launcher:IsA("CanvasGroup") then motion:to(launcher, { GroupTransparency = open and 0.5 or 0 }, Motion.Duration.Surface) end
+  end
 
   local function applyTheme()
     local t = Theme.current
@@ -659,8 +720,13 @@ function WindowModule.create(lib, config)
         item.Font = Enum.Font.Gotham
         item.TextSize = 12
         item.TextXAlignment = Enum.TextXAlignment.Left
+        item.TextTruncate = Enum.TextTruncate.AtEnd
         item.Size = UDim2.new(1, 0, 0, 28)
         item.Parent = overflowMenu
+        local itemPadding = Instance.new("UIPadding")
+        itemPadding.PaddingLeft = UDim.new(0, 10)
+        itemPadding.PaddingRight = UDim.new(0, 10)
+        itemPadding.Parent = item
         corner(item, theme.RadiusTable.Control)
         stroke(item)
         menuCtx.lifetime:connect(item.Activated, function()
@@ -700,8 +766,11 @@ function WindowModule.create(lib, config)
     panel.Visible = true
     if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 0 }, Motion.Duration.Surface) end
     motion:to(scale, { Scale = targetScale }, Motion.Duration.Surface)
-    reopen.Interactable = false
-    Motion.reveal(motion, launcher, false)
+    -- O launcher PERMANECE VISIVEL com o hub aberto: fica menor e
+    -- transparente (estado "aberto") e segue clicavel para fechar.
+    if not launcher.Visible then Motion.reveal(motion, launcher, true) end
+    reopen.Interactable = true
+    launcherOpen(true)
   end
   function window:Hide()
     if window._destroyed or window._closing then return end
@@ -713,8 +782,9 @@ function WindowModule.create(lib, config)
         if window._minimized then panel.Visible = false end
       end)
     end
+    if not launcher.Visible then Motion.reveal(motion, launcher, true) end
     reopen.Interactable = true
-    Motion.reveal(motion, launcher, true)
+    launcherOpen(false)
   end
   function window:Close()
     if window._destroyed or window._closing then return end
@@ -748,12 +818,12 @@ function WindowModule.create(lib, config)
     if not launcherDragged and dx * dx + dy * dy < 36 then return end
     launcherDragged = true
     local viewport = gui.AbsoluteSize
-    local x = math.clamp(launcherAbsolute.X + dx, 0, math.max(0, viewport.X - 48))
-    local y = math.clamp(launcherAbsolute.Y + dy, 0, math.max(0, viewport.Y - 48))
-    launcher.Position = UDim2.fromOffset(x, y + 48)
+    local x = math.clamp(launcherAbsolute.X + dx, 0, math.max(0, viewport.X - launcherW))
+    local y = math.clamp(launcherAbsolute.Y + dy, 0, math.max(0, viewport.Y - launcherH))
+    launcher.Position = UDim2.fromOffset(x, y + launcherH)
   end)
   lifetime:connect(reopen.Activated, function()
-    if not launcherDragged and not Overlay.busy() then window:Show() end
+    if not launcherDragged and not Overlay.busy() then window:Toggle() end
     launcherDragged = false
   end)
 
@@ -804,6 +874,18 @@ function WindowModule.create(lib, config)
   end
 
   -- API da Window -------------------------------------------------------
+  -- Minis com Config = true ganham a config padrao (AddSettings) num
+  -- grupo da primeira aba; se ainda nao ha aba, espera a primeira.
+  local pendingMiniConfigs = {}
+  local function attachMiniConfig(mini)
+    local tab = window._tabs[1]
+    if not tab then
+      pendingMiniConfigs[#pendingMiniConfigs + 1] = mini
+      return
+    end
+    local group = tab:AddGroup({ Title = tostring(mini.Id), Collapsible = true })
+    mini:AddSettings(group)
+  end
   function window:AddTab(tabConfig)
     tabConfig = tabConfig or {}
     local navButton = Instance.new("TextButton")
@@ -814,7 +896,7 @@ function WindowModule.create(lib, config)
     navButton.Text = ""
     navButton.Size = UDim2.new(1, 0, 0, Spec.NAV_BUTTON_H)
     navButton.Parent = nav
-    corner(navButton, theme.RadiusTable.PageButton or 6)
+    corner(navButton, theme.RadiusTable.TitleBar or 14)
     local navButtonStroke = stroke(navButton)
     local navLabel = Instance.new("TextLabel")
     navLabel.Name = "Title"
@@ -836,6 +918,8 @@ function WindowModule.create(lib, config)
       motion:to(navButton, { BackgroundColor3 = window._selectedTab == tab and t.HeaderButtonActive or t.PageButton })
       navLabel.TextColor3 = Spec.textColor(navLabel, t.Text)
       navButtonStroke.Color = t.Outline
+      local navCorner = navButton:FindFirstChildOfClass("UICorner")
+      if navCorner then navCorner.CornerRadius = UDim.new(0, t.RadiusTable.TitleBar or 14) end
     end
     local navCtx = Scope.attach(ctx, navButton)
     window._paints[tab._paint] = tab._paint
@@ -845,6 +929,12 @@ function WindowModule.create(lib, config)
     end)
     if not window._selectedTab then
       window:SelectTab(tab)
+    end
+    if #pendingMiniConfigs > 0 then
+      for _, pending in ipairs(pendingMiniConfigs) do
+        attachMiniConfig(pending)
+      end
+      table.clear(pendingMiniConfigs)
     end
     return tab
   end
@@ -940,7 +1030,23 @@ function WindowModule.create(lib, config)
   end
 
   function window:AddMini(id, miniConfig)
-    return MiniModule.create(ctx, id, miniConfig)
+    local mini = MiniModule.create(ctx, id, miniConfig)
+    -- Config = true: a mini ja vem com a config padrao (tamanho, cor,
+    -- transparencia, invisivel, forma, travada) na primeira aba.
+    -- Config = container (Section/Group/Tab): a config vai para ele.
+    if mini and miniConfig and miniConfig.Config ~= nil then
+      if type(miniConfig.Config) == "table" then
+        local container = miniConfig.Config
+        if type(container.AddToggle) == "function" then
+          mini:AddSettings(container)
+        elseif type(container.AddGroup) == "function" then
+          mini:AddSettings(container:AddGroup({ Title = tostring(id), Collapsible = true }))
+        end
+      elseif miniConfig.Config == true then
+        attachMiniConfig(mini)
+      end
+    end
+    return mini
   end
 
   function window:Dialog(dialogConfig)
@@ -959,6 +1065,10 @@ function WindowModule.create(lib, config)
         return TabModule.createGroup(dialogCtx, self.Body, properties)
       end
       if type(dialogConfig.Build) == "function" then dialogConfig.Build(dialog) end
+      -- O corpo comeca rolado em 0: se algo rolar o ScrollingFrame
+      -- durante a montagem, o primeiro componente (o slider do topo)
+      -- aparece cortado. Reset defensivo depois do Build.
+      dialog.Body.CanvasPosition = Vector2.new(0, 0)
     end
     return dialog
   end

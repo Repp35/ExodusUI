@@ -136,6 +136,49 @@ local function makeAdder(ctx, parent)
     row.Instance.LayoutOrder = order
     return row
   end
+  -- Dois componentes no mesmo cartao, em slots esquerdo/direito.
+  -- Algoritmo fixo (nada procedural): slot esquerdo ocupa a metade
+  -- esquerda (0.5, -3px), slot direito a metade direita (0.5, +3px),
+  -- gap fixo de CARD_GAP (6px) entre eles; ordem fixa (esquerdo,
+  -- depois direito); altura do cartao = a do filho mais alto
+  -- (AutomaticSize Y); UM contorno so, no cartao combinado; os
+  -- componentes de dentro nao tem contorno proprio (mesma regra do
+  -- AddInline/filhos). Uso:
+  --   local pair = section:AddPair()
+  --   pair.Left:AddRate("Rating", {...})
+  --   pair.Right:AddToggle("Active", {...})
+  function adder:AddPair()
+    local pair = Instance.new("Frame")
+    pair.Name = "Pair"
+    pair.BackgroundColor3 = Theme.current.Element
+    pair.BackgroundTransparency = Theme.current.TransparencyTable.Element or 0.1
+    pair.BorderSizePixel = 0
+    pair.AutomaticSize = Enum.AutomaticSize.Y
+    local inRow = false
+    pcall(function() inRow = parent:GetAttribute("InRow") == true end)
+    pair.Size = inRow and UDim2.new(0.5, -4, 0, 0) or UDim2.new(1, 0, 0, 0)
+    pair.Parent = parent
+    corner(pair, Theme.current.RadiusTable.Card or 10)
+    stroke(pair)
+    local function slot(anchorX, offsetX)
+      local frame = Instance.new("Frame")
+      frame.Name = "Slot"
+      frame.BackgroundTransparency = 1
+      frame.AutomaticSize = Enum.AutomaticSize.Y
+      frame.Position = UDim2.new(anchorX, offsetX, 0, 0)
+      frame.Size = UDim2.new(0.5, -3, 0, 0)
+      frame.Parent = pair
+      return frame
+    end
+    -- Dentro do par, os componentes nao tem contorno proprio.
+    local slotCtx = table.clone(ctx)
+    slotCtx.noCardOutline = true
+    local left = makeAdder(slotCtx, slot(0, 0))
+    local right = makeAdder(slotCtx, slot(0.5, 3))
+    local handle = { Instance = pair, Left = left, Right = right }
+    function handle:Destroy() pcall(function() pair:Destroy() end) end
+    return handle
+  end
   -- Attach the same lazy children API to every element, including nested rows.
   for name, create in pairs(table.clone(adder)) do
     if name:sub(1,3) ~= "Add" or name == "AddRow" then continue end
@@ -148,7 +191,7 @@ local function makeAdder(ctx, parent)
       order += 1
       card.LayoutOrder = order
       local title = card:FindFirstChild("Title")
-      if title and not card:FindFirstChild("Description") and card.Size.Y.Offset == 44
+      if title and not card:FindFirstChild("Description") and card.Size.Y.Offset == Spec.CARD_H
         and not card:FindFirstChild("Content") and not card:FindFirstChild("Bar") then
         title.Position = UDim2.fromOffset(12,13)
       end
@@ -207,6 +250,9 @@ local function makeAdder(ctx, parent)
         -- pertencer a mais de um pai e ficam como estao.
         local containerHandles = {}
         local childCtx = table.clone(branch)
+        -- Filhos nao tem contorno proprio: o contorno do pai (o bloco
+        -- combinado) ja cobre. Vale para o dobravel e o sempre visivel.
+        childCtx.noCardOutline = true
         if not alwaysVisible then
           childCtx.registerCallback = function(childHandle)
             containerHandles[#containerHandles + 1] = childHandle
@@ -229,34 +275,58 @@ local function makeAdder(ctx, parent)
         for _, owner in ipairs(parents or {}) do children:AddParent(owner) end
         return children
       end
-      function handle:AddInline()
-        if not card.Parent then return nil end
-        ensureWrapper()
-        if combined then return combined end
-        wrapper.BackgroundColor3 = Theme.current.Element
-        wrapper.BackgroundTransparency = Theme.current.TransparencyTable.Element
-        corner(wrapper, Theme.current.RadiusTable.Card)
-        local edge = stroke(wrapper)
-        branch.paints[1] = function()
+      -- Bloco combinado: o wrapper vira o cartao visual (fundo +
+      -- contorno) e o filho renderiza DENTRO dele, com o pai crescendo
+      -- pra baixo igual dropdown. Vale para os dois tipos de filho,
+      -- sempre, sem variacao solta: o dobravel abre/fecha dentro do
+      -- pai; o sempre visivel fica sempre aberto dentro do pai.
+      local combinedStyled = false
+      local combinedSeam = false
+      local function ensureCombined(withSeam)
+        if not combinedStyled then
+          combinedStyled = true
           wrapper.BackgroundColor3 = Theme.current.Element
           wrapper.BackgroundTransparency = Theme.current.TransparencyTable.Element
-          edge.Color = Theme.current.Outline
+          corner(wrapper, Theme.current.RadiusTable.Card)
+          -- Dentro de um par (ou outro container sem contorno), o
+          -- contorno do cartao combinado ja cobre: o wrapper nao ganha
+          -- contorno proprio.
+          local edge
+          if not ctx.noCardOutline then edge = stroke(wrapper) end
+          branch.paints[1] = function()
+            local locked = card:GetAttribute("Locked") == true
+            wrapper.BackgroundColor3 = Theme.current.Element
+            wrapper.BackgroundTransparency = Theme.current.TransparencyTable.Element
+            if edge then
+              edge.Color = Theme.current.Outline
+              edge.Transparency = locked and 0.75 or 0.46
+            end
+            card.BackgroundTransparency = 1
+            local cardEdge = card:FindFirstChildOfClass("UIStroke")
+            if cardEdge then cardEdge.Transparency = 1 end
+          end
+          card:SetAttribute("CombinedCard", true)
           card.BackgroundTransparency = 1
           local cardEdge = card:FindFirstChildOfClass("UIStroke")
           if cardEdge then cardEdge.Transparency = 1 end
         end
-        card:SetAttribute("CombinedCard", true)
-        local seam = Instance.new("Frame")
-        seam.Name = "InlineDivider"
-        seam.BackgroundColor3 = Theme.current.Divider
-        seam.BackgroundTransparency = Theme.current.TransparencyTable.Divider
-        seam.BorderSizePixel = 0
-        seam.LayoutOrder = 1
-        seam.Size = UDim2.new(1, 0, 0, 1)
-        seam.Parent = wrapper
-        card.BackgroundTransparency = 1
-        local cardEdge = card:FindFirstChildOfClass("UIStroke")
-        if cardEdge then cardEdge.Transparency = 1 end
+        if withSeam and not combinedSeam then
+          combinedSeam = true
+          local seam = Instance.new("Frame")
+          seam.Name = "InlineDivider"
+          seam.BackgroundColor3 = Theme.current.Divider
+          seam.BackgroundTransparency = Theme.current.TransparencyTable.Divider
+          seam.BorderSizePixel = 0
+          seam.LayoutOrder = 1
+          seam.Size = UDim2.new(1, 0, 0, 1)
+          seam.Parent = wrapper
+        end
+      end
+      function handle:AddInline()
+        if not card.Parent then return nil end
+        ensureWrapper()
+        if combined then return combined end
+        ensureCombined(true)
         combined = childContainer(true)
         combined.Instance.Name = "InlineControls"
         combined.Instance.LayoutOrder = 2
@@ -268,9 +338,15 @@ local function makeAdder(ctx, parent)
         options = options or {}
         ensureWrapper()
         if options.AlwaysVisible then
+          -- Sempre visivel renderiza DENTRO do cartao do pai, igual o
+          -- dobravel: o pai cresce pra baixo, sem variacao solta. So
+          -- muda a renderizacao; continua sempre visivel e podendo
+          -- pertencer a mais de uma opcao.
+          ensureCombined(true)
           inline = inline or childContainer(true, options.Parents)
           return inline
         end
+        ensureCombined(false)
         if folded then return folded end
         local life = branch.lifetime
         local arrow = Instance.new("TextButton")
@@ -280,7 +356,7 @@ local function makeAdder(ctx, parent)
         arrow.Size = UDim2.fromOffset(40,40)
         arrow.Position = UDim2.fromOffset(0,2)
         if handle.Kind == "Label" or handle.Kind == "Divider" then
-          card.Size = UDim2.new(1,0,0,44)
+          card.Size = UDim2.new(1, 0, 0, Spec.CARD_H)
           if handle.Kind == "Label" then
             local pad = Instance.new("UIPadding")
             pad.PaddingLeft = UDim.new(0,42)
@@ -297,8 +373,9 @@ local function makeAdder(ctx, parent)
           end
         end
         arrow.ZIndex = 5
-        -- Sem FeedbackSurface "Card": clicar na seta clareia so a seta,
-        -- nunca o card inteiro. O outline da seta vem do feedback.
+        -- Sem contorno na seta: ela e so o chevron, o contorno ficaria
+        -- uma caixa em volta dele. O giro do chevron ja mostra o estado.
+        arrow:SetAttribute("FeedbackSurface", "None")
         arrow.Parent = card
         local icon = Instance.new("Frame")
         icon.BackgroundTransparency = 1
@@ -376,7 +453,7 @@ function Tab.createRow(ctx, parent)
   row.Name = "Row"
   row.BackgroundTransparency = 1
   row.AutomaticSize = Enum.AutomaticSize.Y
-  row.Size = UDim2.new(1, 0, 0, 44)
+  row.Size = UDim2.new(1, 0, 0, Spec.CARD_H)
   row.Parent = parent
   ctx = Scope.attach(ctx, row)
   row:SetAttribute("InRow", true)
@@ -432,18 +509,33 @@ function Tab.createGroup(ctx, parent, config)
     title.Font = Enum.Font.GothamMedium
     title.TextSize = 12
     title.TextXAlignment = Enum.TextXAlignment.Left
+    -- Titulo do grupo quebra pra linha de baixo e o grupo cresce
+    -- (AutomaticSize Y); nunca sai da tela.
+    title.TextWrapped = true
+    title.AutomaticSize = Enum.AutomaticSize.Y
     title.Size = UDim2.new(1, 0, 0, 18)
     title.Parent = group
   end
   local container = makeContainer(group,config.Collapsible and ctx.animations)
-  local groupHandle = makeAdder(ctx, container)
+  -- Dentro de Group colapsavel, os componentes nao tem contorno
+  -- proprio: o contorno do Group ja cobre.
+  local adderCtx = ctx
+  if config.Collapsible then
+    adderCtx = table.clone(ctx)
+    adderCtx.noCardOutline = true
+  end
+  local groupHandle = makeAdder(adderCtx, container)
   groupHandle.Instance = group
   groupHandle.Kind = "Group"
   local groupMotion = Motion.new(ctx.lifetime,ctx.animations)
   local collapsed = false
+  local chevronIcon
   function groupHandle:SetCollapsed(value)
     collapsed = value == true
-    if title and title:FindFirstChild("Collapse") then title:FindFirstChild("Collapse").Text = collapsed and "+" or "−" end
+    -- Mesmo chevron do filho: gira conforme abre/fecha.
+    if chevronIcon then
+      groupMotion:to(chevronIcon, { Rotation = collapsed and 0 or 180 })
+    end
     Motion.reveal(groupMotion,container,not collapsed)
   end
   function groupHandle:IsCollapsed() return collapsed end
@@ -453,11 +545,19 @@ function Tab.createGroup(ctx, parent, config)
     click.Text = ""
     click.Size = UDim2.fromScale(1, 1)
     click.Name = "Collapse"
-    click.TextColor3 = Spec.textColor(click, theme.Icon)
-    click.TextXAlignment = Enum.TextXAlignment.Right
-    click.Text = config.Collapsed and "+" or "−"
-    -- Sem FeedbackSurface "Card": clicar no recolher clareia so ele.
+    -- Sem contorno: o botao e invisivel e do tamanho do titulo; o
+    -- contorno ficaria desenhado em volta do texto.
+    click:SetAttribute("FeedbackSurface", "None")
     click.Parent = title
+    chevronIcon = Instance.new("Frame")
+    chevronIcon.Name = "Chevron"
+    chevronIcon.BackgroundTransparency = 1
+    chevronIcon.AnchorPoint = Vector2.new(1, 0.5)
+    chevronIcon.Position = UDim2.new(1, -4, 0.5, 0)
+    chevronIcon.Size = UDim2.fromOffset(16, 16)
+    chevronIcon.Rotation = config.Collapsed and 0 or 180
+    chevronIcon.Parent = title
+    Assets.createIcon(chevronIcon, "exodus.chevron")
     ctx.lifetime:connect(click.Activated, function() groupHandle:SetCollapsed(not collapsed) end)
     groupHandle:SetCollapsed(config.Collapsed == true)
   end
@@ -496,6 +596,10 @@ function Tab.createSection(ctx, parent, titleText)
   heading.Font = Enum.Font.GothamBold
   heading.TextSize = Spec.SECTION_TEXT_SIZE
   heading.TextXAlignment = Enum.TextXAlignment.Left
+  -- Titulo da secao quebra pra linha de baixo e a secao cresce
+  -- (AutomaticSize Y); nunca sai da tela.
+  heading.TextWrapped = true
+  heading.AutomaticSize = Enum.AutomaticSize.Y
   heading.Size = UDim2.new(1, 0, 0, 16)
   heading.Parent = section
   local inset = Instance.new("UIPadding")

@@ -65,8 +65,10 @@ function Motion.reveal(motion, container, show)
   end
   -- O contorno some e aparece junto com o objeto, na mesma duracao:
   -- sem ele o contorno pisca (aparece antes ou some depois do fade).
+  -- Superficie sem contorno (ex.: mini invisivel): nao animar o
+  -- contorno, senao o reveal reexibe o contorno escondido.
   local edge = container:FindFirstChildOfClass("UIStroke")
-  if edge then
+  if edge and not container:GetAttribute("NoOutline") then
     motion:to(edge, { Transparency = show and 0.46 or 1 }, duration)
   end
   if show then container.Visible = true end
@@ -128,13 +130,25 @@ end
 function Motion.feedback(button, motion, theme)
   local textBox = button:IsA("TextBox")
   if not (button:IsA("GuiButton") or textBox) or button:GetAttribute("Feedback") then return end
-  if button:GetAttribute("FeedbackSurface") == "None" then return end
   button:SetAttribute("Feedback", true)
   if not textBox then button.AutoButtonColor = false end
-  if not button:GetAttribute("FeedbackSurface") then Motion.outline(button, theme.Outline) end
+  -- Botao transparente (invisivel ou so texto) nunca ganha contorno
+  -- sozinho: o contorno ficaria desenhado em volta do texto, nao em
+  -- volta de um componente. Quem precisa clarear outra superficie usa
+  -- FeedbackSurface ("Parent"/"Card"); quem nao precisa usa "None".
+  if not button:GetAttribute("FeedbackSurface") and (button.BackgroundTransparency or 1) < 1 then
+    Motion.outline(button, theme.Outline)
+  end
   local hovered, focused, pressed = false, false, nil
+  -- Todo botao tem animacao de clique (escala 0.97 ao pressionar):
+  -- os sem contorno ("None": estrela, seta, "x") ganham so a escala,
+  -- sem contorno; os transparentes com superficie (area de clique do
+  -- toggle, trilho do slider) nao ganham escala — o feedback deles e
+  -- o clareamento da superficie, e escalar a area de arrastar do
+  -- slider mudaria a matematica do arrastar.
   local pressScale
-  if not textBox and (button.BackgroundTransparency or 1) < 1 and not button:GetAttribute("FeedbackSurface") then
+  if not textBox and (button:GetAttribute("FeedbackSurface") == "None"
+    or ((button.BackgroundTransparency or 1) < 1 and not button:GetAttribute("FeedbackSurface"))) then
     pressScale = Instance.new("UIScale")
     pressScale.Name = "PressScale"
     pressScale.Parent = button
@@ -169,8 +183,14 @@ function Motion.feedback(button, motion, theme)
   end
   local function highlight(position)
     if not topmostAt(position) then return end
+    -- A escala de clique vale para todo botao, antes de qualquer
+    -- retorno: e a animacao de clicar/segurar.
+    if pressScale then
+      motion:to(pressScale, { Scale = pressed and 0.97 or 1 }, Motion.Duration.Feedback)
+    end
     local surface = button
     local target = button:GetAttribute("FeedbackSurface")
+    if target == "None" then return end
     if target == "Parent" then surface = button.Parent end
     if target == "Card" then
       surface = button.Parent
@@ -180,6 +200,13 @@ function Motion.feedback(button, motion, theme)
     end
     if surface and surface:GetAttribute("CombinedCard") then surface = surface.Parent end
     if not surface or button.Interactable == false then return end
+    -- Superficie sem contorno (filho de Group colapsavel ou de outro
+    -- container sem outline): nao criar contorno no hover/clique.
+    if surface:GetAttribute("NoOutline") then return end
+    -- Botao transparente sem superficie de feedback: nao criar contorno
+    -- em volta dele no hover/clique (o contorno ficaria em volta do
+    -- texto, nao de um componente).
+    if not target and (button.BackgroundTransparency or 1) == 1 then return end
     local edge = surface:FindFirstChildOfClass("UIStroke") or Motion.outline(surface, theme.Outline)
     if surface:GetAttribute("Blocked") and button.Name ~= "Expand" then return end
     local strength = pressed and 0.30 or ((hovered or focused) and 0.17 or 0)
@@ -197,9 +224,6 @@ function Motion.feedback(button, motion, theme)
       Color = Color3.new(lift(base.R), lift(base.G), lift(base.B)),
       Transparency = pressed and 0.13 or ((hovered or focused) and 0.28 or 0.46),
     }, Motion.Duration.Feedback)
-    if pressScale then
-      motion:to(pressScale, { Scale = pressed and 0.97 or 1 }, Motion.Duration.Feedback)
-    end
   end
   if textBox then
     button.Focused:Connect(function() focused = true highlight() end)

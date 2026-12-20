@@ -29,7 +29,10 @@ function Mini.create(ctx, id, config)
   end
   local action = config.Action == true
   local stateful = not action and (panel or config.Shape == "pill" or bound ~= nil or choices ~= nil or config.Default ~= nil)
-  local pill = config.Shape == "pill" or (config.Shape ~= "square" and not panel and stateful)
+  -- "circle" e circulo de verdade (tamanho x tamanho), nao uma pilula:
+  -- o padrao sem Shape continua pilula para mini com estado.
+  local circle = config.Shape == "circle"
+  local pill = config.Shape == "pill" or (config.Shape ~= "square" and not circle and not panel and stateful)
   local square = config.Square == true or config.Shape == "square"
   local size = State.clampNumber(config.Size, 28, 256, 48)
   local width = panel and size * 3.5 or (pill and size * 3 or size)
@@ -38,7 +41,9 @@ function Mini.create(ctx, id, config)
   height = State.clampNumber(config.Height, 28, 384, height)
   local factor = State.clampNumber(config.Scale, 0.5, 2, 1)
   local transparency = State.clampNumber(config.Transparency, 0, 1, 0)
+  local cornerRadius = typeof(config.CornerRadius) == "number" and State.clampNumber(config.CornerRadius, 0, 999, 0) or nil
   local locked = config.Locked == true
+  local invisible = config.Invisible == true
   local color = config.Color
   local stateColors = {}
   local value = config.Default == true
@@ -61,8 +66,11 @@ function Mini.create(ctx, id, config)
   root.Parent = ctx.gui
   local scope = Scope.attach(ctx, root)
   local life = scope.lifetime
+  -- UMA instancia de Motion para a mini inteira: pressao e reveal
+  -- animam o mesmo GroupTransparency da raiz, e com duas instancias
+  -- nenhum cancelava o tween do outro — o fade era sobrescrito e a
+  -- mini ficava presa meio transparente (ou sem fade nenhum).
   local motion = Motion.new(life, ctx.animations)
-  local visibilityMotion = Motion.new(life, ctx.animations)
   if config.Acrylic ~= false then Theme.blur(root, life) end
 
   local header
@@ -141,17 +149,31 @@ function Mini.create(ctx, id, config)
     if header then
       header.BackgroundColor3 = theme.MiniHeader
       header.TextColor3 = Spec.textColor(header, theme.TextMuted)
-      header.TextTransparency = theme.TransparencyTable.SecondaryText
-      motion:to(header, { BackgroundTransparency = transparency })
+      header.TextTransparency = invisible and 1 or theme.TransparencyTable.SecondaryText
+      motion:to(header, { BackgroundTransparency = invisible and 1 or transparency })
     end
     root.BackgroundColor3 = theme.MiniPanel
-    root.BackgroundTransparency = panel and transparency or 1
+    root.BackgroundTransparency = panel and (invisible and 1 or transparency) or 1
+    -- Invisivel: some visualmente, mas a hitbox continua — o botao
+    -- segue clicavel e arrastavel. O contorno some junto (o reveal
+    -- respeita NoOutline e nao o reexibe).
+    root:SetAttribute("NoOutline", invisible)
+    local edgeTransparency = invisible and 1 or (shown and 0.46 or 1)
+    local rootEdge = root:FindFirstChildOfClass("UIStroke")
+    if rootEdge then rootEdge.Transparency = edgeTransparency end
+    local buttonEdge = button:FindFirstChildOfClass("UIStroke")
+    if buttonEdge then buttonEdge.Transparency = edgeTransparency end
+    if header then
+      local headerEdge = header:FindFirstChildOfClass("UIStroke")
+      if headerEdge then headerEdge.Transparency = edgeTransparency end
+    end
+    if icon then icon.Visible = not invisible end
     button.Interactable = enabled and shown
     motion:to(button, {
       BackgroundColor3 = tint,
-      BackgroundTransparency = transparency,
+      BackgroundTransparency = invisible and 1 or transparency,
       TextColor3 = Spec.textColor(button, theme.MiniText),
-      TextTransparency = enabled and 0 or (theme.TransparencyTable.Disabled or 0.6),
+      TextTransparency = invisible and 1 or (enabled and 0 or (theme.TransparencyTable.Disabled or 0.6)),
     })
   end
   local function resize()
@@ -162,8 +184,12 @@ function Mini.create(ctx, id, config)
   end
   life:connect(ctx.gui:GetPropertyChangedSignal("AbsoluteSize"), resize)
   local function appearance()
-    local radius = square and UDim.new(0, Spec.RADIUS.square)
-      or (panel and UDim.new(0, theme.RadiusTable.MiniPanel) or UDim.new(0.5, 0))
+    -- Raio explicito vence a forma; sem ele, a forma decide: quadrado
+    -- usa o raio quadrado, painel o raio do painel, resto e redondo
+    -- (0.5 = pilula/circulo).
+    local radius = cornerRadius ~= nil and UDim.new(0, cornerRadius)
+      or (square and UDim.new(0, Spec.RADIUS.square)
+      or (panel and UDim.new(0, theme.RadiusTable.MiniPanel) or UDim.new(0.5, 0)))
     motion:to(corner, { CornerRadius = radius })
     motion:to(buttonCorner, { CornerRadius = panel and UDim.new(0, theme.RadiusTable.Control) or radius })
   end
@@ -217,6 +243,8 @@ function Mini.create(ctx, id, config)
     width = State.clampNumber(newWidth, 28, 512, width)
     height = State.clampNumber(newHeight, 28, 384, height)
     resize()
+    sync("Width", math.round(width))
+    sync("Height", math.round(height))
   end
   function mini:SetSize(newSize)
     newSize = State.clampNumber(newSize, 28, 256, size)
@@ -240,6 +268,25 @@ function Mini.create(ctx, id, config)
     appearance()
     sync("Square", square)
   end
+  -- Raio do canto explicito, em px: vence a forma. Sem numero, volta
+  -- a ser a forma que decide.
+  function mini:SetCornerRadius(radius)
+    if typeof(radius) == "number" then
+      cornerRadius = State.clampNumber(radius, 0, 999, cornerRadius)
+      sync("CornerRadius", math.round(cornerRadius))
+    else
+      cornerRadius = nil
+    end
+    appearance()
+  end
+  -- Invisivel visualmente, clicavel: some tudo (fundo, texto, icone,
+  -- contorno) mas a hitbox continua — da pra clicar e arrastar.
+  function mini:SetInvisible(nextInvisible)
+    invisible = nextInvisible == true
+    paint()
+    sync("Invisible", invisible)
+  end
+  function mini:IsInvisible() return invisible end
 
   -- Animacao de pressao do hub: ao clicar a mini fica transparente e
   -- diminui (escala 0.9); ao soltar volta. A entrada/saida com fade e
@@ -257,14 +304,14 @@ function Mini.create(ctx, id, config)
     shown = true
     button.Interactable = enabled
     -- Entrada com fade + escala 0.96 -> 1 (Motion.Duration.Surface = 0.32).
-    Motion.reveal(visibilityMotion, root, true)
+    Motion.reveal(motion, root, true)
   end
   function mini:Hide()
     if not shown then return end
     shown = false
     button.Interactable = false
     release()
-    Motion.reveal(visibilityMotion, root, false)
+    Motion.reveal(motion, root, false)
   end
   function mini:Toggle()
     if shown then mini:Hide() else mini:Show() end
@@ -355,6 +402,15 @@ function Mini.create(ctx, id, config)
       function(self, percent) self:SetTransparency(percent / 100) end)
     add("AddColorpicker", "Color", { Title = "Cor", Default = color or theme.HeaderButton }, mini.SetColor)
     add("AddToggle", "Locked", { Title = "Travar posição", Default = locked }, mini.SetLocked)
+    add("AddToggle", "Invisible", { Title = "Invisível (segue clicável)", Default = invisible }, mini.SetInvisible)
+    local shapeRadiusPx = square and Spec.RADIUS.square
+      or (panel and theme.RadiusTable.MiniPanel or math.floor(math.min(width, height) / 2))
+    add("AddSlider", "CornerRadius", { Title = "Raio do canto", Default = cornerRadius ~= nil and math.round(cornerRadius) or shapeRadiusPx, Min = 0, Max = 48, Suffix = "px" },
+      function(self, radius) self:SetCornerRadius(radius) end)
+    add("AddSlider", "Width", { Title = "Largura", Default = math.round(width), Min = 28, Max = 512, Suffix = "px" },
+      function(self, newWidth) self:SetDimensions(newWidth, height) end)
+    add("AddSlider", "Height", { Title = "Altura", Default = math.round(height), Min = 28, Max = 384, Suffix = "px" },
+      function(self, newHeight) self:SetDimensions(width, newHeight) end)
     return settings
   end
 

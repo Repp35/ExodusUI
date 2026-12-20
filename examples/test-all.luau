@@ -25,6 +25,7 @@ local function mount(visible)
     Animations = true,
     AutoScale = true,
     Visible = visible,
+    LauncherShape = "pill",
   })
 
   local function log(id)
@@ -107,6 +108,7 @@ local function mount(visible)
     :AddReadout("SharedChild", { Title = "Filho compartilhado", Default = "Visível" })
 
   Controles:AddRate("Rating", { Title = "Avaliação", Default = 4, Max = 5, Callback = log("Rating") })
+  Controles:AddRate("BigRating", { Title = "Avaliação longa", Default = 7, Max = 12, Callback = log("BigRating") })
   Controles:AddColorpicker("Tint", {
     Title = "Cor", Default = Color3.fromRGB(143, 113, 247), Transparency = 0,
     Callback = log("Tint"),
@@ -117,6 +119,21 @@ local function mount(visible)
   })
   Controles:AddReadout("Status", { Title = "Status", Default = "Pronto" })
   Controles:AddProgressBar("Progress", { Title = "Progresso", Default = 70, Min = 0, Max = 100 })
+
+  -- Combinações: dois componentes no mesmo cartão, slots esquerdo/direito.
+  local Pares = Teste:AddSection("Combinações (pares)")
+  local pair1 = Pares:AddPair()
+  pair1.Left:AddRate("PairRating", { Title = "Avaliação", Default = 4, Max = 5, Callback = log("PairRating") })
+  pair1.Right:AddToggle("PairActive", { Title = "Ativo", Default = true, Callback = log("PairActive") })
+  local pair2 = Pares:AddPair()
+  pair2.Left:AddToggle("PairMode", { Title = "Modo", Default = false, Callback = log("PairMode") })
+  pair2.Right:AddButton({ Title = "Executar", Callback = function() print("[ExodusUi] Par: Executar") end })
+  local pair3 = Pares:AddPair()
+  pair3.Left:AddButton({ Title = "Aplicar", Callback = function() print("[ExodusUi] Par: Aplicar") end })
+  pair3.Right:AddSegmented("PairTeam", { Title = "Time", Values = { "Azul", "Vermelho" }, Default = "Azul", Callback = log("PairTeam") })
+  local pair4 = Pares:AddPair()
+  pair4.Left:AddToggle("PairSwitch", { Title = "Liga", Default = true, Callback = log("PairSwitch") })
+  pair4.Right:AddRate("PairStars", { Title = "Nota", Default = 3, Max = 5, Callback = log("PairStars") })
 
   local Visual = Teste:AddSection("Texto e informação")
   Visual:AddLabel({ Text = "Isto é um Label — texto simples, sem estado." })
@@ -156,15 +173,15 @@ local function mount(visible)
         Width = 440,
         Height = 380,
         Buttons = {
-          { Title = "Ler valores", Style = "primary", KeepOpen = true, Callback = function(dialog)
+          { Icon = "exodus.document", Style = "primary", KeepOpen = true, Callback = function(dialog)
             local value = ExodusUi.Options.ModalSize:GetValue()
             dialog:SetText("Valor atual: " .. value)
           end },
-          { Title = "Cancelar", Style = "secondary" },
-          { Title = "Limpar", Style = "danger", KeepOpen = true, Callback = function()
+          { Icon = "exodus.close", Style = "secondary" },
+          { Icon = "exodus.minimize", Style = "danger", KeepOpen = true, Callback = function()
             ExodusUi.Options.ModalSize:SetValue(0)
           end },
-          { Title = "Concluir", Style = "secondary" },
+          { Icon = "exodus.check", Style = "secondary" },
         },
         Build = function(dialog)
           local options = dialog:AddSection("Aparência")
@@ -231,6 +248,19 @@ local function mount(visible)
   })
   Linha:AddButton({ Title = "Mostrar painel manual", Callback = function() manual:Toggle() end })
   Linha:AddButton({ Title = "Mostrar seletor flutuante", Callback = function() modes:Toggle() end })
+  -- Formas da mini: circulo (Size x Size, redondo) e mini com a config
+  -- padrao ligada (Config = true: tamanho, cor, transparencia,
+  -- invisivel, forma e trava vao para a primeira aba).
+  local circle = Window:AddMini("Circle", {
+    Title = "Círculo", Shape = "circle", Size = 56, Default = false,
+    Position = UDim2.fromOffset(16, 290),
+  })
+  Linha:AddButton({ Title = "Mostrar círculo", Callback = function() circle:Toggle() end })
+  local configured = Window:AddMini("Configurada", {
+    Title = "Config", Shape = "circle", Size = 56, Config = true,
+    Position = UDim2.fromOffset(96, 290),
+  })
+  Linha:AddButton({ Title = "Mostrar mini configurada", Callback = function() configured:Toggle() end })
   Window:AddFooterButton({
     Id = "reload", Title = "Reiniciar",
     Callback = function()

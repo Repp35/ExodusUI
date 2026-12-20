@@ -384,6 +384,18 @@ local function find(parent,name,text)
   error("Missing "..name.." "..tostring(text))
 end
 local function click(obj) obj.Activated:Fire() end
+-- Botao do dialog pelo icone (os 4 botoes do "Preferencias de teste"
+-- sao so icone, sem texto).
+local function findIconButton(parent, asset)
+  for _, obj in ipairs(parent:GetDescendants()) do
+    if obj.Name == "Button" and obj:IsA("TextButton") then
+      for _, desc in ipairs(obj:GetDescendants()) do
+        if desc:GetAttribute("ExodusVector") == asset or desc:GetAttribute("ExodusAsset") == asset then return obj end
+      end
+    end
+  end
+  error("Missing icon button " .. asset)
+end
 local function control(id,name) return find(opts[id].Instance,name) end
 -- Topbar: botoes de acao no extremo direito, com contorno inteiro.
 local actionsBar = find(win.Instance, "HeaderActions")
@@ -576,7 +588,7 @@ assert(autoBody.Visible, "expanded children are visible")
 assert(control("Amount", "Number").TextXAlignment == Enum.TextXAlignment.Center, "stepper value centred")
 assert(control("Status", "Value").AutomaticSize == Enum.AutomaticSize.X, "readout value is content-sized")
 local stars = find(opts.Rating.Instance, "Stars")
-assert(stars.AnchorPoint.X == 0.5 and stars.Position.X.Scale == 0.5, "rate stars centred")
+assert(stars.AnchorPoint.X == 1 and stars.Position.X.Scale == 1, "rate stars right, like the toggle")
 assert(find(win.Instance, "Image") and find(win.Instance, "Spacer"), "test-all has AddImage and AddSpacer")
 assert(win.Instance:FindFirstChild("Footer"):IsA("ScrollingFrame"), "footer scrolls")
 assert(find(win.Instance, "FooterLine").Position.X.Offset == 12, "footer divider spans the nav too")
@@ -670,7 +682,7 @@ click(find(find(root,"Dialog"),"Button","OK"))
 click(find(win.Instance, "Button", "Editar no modal"))
 local editor = find(root, "Dialog")
 assert(find(editor, "DialogBody"):IsA("ScrollingFrame") and opts.ModalSize.Value == 48)
-click(find(editor, "Button", "Ler valores"))
+click(findIconButton(editor, "exodus.document"))
 assert(find(editor, "Content").Text == "Valor atual: 48")
 edit(control("ModalTitle", "Input"), "Título atualizado")
 assert(find(editor, "Title").Text == "Título atualizado")
@@ -686,9 +698,9 @@ edit(find(picker, "Hex"), "#8090F0")
 click(find(picker, "Button", "Aplicar"))
 assert(not picker.Parent and editor.Parent.Interactable)
 assert(find(editor, "Title").TextColor3:ToHex() == "8090F0")
-click(find(editor, "Button", "Limpar"))
+click(findIconButton(editor, "exodus.minimize"))
 assert(opts.ModalSize.Value == 0)
-click(find(editor, "Button", "Concluir"))
+click(findIconButton(editor, "exodus.check"))
 assert(not editor.Parent and opts.ModalSize == nil)
 click(find(win.Instance,"Button","Notificar"))
 click(find(root,"Dismiss"))
@@ -745,4 +757,185 @@ assert(reloaded._destroyed and next(newUi.Options)==nil)
 newUi:Destroy()
 demoUi:Destroy()
 assert(input.InputBegan:Count()==0 and input.InputChanged:Count()==0 and input.InputEnded:Count()==0)
+-- Rodada 4: launcher, minis, Rate, pares, medidas e quebra de texto.
+local r4 = loadLibrary()
+local r4win = r4:CreateWindow({ Title = "R4", Animations = true, LauncherShape = "square", LauncherContent = "letter" })
+local r4launcher = r4win.Gui:FindFirstChild("Launcher")
+assert(r4launcher and r4launcher.Visible, "launcher starts visible")
+local r4reopen = r4launcher:FindFirstChild("Reopen")
+assert(r4reopen:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 5, "launcher square radius")
+assert(r4reopen:FindFirstChild("Letter").Text == "R", "launcher shows first letter of the title")
+-- Launcher permanece visivel com o hub aberto, menor e transparente.
+r4win:Show()
+assert(r4launcher.Visible and r4launcher.GroupTransparency == 0.5, "launcher transparent when hub open")
+r4win:Hide()
+assert(r4launcher.Visible and r4launcher.GroupTransparency == 0, "launcher back to normal when hub closed")
+r4reopen.Activated:Fire()
+assert(r4win.Instance.Visible, "launcher toggles hub open")
+r4reopen.Activated:Fire()
+assert(not r4win.Instance.Visible, "launcher toggles hub closed")
+local r4tab = r4win:AddTab({ Title = "Main" })
+local r4section = r4tab:AddSection("Minis")
+-- Forma circulo: tamanho x tamanho, raio redondo.
+local circleMini = r4win:AddMini("Circle", { Title = "C", Shape = "circle", Size = 56 })
+assert(circleMini.Instance.Size.X.Offset == 56 and circleMini.Instance.Size.Y.Offset == 56, "circle mini is square")
+-- Fade da mini: com tween adiado, Show/Hide nao aplicam na hora.
+deferTweens = true
+circleMini:Show()
+assert(circleMini.Instance.Visible and circleMini.Instance.GroupTransparency == 1, "mini fade in starts transparent")
+finishTweens()
+assert(circleMini.Instance.GroupTransparency == 0, "mini fade in completes")
+circleMini:Hide()
+assert(circleMini.Instance.Visible and circleMini.Instance.GroupTransparency == 0, "mini fade out starts opaque")
+finishTweens()
+assert(not circleMini.Instance.Visible, "mini fade out completes hidden")
+deferTweens = false
+-- Config = true: a mini ja vem com a config padrao na primeira aba.
+local _cfgMini = r4win:AddMini("Cfg", { Title = "Cfg", Shape = "pill", Config = true })
+assert(r4.Options["Mini.Cfg.Square"] and r4.Options["Mini.Cfg.Locked"] and r4.Options["Mini.Cfg.Invisible"], "mini default config options exist")
+assert(r4.Options["Mini.Cfg.CornerRadius"] and r4.Options["Mini.Cfg.Width"] and r4.Options["Mini.Cfg.Height"], "mini shape config options exist")
+-- Invisivel: some visualmente, segue clicavel.
+local invMini = r4win:AddMini("Inv", { Title = "Inv", Shape = "pill" })
+invMini:Show()
+invMini:SetInvisible(true)
+assert(invMini:IsInvisible() and invMini.Button.Interactable, "invisible mini stays clickable")
+assert(invMini.Button.BackgroundTransparency == 1 and invMini.Button.TextTransparency == 1, "invisible mini hides visuals")
+invMini:SetInvisible(false)
+assert(invMini.Button.BackgroundTransparency == 0, "mini visible again")
+-- Raio do canto explicito.
+local crMini = r4win:AddMini("CR", { Title = "CR", Shape = "pill", Size = 48 })
+crMini:SetCornerRadius(8)
+assert(crMini.Instance:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 8, "mini corner radius")
+-- Trava: nao move enquanto lockado.
+crMini:SetLocked(true)
+assert(crMini:IsLocked(), "mini locked")
+-- Chevron do Group: mesmo chevron do filho, gira ao abrir/fechar.
+local chevGroup = r4tab:AddGroup({ Title = "G", Collapsible = true, Collapsed = true })
+local chevron = chevGroup.Instance:FindFirstChild("Title"):FindFirstChild("Chevron")
+assert(chevron, "group has a chevron")
+assert(chevGroup:IsCollapsed() and chevron.Rotation == 0, "group starts collapsed")
+chevGroup:SetCollapsed(false)
+assert(not chevGroup:IsCollapsed() and chevron.Rotation == 180, "group chevron rotates on expand")
+-- Rate: muitas estrelas quebram pra baixo; poucas ficam numa linha.
+local bigRate = r4section:AddRate("BigRate", { Title = "Longa", Default = 7, Max = 12 })
+local rateCard = bigRate.Instance
+rateCard.AbsoluteSize = { X = 300, Y = 460 }
+rateCard:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+local starsRow = rateCard:FindFirstChild("Stars")
+assert(starsRow.AnchorPoint.X == 0 and starsRow.Position.Y.Offset == 36, "many stars wrap below the title")
+rateCard.AbsoluteSize = { X = 580, Y = 460 }
+rateCard:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+assert(starsRow.AnchorPoint.X == 1, "stars stay on one line when wide")
+-- Dialog com botoes so de icone: 4x36 + 3x8 = 168 <= 416, cabem sem rolar.
+local dlg = r4win:Dialog({
+  Title = "D", Width = 440,
+  Buttons = {
+    { Icon = "exodus.document", Style = "primary" },
+    { Icon = "exodus.close" },
+    { Icon = "exodus.minimize" },
+    { Icon = "exodus.check" },
+  },
+})
+local actions = dlg.Instance:FindFirstChild("Actions")
+local totalWidth = 0
+for _, child in ipairs(actions:GetChildren()) do
+  if child:IsA("TextButton") then totalWidth += child.Size.X.Offset + 8 end
+end
+assert(totalWidth - 8 <= 440 - 24, "icon dialog buttons fit")
+dlg:Close(true)
+-- Filho: sem contorno interno; contorno do pai cobre; bloqueado apaga.
+local pToggle = r4section:AddToggle("Parent", { Title = "P" })
+local pChildren = pToggle:AddChildren()
+pChildren:AddToggle("Child", { Title = "C" })
+local branch = pToggle.Instance.Parent
+assert(branch.Name == "Branch" and branch:FindFirstChildOfClass("UIStroke"), "combined wrapper has the outline")
+local childCard = pChildren.Instance:FindFirstChild("Card")
+assert(childCard and not childCard:FindFirstChildOfClass("UIStroke"), "child card has no outline")
+pToggle:SetLocked(true)
+assert(branch:FindFirstChildOfClass("UIStroke").Transparency == 0.75, "locked combined outline dims")
+-- Stepper: respiro de 8px entre -, campo e +.
+local stepper = r4section:AddStepper("Stp", { Title = "S", Default = 4, Min = 0, Max = 20, Step = 2 })
+assert(stepper.Instance:FindFirstChild("Decrease").Position.X.Offset == -110
+  and stepper.Instance:FindFirstChild("Number").Position.X.Offset == -48
+  and stepper.Instance:FindFirstChild("Increase").Position.X.Offset == -12, "stepper spacing")
+-- Dropdown: gap entre as opcoes e padding interno da lista.
+local dd = r4section:AddDropdown("DD", { Title = "D", Values = { "A", "B", "C" }, Default = "A" })
+dd.Instance:FindFirstChild("Dropdown").Activated:Fire()
+local optList = dd.Instance:FindFirstChild("Choices"):FindFirstChild("Options")
+assert(optList:FindFirstChildOfClass("UIListLayout").Padding.Offset == 6, "dropdown options have a gap")
+assert(optList:FindFirstChildOfClass("UIPadding").PaddingTop.Offset == 8, "dropdown list has inner padding")
+-- Nav: raio do botao de pagina igual ao da topbar (14).
+for _, t in ipairs(r4win._tabs) do
+  assert(t.NavButton:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 14, "page button radius matches topbar")
+end
+-- Medidas contra os tokens: altura de cartao 44, slider 60, gap 6.
+local mToggle = r4section:AddToggle("Measure", { Title = "M" })
+assert(mToggle.Instance.Size.Y.Offset == 44, "card height is CARD_H")
+local mSlider = r4section:AddSlider("MeasureSlider", { Title = "S", Default = 0, Min = 0, Max = 10 })
+assert(mSlider.Instance.Size.Y.Offset == 60, "slider height is SLIDER_H")
+local sectionLayout = r4section.Instance:FindFirstChild("Container"):FindFirstChildOfClass("UIListLayout")
+assert(sectionLayout.Padding.Offset == 6, "section gap is CARD_GAP")
+-- Quebra de linha: titulo de grupo/secao quebra; readout tem teto.
+local longGroup = r4tab:AddGroup({ Title = string.rep("Titulo longo ", 10), Collapsible = false })
+local groupTitle = longGroup.Instance:FindFirstChild("Title")
+assert(groupTitle.TextWrapped and groupTitle.AutomaticSize == Enum.AutomaticSize.Y, "group title wraps")
+local longSection = r4tab:AddSection(string.rep("Secao longa ", 10))
+assert(longSection.Instance:FindFirstChild("Heading").TextWrapped, "section heading wraps")
+local readout = r4section:AddReadout("LongReadout", { Title = "R", Default = string.rep("x", 100) })
+assert(readout.Instance:FindFirstChild("Value"):FindFirstChildOfClass("UISizeConstraint"), "readout value has a width cap")
+-- Matriz de pares: cada componente com outro, nos dois slots.
+local function addToSlot(slot, kind, id)
+  if kind == "Button" then
+    return slot:AddButton({ Title = kind, Callback = function() end })
+  elseif kind == "Segmented" then
+    return slot:AddSegmented(id, { Title = kind, Values = { "A", "B" }, Default = "A" })
+  elseif kind == "Dropdown" then
+    return slot:AddDropdown(id, { Title = kind, Values = { "A", "B" }, Default = "A" })
+  elseif kind == "Rate" then
+    return slot:AddRate(id, { Title = kind, Default = 3, Max = 5 })
+  elseif kind == "Slider" then
+    return slot:AddSlider(id, { Title = kind, Default = 50, Min = 0, Max = 100 })
+  elseif kind == "Stepper" then
+    return slot:AddStepper(id, { Title = kind, Default = 2, Min = 0, Max = 10 })
+  elseif kind == "Checkbox" then
+    return slot:AddCheckbox(id, { Title = kind, Default = true })
+  else
+    return slot:AddToggle(id, { Title = kind, Default = false })
+  end
+end
+local pairSection = r4tab:AddSection("Pairs")
+local combos = {
+  { "Rate", "Toggle" }, { "Toggle", "Rate" }, { "Toggle", "Button" },
+  { "Button", "Segmented" }, { "Rate", "Rate" }, { "Checkbox", "Stepper" },
+  { "Slider", "Toggle" }, { "Dropdown", "Button" },
+}
+for index, combo in ipairs(combos) do
+  local pair = pairSection:AddPair()
+  local left = addToSlot(pair.Left, combo[1], "P" .. index .. "L")
+  local right = addToSlot(pair.Right, combo[2], "P" .. index .. "R")
+  assert(left and right, "pair combo creates both sides: " .. combo[1] .. "+" .. combo[2])
+  -- UM contorno so, no cartao combinado; nenhum no cartao de dentro.
+  local strokes = 0
+  for _, obj in ipairs(pair.Instance:GetDescendants()) do
+    if obj:IsA("UIStroke") and obj.Parent == pair.Instance then strokes += 1 end
+  end
+  assert(strokes == 1, "pair has exactly one outline: " .. combo[1] .. "+" .. combo[2])
+  for _, side in ipairs({ left, right }) do
+    assert(not side.Instance:FindFirstChildOfClass("UIStroke"), "pair inner card has no outline: " .. combo[1] .. "+" .. combo[2])
+    assert(side.Instance.Size.X.Scale == 1, "pair inner card fills its slot")
+  end
+  -- Nenhum contorno em volta de texto dentro do par.
+  for _, obj in ipairs(pair.Instance:GetDescendants()) do
+    if obj:IsA("TextLabel") then assert(not obj:FindFirstChildOfClass("UIStroke"), "no outline around text in pair") end
+    if obj.Name == "Star" then assert(not obj:FindFirstChildOfClass("UIStroke"), "no outline around star in pair") end
+  end
+  -- Slots: esquerdo 0.5/-3, direito 0.5/+3, gap 6.
+  local slots = {}
+  for _, child in ipairs(pair.Instance:GetChildren()) do
+    if child.Name == "Slot" then slots[#slots + 1] = child end
+  end
+  assert(#slots == 2 and slots[1].Position.X.Scale == 0 and slots[2].Position.X.Scale == 0.5, "pair slots are left/right")
+end
+r4win:Destroy()
+r4:Destroy()
 print("Runtime lifecycle/state and test-all checks passed")

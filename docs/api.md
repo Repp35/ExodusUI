@@ -43,6 +43,8 @@ ExodusUi:CreateWindow({
     MinimizeKey = Enum.KeyCode.LeftControl,
     Folder = "ExodusUi",          -- pasta de config desta janela
     Visible = false,               -- inicia mostrando apenas o lançador
+    LauncherShape = "circle",      -- "circle" (48x48), "square" (48x48) ou "pill" (72x48)
+    LauncherContent = "logo",      -- "logo" (logo do hub) ou "letter" (1ª letra do título)
     TextColor = nil,               -- Color3 opcional para os textos da janela
     TitleColor = nil,
     DescriptionColor = nil,
@@ -100,6 +102,7 @@ Tab:Destroy()
 
 Section:AddToggle(id, config)     -- e todos os Add* abaixo
 Section:AddRow()                  -- -> Row; elementos dentro ficam lado a lado
+Section:AddPair()                 -- -> Pair; dois elementos no mesmo cartão (Left/Right)
 Section:SetTitle(t) / Section:Destroy()
 Section:SetFilter(query)          -- filtra títulos dos elementos diretos; "" restaura
 Section:SetCollapsed(b) / Section:IsCollapsed() -- também em Group
@@ -109,6 +112,16 @@ Group:SetFilter(query) / Row:SetFilter(query)
 `SetFilter(query)` busca trechos do título sem diferenciar maiúsculas e minúsculas, nos elementos diretos do container. Uma string vazia restaura a visibilidade registrada antes da filtragem.
 
 `Tab:AddGroup({ Collapsible = true })` permite recolher o conteúdo ao clicar no título. `Collapsed = true` define o estado inicial nesse modo; `SetCollapsed` permite controlar o conteúdo por script.
+
+## Par (dois componentes no mesmo cartão)
+
+```lua
+local pair = Section:AddPair()
+pair.Left:AddRate("Rating", { Title = "Avaliação", Default = 4, Max = 5 })
+pair.Right:AddToggle("Active", { Title = "Ativo", Default = true })
+```
+
+Algoritmo fixo, sem variação: slot esquerdo ocupa a metade esquerda do cartão (escala 0.5, −3px), slot direito a metade direita (escala 0.5, +3px); gap fixo de 6px (`CARD_GAP`) entre eles; ordem fixa (esquerdo, depois direito); altura do cartão = a do filho mais alto (`AutomaticSize` Y); UM contorno só, no cartão combinado — os componentes de dentro não têm contorno próprio (mesma regra do `AddInline`/filhos). Qualquer componente pode ir em qualquer slot, nos dois lados. O par aceita `Destroy()`; os filhos conservam ID, callbacks e estado.
 
 ## Filhos por componente
 
@@ -120,7 +133,7 @@ parent:SetExpanded(true)
 print(parent:IsExpanded())
 ```
 
-`AddChildren()` retorna o mesmo container a cada chamada. `AddChildren({ AlwaysVisible = true, Parents = { outroHandle } })` cria um container sempre visível abaixo do componente que o criou. O container renderiza uma vez e expõe `AddParent(handle)` e `GetParents()` para registrar e consultar os vínculos.
+`AddChildren()` retorna o mesmo container a cada chamada. `AddChildren({ AlwaysVisible = true, Parents = { outroHandle } })` cria um container sempre visível dentro do cartão do pai. O filho SEMPRE renderiza DENTRO do cartão do pai, que cresce pra baixo igual dropdown — sem variação solta: o dobrável (`^`) abre/fecha dentro do pai; o sempre visível fica sempre aberto dentro do pai. O container renderiza uma vez e expõe `AddParent(handle)` e `GetParents()` para registrar e consultar os vínculos. O contorno é UM só, no cartão combinado; os filhos não têm contorno próprio.
 
 `AddInline()` retorna um container dentro do mesmo cartão. O toque do controle principal fica na própria área e cada controle inserido conserva ID, callbacks e estado. Use `AddChildren()` para áreas recolhíveis e `AddInline()` para controles que devem ficar disponíveis no cartão.
 
@@ -145,7 +158,7 @@ Section:AddRateSelector(id, { Title, Modes = {
     { Value = "MS", Option = "RateInterval" },
     { Value = "Auto", ReadOnly = true },
 }, Default, Callback })
-Section:AddRate(id,      { Title, Default = 0, Max = 5, Callback })
+Section:AddRate(id,      { Title, Default = 0, Max = 5, Callback }) -- Max de 1 a 20; com muitas estrelas elas quebram pra baixo e o cartão cresce
 Section:AddColorpicker(id, { Title, Default = Color3.fromRGB(233,240,255), Transparency = 0, Callback })
 Section:AddKeybind(id,   { Title, Default = Enum.KeyCode.Unknown, Mode = "Toggle", Callback })
 Section:AddReadout(id,   { Title, Default = "" })
@@ -184,17 +197,21 @@ Window:AddMini(id, {
     Shape = "circle",             -- "circle", "square", "pill" ou "panel"
     Size = 48, Scale = 1,         -- Scale de 0.5 a 2
     Width = nil, Height = nil, Position = nil,
+    CornerRadius = nil,           -- raio do canto em px; sem ele, a forma decide
+    Invisible = false,            -- invisível visualmente, mas segue clicável
     Square = false, Transparency = 0, Color = nil, TextColor = nil,
     Movable = true, Locked = false, Acrylic = true,
     Bind = nil, VisibleWhen = nil, Default = false,
     States = nil,                 -- { { Value, Text, Color } }
     Action = false, ActionText = nil, OnPress = nil, OnRelease = nil,
     OnDragEnd = nil,              -- chamado com a posição ao soltar o arrastar
+    Config = nil,                 -- true: já vem com a config padrão; ou um container (Section/Group/Tab)
     Callback,                     -- executado após ativar
 })
 Mini:Show() / Mini:Hide() / Mini:Toggle()
 Mini:SetPosition(udim2) / Mini:SetSize(n) / Mini:SetDimensions(w, h)
 Mini:SetScale(n) / Mini:SetSquare(b) / Mini:SetTransparency(n)
+Mini:SetCornerRadius(n) / Mini:SetInvisible(b) / Mini:IsInvisible()
 Mini:SetColor(color, state) / Mini:SetTextColor(color, role)
 Mini:SetText(t) / Mini:SetEnabled(b) / Mini:IsEnabled()
 Mini:SetState(v) / Mini:GetState()
@@ -204,11 +221,13 @@ Mini:AddSettings(container, prefix)
 
 A mini começa oculta. Use `Show()`, `Toggle()` ou um toggle ligado por `VisibleWhen`. Arraste o botão compacto ou o cabeçalho do painel com mouse ou toque. `Bind` sincroniza o valor com uma opção existente. `States` percorre os estados declarados. Com `Action = true`, o botão chama `Callback` e pode avisar o script ao pressionar e soltar através de `OnPress` e `OnRelease`.
 
-`AddSettings` insere ajustes de cantos, escala, transparência, cor e trava de posição na seção ou grupo indicado. As opções ficam em `Options` sob o prefixo indicado, para salvamento e carregamento com as outras preferências.
+Forma totalmente configurável: `Shape` escolhe o formato (`"pill"` é só uma das opções — retângulo bem arredondado), `Width`/`Height` mudam altura e largura, `CornerRadius` muda o quão arredondado é o canto (em px; sem ele, a forma decide: `"circle"` e `"pill"` são redondos, `"square"` usa 5px, `"panel"` usa o raio do painel). `SetCornerRadius(nil)` volta a deixar a forma decidir. `Invisible = true` some com a mini visualmente (fundo, texto, ícone e contorno) mas a hitbox continua — dá pra clicar e arrastar. `Locked = true` trava a mini no lugar: dá pra usar normalmente, só não dá pra mover enquanto o lock está ativo.
+
+`Config = true` faz a mini já vir com a config padrão: tamanho (`Scale`, `Width`, `Height`), cor, transparência, invisível, forma (`Square`, `CornerRadius`) e trava (`Locked`) — os controles vão para um grupo na primeira aba (se ainda não há aba, vão para a primeira criada). `Config = container` põe a config no container indicado. `AddSettings` insere os mesmos ajustes na seção ou grupo indicado. As opções ficam em `Options` sob o prefixo indicado, para salvamento e carregamento com as outras preferências.
 
 ## Reabrir o menu
 
-`Window:Hide()`, o botão `minimize` e a `MinimizeKey` exibem o botão flutuante de reabertura. Clique nele ou pressione a tecla novamente para reabrir.
+O lançador (botão flutuante de reabrir) fica SEMPRE visível: com o hub aberto ele fica menor e transparente; com o hub fechado volta ao tamanho e à opacidade normais. Clique nele para abrir/fechar o hub (ou arraste para mover). O conteúdo é o logo do hub, ou a primeira letra do título com `LauncherContent = "letter"`. `Window:Hide()`, o botão `minimize` e a `MinimizeKey` minimizam a janela; clique no lançador ou pressione a tecla novamente para reabrir.
 
 ## Dialog / Notify
 
@@ -223,7 +242,7 @@ Notification.Close()              -- handle retornado por Notify
 
 `Window:Dialog` aceita `Width`, `Height` e `Build(dialog)`. Use `dialog:AddSection(title)` e `dialog:AddGroup(config)` para colocar controles da página no conteúdo rolável. IDs criados no diálogo ficam em `Options` até ele fechar. Um seletor de cor dentro do diálogo retorna ao diálogo pai.
 
-`dialog:AddButton({ Title, Style, TextColor, KeepOpen, Validate, Callback })` aceita os estilos `"primary"`, `"secondary"` e `"danger"`. Botões excedentes rolam na horizontal. `Validate()` deve retornar verdadeiro para executar a ação. `KeepOpen` mantém o diálogo aberto depois do clique. Escape, botão B ou clique no fundo fecham o diálogo ativo. `Render(box, lifetime, dialog)` continua disponível para conteúdo com layout próprio.
+`dialog:AddButton({ Title, Icon, Style, TextColor, KeepOpen, Validate, Callback })` aceita os estilos `"primary"`, `"secondary"` e `"danger"`. `Icon` (opcional, asset registrado) põe um ícone no botão: só ícone fica quadrado e pequeno (36x32); ícone + texto fica com o ícone ao lado do texto; só texto fica como antes. Botões excedentes rolam na horizontal. `Validate()` deve retornar verdadeiro para executar a ação. `KeepOpen` mantém o diálogo aberto depois do clique. Escape, botão B ou clique no fundo fecham o diálogo ativo. `Render(box, lifetime, dialog)` continua disponível para conteúdo com layout próprio.
 
 Notificações e diálogos aceitam `TextColor`, `TitleColor` e `ContentColor`. Os handles oferecem `SetTitle(text)`, `SetText(text)` e `SetTextColor(color, role)`. Janela, aba, seção, grupo, componente e mini também oferecem `SetTextColor`. Omita `role` para todo o texto do elemento, ou indique o nome do texto, como `"Title"`, `"PageDescription"` ou `"ActionButton"`.
 
