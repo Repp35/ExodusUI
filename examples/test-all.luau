@@ -115,7 +115,7 @@ Visual:AddParagraph({
 	Title = "Parágrafo",
 	Content = "Isto é um Paragraph — título com um texto maior embaixo, para explicar alguma coisa.",
 })
-Visual:AddDisplay({ Title = "Versão", Content = ExodusUi.Version, Icon = "exodus.information" })
+Visual:AddDisplay({ Title = "Catálogo", Content = "Ícone com a cor do tema", Icon = "catalog" })
 Visual:AddAlert({ Title = "Info", Content = "Isto é um Alert do tipo info.", Type = "info" })
 Visual:AddAlert({ Title = "Aviso", Content = "Isto é um Alert do tipo warn.", Type = "warn" })
 Visual:AddAlert({ Title = "Erro", Content = "Isto é um Alert do tipo error.", Type = "error" })
@@ -310,10 +310,10 @@ Cfg:AddButton({
 --------------------------------------------------------------------------------
 -- Info: sobre a UI
 --------------------------------------------------------------------------------
-local Info = Window:AddTab({ Title = "Info", Description = "Sobre a ExodusUi", Icon = "exodus.document" })
+local Info = Window:AddTab({ Title = "Info", Description = "Sobre a ExodusUi" })
 local Sobre = Info:AddSection("Sobre")
-Sobre:AddDisplay({ Title = "Catálogo", Content = "ExodusUi", Icon = "catalog" })
-Sobre:AddDisplay({ Title = "Versão", Content = ExodusUi.Version, Icon = "exodus.information" })
+Sobre:AddDisplay({ Title = "UI", Content = "ExodusUi" })
+Sobre:AddDisplay({ Title = "Versão", Content = ExodusUi.Version })
 Sobre:AddParagraph({
 	Title = "ExodusUi",
 	Content = "UI open source para Roblox. Um tema, poucos componentes, um jeito só de fazer cada coisa.",

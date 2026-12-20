@@ -576,14 +576,27 @@ function Tab.create(ctx, pageParent, navButton, config)
     end
   end
   function tab:SetIcon(icon)
-    if navButton and icon then
-      local holder = navButton:FindFirstChild("IconHolder")
-      if holder then
-        for _, child in ipairs(holder:GetChildren()) do
-          child:Destroy()
-        end
-        Assets.createIcon(holder, icon)
-      end
+    if destroyed or not navButton then return end
+    local previous = navButton:FindFirstChild("IconHolder")
+    if previous then previous:Destroy() end
+
+    local hasIcon = false
+    if icon then
+      local holder = Instance.new("Frame")
+      holder.Name = "IconHolder"
+      holder.BackgroundTransparency = 1
+      holder.AnchorPoint = Vector2.new(0, 0.5)
+      holder.Position = UDim2.new(0, 10, 0.5, 0)
+      holder.Size = UDim2.fromOffset(18, 18)
+      hasIcon = Assets.createIcon(holder, icon) ~= nil
+      if hasIcon then holder.Parent = navButton else holder:Destroy() end
+    end
+
+    local label = navButton:FindFirstChild("Title")
+    if label then
+      local inset = hasIcon and 34 or 10
+      label.Position = UDim2.fromOffset(inset, 0)
+      label.Size = UDim2.new(1, -inset - 8, 1, 0)
     end
   end
   function tab:SetVisible(visible)

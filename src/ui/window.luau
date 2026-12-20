@@ -163,19 +163,50 @@ function WindowModule.create(lib, config)
     subtitleLabel.Parent = titleBar
   end
 
-  -- Nav (esquerda)
+  -- The surface owns the scroll viewport, so neither its scrollbar nor its
+  -- tabs can paint a square edge over the capsule ends.
+  local railWidth = tabWidth - 16
+  local rail = Instance.new("CanvasGroup")
+  rail.Name = "NavSurface"
+  rail.BackgroundColor3 = theme.Surface
+  rail.BackgroundTransparency = 0.18
+  rail.BorderSizePixel = 0
+  rail.Position = UDim2.fromOffset(8, Spec.TITLE_H + 8)
+  rail.Size = UDim2.new(0, railWidth, 1, -Spec.TITLE_H - Spec.FOOTER_H - 16)
+  rail.ClipsDescendants = true
+  local railCorner = Instance.new("UICorner")
+  railCorner.CornerRadius = UDim.new(0.5, 0)
+  railCorner.Parent = rail
+  stroke(rail)
+  rail.Parent = panel
+
   local nav = Instance.new("ScrollingFrame")
   nav.Name = "Nav"
   nav.BackgroundTransparency = 1
   nav.BorderSizePixel = 0
-  nav.Position = UDim2.new(0, 0, 0, Spec.TITLE_H)
-  nav.Size = UDim2.new(0, tabWidth, 1, -Spec.TITLE_H - Spec.FOOTER_H)
   nav.ScrollBarThickness = Spec.SCROLLBAR
   nav.ScrollBarImageColor3 = theme.Scrollbar
   nav.AutomaticCanvasSize = Enum.AutomaticSize.Y
-  nav.CanvasSize = UDim2.new(0, 0, 0, 0)
+  nav.CanvasSize = UDim2.new()
   nav.ScrollingDirection = Enum.ScrollingDirection.Y
-  nav.Parent = panel
+  nav.Parent = rail
+
+  -- At this inset the cap is already wide enough for a full row. Convert
+  -- from rendered height to local offsets so AutoScale preserves the shape.
+  local sideInset = 12
+  local function fitNavViewport()
+    local rendered = rail.AbsoluteSize
+    local railHeight = rendered.X > 0 and rendered.Y * railWidth / rendered.X
+      or Spec.PANEL_H - Spec.TITLE_H - Spec.FOOTER_H - 16
+    local radius = math.min(railWidth, railHeight) / 2
+    local inset = math.min(sideInset, radius)
+    local endInset = math.ceil(radius - math.sqrt(inset * (2 * radius - inset))) + 3
+    endInset = math.min(endInset, math.max(0, math.floor((railHeight - Spec.NAV_BUTTON_H) / 2)))
+    nav.Position = UDim2.fromOffset(sideInset, endInset)
+    nav.Size = UDim2.new(1, -2 * sideInset, 1, -2 * endInset)
+  end
+  lifetime:connect(rail:GetPropertyChangedSignal("AbsoluteSize"), fitNavViewport)
+  fitNavViewport()
   local navLimitSize = Instance.new("UISizeConstraint")
   navLimitSize.MaxSize = Vector2.new(100000,navLimit*(Spec.NAV_BUTTON_H+6)+14)
   navLimitSize.Parent = nav
@@ -184,10 +215,10 @@ function WindowModule.create(lib, config)
   navLayout.Padding = UDim.new(0, 6)
   navLayout.Parent = nav
   local navPadding = Instance.new("UIPadding")
-  navPadding.PaddingTop = UDim.new(0, 10)
-  navPadding.PaddingBottom = UDim.new(0, 10)
-  navPadding.PaddingLeft = UDim.new(0, 10)
-  navPadding.PaddingRight = UDim.new(0, 10)
+  navPadding.PaddingTop = UDim.new(0, 2)
+  navPadding.PaddingBottom = UDim.new(0, 2)
+  navPadding.PaddingLeft = UDim.new(0, 2)
+  navPadding.PaddingRight = UDim.new(0, 5)
   navPadding.Parent = nav
 
   -- Pages (direita)
@@ -360,25 +391,12 @@ function WindowModule.create(lib, config)
 
   local divider = Instance.new("Frame")
   divider.Name = "FooterLine"
-  divider.Position = UDim2.new(0,12,1,-Spec.FOOTER_H)
-  divider.Size = UDim2.new(1,-24,0,1)
+  divider.Position = UDim2.new(0, tabWidth + 12, 1, -Spec.FOOTER_H)
+  divider.Size = UDim2.new(1, -tabWidth - 24, 0, 1)
   divider.BackgroundColor3 = theme.Divider
   divider.BorderSizePixel = 0
   divider.Parent = panel
   corner(divider,1)
-  local rail = Instance.new("Frame")
-  rail.Name = "NavSurface"
-  rail.BackgroundColor3 = theme.Surface
-  rail.BackgroundTransparency = .68
-  rail.BorderSizePixel = 0
-  rail.Position = UDim2.fromOffset(5,Spec.TITLE_H+5)
-  rail.Size = UDim2.new(0,tabWidth-10,1,-Spec.TITLE_H-Spec.FOOTER_H-10)
-  rail.ZIndex = 1
-  rail.ClipsDescendants = true
-  rail.Parent = panel
-  nav.ZIndex = 2
-  corner(nav,12)
-  corner(rail,12)
   local function headerAction(name,image,offset,callback)
     local action = Instance.new("TextButton")
     action.Name = name
@@ -408,7 +426,7 @@ function WindowModule.create(lib, config)
   local minimize = headerAction("Minimize","exodus.minimize",0,function() window:Hide() end)
   local shortcuts = {}
   for index,key in ipairs({"Config","Info"}) do
-    local shortcut = headerAction(key,key == "Config" and "exodus.adjust" or "exodus.document",index*37,function()
+    local shortcut = headerAction(key,key == "Config" and "exodus.adjust" or "exodus.information",index*37,function()
       for _,tab in ipairs(window._tabs) do
         if tab.NavButton.Visible and tab.Header == key then
           tab:Select()
@@ -763,16 +781,6 @@ function WindowModule.create(lib, config)
     navButton.Parent = nav
     corner(navButton, theme.RadiusTable.PageButton or 6)
     local navButtonStroke = stroke(navButton)
-    local iconHolder = Instance.new("Frame")
-    iconHolder.Name = "IconHolder"
-    iconHolder.BackgroundTransparency = 1
-    iconHolder.AnchorPoint = Vector2.new(0, 0.5)
-    iconHolder.Position = UDim2.new(0, 10, 0.5, 0)
-    iconHolder.Size = UDim2.fromOffset(18, 18)
-    iconHolder.Parent = navButton
-    if tabConfig.Icon then
-      Assets.createIcon(iconHolder, tabConfig.Icon)
-    end
     local navLabel = Instance.new("TextLabel")
     navLabel.Name = "Title"
     navLabel.BackgroundTransparency = 1
@@ -782,10 +790,9 @@ function WindowModule.create(lib, config)
     navLabel.Font = Enum.Font.GothamMedium
     navLabel.TextSize = 12
     navLabel.TextXAlignment = Enum.TextXAlignment.Left
-    navLabel.Position = UDim2.new(0, 34, 0, 0)
-    navLabel.Size = UDim2.new(1, -40, 1, 0)
     navLabel.Parent = navButton
     local tab = TabModule.create(ctx, pages, navButton, tabConfig)
+    tab:SetIcon(tabConfig.Icon)
     tab.Header = tabConfig.Header or tab.Title
     window._tabs[#window._tabs + 1] = tab
     window:_headers()
