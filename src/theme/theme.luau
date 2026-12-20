@@ -54,7 +54,7 @@ local Exodus = {
   ActiveIndicator = rgb(242, 135, 191),
   Pressed = rgb(29, 22, 44),
   InputFocused = rgb(27, 20, 42),
-  PageTitle = rgb(218, 147, 230),
+  PageTitle = rgb(242, 242, 255),
   SectionAccent = rgb(188, 104, 206),
   Shadow = Color3.new(0, 0, 0),
   ToggleSlider = rgb(58, 46, 77),
@@ -124,7 +124,7 @@ local Exodus = {
     Disabled = 0.45,
     Divider = 0.35,
     SecondaryText = 0.4,
-    SectionText = 0.25,
+    SectionText = 0.17,
   },
   Blur = { Enabled = true, Strength = 0.5 },
   OutlineTable = {
@@ -198,7 +198,7 @@ function Theme.createTheme(name, tokens)
   end
   tokens = table.clone(tokens)
   local aliases = {
-    Background = { "Panel" }, Surface = { "Element", "TitleBar", "DropdownHolder" },
+    Text = { "PageTitle" }, Background = { "Panel" }, Surface = { "Element", "TitleBar", "DropdownHolder" },
     Accent = { "HeaderButtonActive", "ToggleToggled", "SliderFill", "Scrollbar" },
   }
   for key, targets in pairs(aliases) do

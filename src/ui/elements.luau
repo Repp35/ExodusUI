@@ -1151,24 +1151,21 @@ function Elements.addButton(ctx, parent, config)
   button.BackgroundColor3 = theme.HeaderButton
   button.BorderSizePixel = 0
   button.Text = config.Title or "Button"
-  button.TextColor3 = theme.Text
-  button.Font = Enum.Font.GothamMedium
-  button.TextSize = 13
-  button.AnchorPoint = Vector2.new(1, 0.5)
-  button.Position = UDim2.new(1, -12, 0.5, 0)
-  button.Size = UDim2.new(0, 110, 0, 30)
+  button.TextTransparency = 1
+  button.BackgroundTransparency = 1
+  button.Size = UDim2.fromScale(1,1)
   button.Parent = card
-  corner(button, theme.RadiusTable.Control or 8)
-  if config.Icon then
-    local holder = Instance.new("Frame")
-    holder.Name = "IconHolder"
-    holder.BackgroundTransparency = 1
-    holder.AnchorPoint = Vector2.new(0, 0.5)
-    holder.Position = UDim2.new(0, 10, 0.5, 0)
-    holder.Size = UDim2.fromOffset(16, 16)
-    holder.Parent = button
-    Assets.createIcon(holder, config.Icon)
-  end
+  title.Size = UDim2.new(1,-60,0,18)
+  if description then description.Size = UDim2.new(1,-60,0,14) end
+  local actionIcon = Instance.new("Frame")
+  actionIcon.Name = "ActionIcon"
+  actionIcon.AnchorPoint = Vector2.new(1,.5)
+  actionIcon.Position = UDim2.new(1,-14,.5,0)
+  actionIcon.Size = UDim2.fromOffset(16,16)
+  actionIcon.BackgroundTransparency = 1
+  actionIcon.Parent = card
+  Assets.createIcon(actionIcon,config.Icon or "exodus.chevron")
+  if not config.Icon then actionIcon.Rotation = -90 end
   local handle = {}
   handle.Instance = card
   handle.Kind = "Button"
@@ -1192,6 +1189,7 @@ function Elements.addButton(ctx, parent, config)
   end
   function handle:SetEnabled(enabled)
     handle._enabled = enabled ~= false
+    title.TextTransparency = handle._enabled and 0 or theme.TransparencyTable.Disabled
     button.Active = handle._enabled
   end
   function handle:Destroy()
@@ -1442,7 +1440,7 @@ function Elements.addDivider(ctx, parent)
   ctx = Scope.attach(ctx, line)
   ctx.paints[1] = function()
     line.BackgroundColor3 = currentTheme().Divider
-    line.BackgroundTransparency = currentTheme().TransparencyTable.Divider
+    line.BackgroundTransparency = line:FindFirstChild("Expand") and 1 or currentTheme().TransparencyTable.Divider
   end
   local handle = {}
   handle.Instance = line

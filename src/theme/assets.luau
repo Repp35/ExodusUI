@@ -25,6 +25,7 @@ local BUILTIN = {
 }
 
 BUILTIN["exodus.emblem"] = { Image = "emblem", Recolorable = true }
+BUILTIN["exodus.adjust"] = { Image = "adjust", Recolorable = true }
 BUILTIN["exodus.globe"] = { Image = "globe", Recolorable = true }
 for name, entry in pairs(BUILTIN) do
   registry[name] = { Image = entry.Image, Recolorable = entry.Recolorable, Builtin = true }
@@ -130,7 +131,7 @@ function Assets.createIcon(parent, icon, properties)
     return vector
   end
   local image = Assets.resolveImage(icon)
-  if entry and entry.Builtin and (not image or builtinName == "globe" or builtinName == "emblem" or string.sub(image,1,11) == "rbxasset://") then
+  if entry and entry.Builtin and (not image or builtinName == "globe" or builtinName == "emblem" or builtinName == "adjust" or string.sub(image,1,11) == "rbxasset://") then
     local vector = Instance.new("Frame")
     vector.BackgroundTransparency = 1
     vector.Name = "Icon"
@@ -163,6 +164,11 @@ function Assets.createIcon(parent, icon, properties)
       line(.21,.65,.11,.48)
       line(.79,.65,.11,.48)
       line(.5,.86,.66,.11)
+    elseif builtinName == "adjust" then
+      line(.61,.29,.58,.09)
+      line(.39,.71,.58,.09)
+      line(.24,.29,.23,.23,0,true)
+      line(.76,.71,.23,.23,0,true)
     elseif builtinName == "settings" then
       line(.5,.5,.64,.64,0,true)
       line(.5,.5,.24,.24,0,true)

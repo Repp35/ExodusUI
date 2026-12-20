@@ -380,11 +380,13 @@ function WindowModule.create(lib, config)
     action.Name = name
     action.Text = ""
     action.BackgroundColor3 = theme.HeaderButton
+    action.BackgroundTransparency = .12
     action.BorderSizePixel = 0
     action.Position = UDim2.new(1,-42-offset,0,10)
     action.Size = UDim2.fromOffset(30,30)
     action.Parent = titleBar
-    stroke(action,theme.Outline)
+    local edge = stroke(action,theme.Outline)
+    edge.Transparency = .35
     corner(action,9)
     local holder = Instance.new("Frame")
     holder.BackgroundTransparency = 1
@@ -393,13 +395,16 @@ function WindowModule.create(lib, config)
     holder.Parent = action
     Assets.createIcon(holder,image)
     lifetime:connect(action.Activated,callback)
-    window._paints[#window._paints+1] = function() action.BackgroundColor3 = theme.HeaderButton end
+    window._paints[#window._paints+1] = function()
+      action.BackgroundColor3 = theme.HeaderButton
+      edge.Color = theme.Outline
+    end
     return action
   end
   local minimize = headerAction("Minimize","exodus.minimize",0,function() window:Hide() end)
   local shortcuts = {}
   for index,key in ipairs({"Config","Info"}) do
-    local shortcut = headerAction(key,key == "Config" and "exodus.settings" or "exodus.information",index*37,function()
+    local shortcut = headerAction(key,key == "Config" and "exodus.adjust" or "exodus.information",index*37,function()
       for _,tab in ipairs(window._tabs) do
         if tab.NavButton.Visible and tab.Header == key then
           tab:Select()
@@ -412,10 +417,17 @@ function WindowModule.create(lib, config)
     shortcuts[key] = shortcut
   end
   function window:_headers()
-    for key,button in pairs(shortcuts) do
+    local offset = 37
+    for _,key in ipairs({"Config","Info"}) do
+      local button = shortcuts[key]
       button.Visible = false
       for _,tab in ipairs(window._tabs) do
-        if tab.Header == key and tab.NavButton.Visible then button.Visible = true break end
+        if tab.Header == key and tab.NavButton.Visible then
+          button.Position = UDim2.new(1,-42-offset,0,10)
+          offset += 37
+          button.Visible = true
+          break
+        end
       end
     end
   end

@@ -175,6 +175,23 @@ local function makeAdder(ctx, parent)
         arrow.BackgroundTransparency = 1
         arrow.Size = UDim2.fromOffset(40,40)
         arrow.Position = UDim2.fromOffset(0,2)
+        if handle.Kind == "Label" or handle.Kind == "Divider" then
+          card.Size = UDim2.new(1,0,0,44)
+          if handle.Kind == "Label" then
+            local pad = Instance.new("UIPadding")
+            pad.PaddingLeft = UDim.new(0,42)
+            pad.Parent = card
+            arrow.Position = UDim2.fromOffset(-42,2)
+          else
+            local line = Instance.new("Frame")
+            line.BorderSizePixel = 0
+            line.BackgroundColor3 = Theme.current.Divider
+            line.Position = UDim2.fromOffset(42,22)
+            line.Size = UDim2.new(1,-42,0,1)
+            line.Parent = card
+            card.BackgroundTransparency = 1
+          end
+        end
         arrow.ZIndex = 5
         arrow.Parent = card
         local icon = Instance.new("Frame")
@@ -184,7 +201,7 @@ local function makeAdder(ctx, parent)
         icon.Parent = arrow
         Assets.createIcon(icon,"exodus.chevron")
         for _,child in ipairs(card:GetChildren()) do
-          if child.Name == "Title" or child.Name == "Description" or child.Name == "Click" or child.Name == "OpenColor" then
+          if child.Name == "Title" or child.Name == "Description" or child.Name == "Click" or child.Name == "Button" or child.Name == "OpenColor" or child.Name == "Rail" or child.Name == "Bar" or child.Name == "Content" or child.Name == "Stars" then
             child.Position += UDim2.fromOffset(36,0)
             child.Size -= UDim2.fromOffset(36,0)
           end
@@ -337,9 +354,9 @@ function Tab.createSection(ctx, parent, titleText)
   local heading = Instance.new("TextLabel")
   heading.Name = "Heading"
   heading.BackgroundTransparency = 1
-  heading.Text = string.upper(titleText or "")
+  heading.Text = titleText or ""
   heading.TextColor3 = theme.Text
-  heading.TextTransparency = theme.TransparencyTable.SectionText or 0.25
+  heading.TextTransparency = theme.TransparencyTable.SectionText
   heading.Font = Enum.Font.GothamBold
   heading.TextSize = Spec.SECTION_TEXT_SIZE
   heading.TextXAlignment = Enum.TextXAlignment.Left
@@ -372,7 +389,7 @@ function Tab.createSection(ctx, parent, titleText)
   end
   function sectionHandle:IsCollapsed() return collapsed end
   function sectionHandle:SetTitle(text)
-    heading.Text = string.upper(text or "")
+    heading.Text = text or ""
   end
   function sectionHandle:Destroy()
     ctx.lifetime:destroy()
