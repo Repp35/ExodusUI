@@ -164,16 +164,14 @@ function Overlay.notify(lifetime, config, font)
     end)
   end
   local destroyed = false
+  local motion = Motion.new(lifetime,config.Animations)
   local function close()
     if destroyed then
       return
     end
     destroyed = true
-    pcall(function()
-      card:Destroy()
-    end)
+    motion:to(card:FindFirstChildOfClass("UIScale"),{Scale=.94},.12,function() lifetime:destroy() end)
   end
-  local motion = Motion.new(lifetime,config.Animations)
   Theme.blur(card,lifetime)
   stroke.Color = Color3.new(1,1,1)
   local gradient = Instance.new("UIGradient")

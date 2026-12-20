@@ -14,7 +14,7 @@ local registry = {}
 
 -- Assets embutidos: logo, close, check, information + os 4 PNGs base64.
 local BUILTIN = {
-  ["exodus.logo"] = { Image = "logo", Recolorable = true, Builtin = true },
+  ["exodus.logo"] = { Image = "logo", Recolorable = false, Builtin = true },
   ["exodus.close"] = { Image = "close", Recolorable = true, Builtin = true },
   ["exodus.check"] = { Image = "check", Recolorable = true, Builtin = true },
   ["exodus.information"] = { Image = "information", Recolorable = true, Builtin = true },
@@ -24,6 +24,7 @@ local BUILTIN = {
   ["exodus.minimize"] = { Image = "minimize", Recolorable = true, Builtin = true },
 }
 
+BUILTIN["exodus.emblem"] = { Image = "emblem", Recolorable = true }
 BUILTIN["exodus.globe"] = { Image = "globe", Recolorable = true }
 for name, entry in pairs(BUILTIN) do
   registry[name] = { Image = entry.Image, Recolorable = entry.Recolorable, Builtin = true }
@@ -129,7 +130,7 @@ function Assets.createIcon(parent, icon, properties)
     return vector
   end
   local image = Assets.resolveImage(icon)
-  if entry and entry.Builtin and (not image or builtinName == "globe" or string.sub(image,1,11) == "rbxasset://") then
+  if entry and entry.Builtin and (not image or builtinName == "globe" or builtinName == "emblem" or string.sub(image,1,11) == "rbxasset://") then
     local vector = Instance.new("Frame")
     vector.BackgroundTransparency = 1
     vector.Name = "Icon"
@@ -154,6 +155,7 @@ function Assets.createIcon(parent, icon, properties)
         stroke.Thickness = 1.5
         stroke.Parent = part
       end
+      return part
     end
     if builtinName == "assists" then
       line(.31,.3,.56,.11,-38)
@@ -178,9 +180,23 @@ function Assets.createIcon(parent, icon, properties)
     elseif builtinName == "minimize" then
       line(.5,.5,.72,.12)
     else
-      line(.5,.2,.74,.13)
-      line(.44,.5,.57,.13)
-      line(.5,.8,.74,.13)
+      -- Monochrome ghost silhouette. The original full-color PNG stays untinted.
+      line(.46,.43,.7,.7)
+      line(.46,.61,.76,.4,-12)
+      line(.24,.75,.29,.28)
+      line(.48,.8,.28,.28)
+      line(.73,.73,.26,.28)
+      line(.17,.56,.29,.2,-30)
+      line(.8,.42,.3,.22,30)
+      local function face(x,y,width,height,angle)
+        local mark = line(x,y,width,height,angle)
+        mark.BackgroundColor3 = Theme.current.Panel
+        mark:SetAttribute("Face",true)
+      end
+      face(.32,.41,.13,.055,10)
+      face(.32,.44,.13,.055,-22)
+      face(.53,.36,.08,.12,-18)
+      face(.46,.54,.17,.11,-18)
     end
     vector.Parent = parent
     return vector

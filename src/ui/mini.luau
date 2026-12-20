@@ -25,6 +25,7 @@ function Mini.create(ctx, id, config)
   local panel = config.Shape == "panel"
   local stateful = panel or config.Shape == "pill" or config.Bind ~= nil
   local bound = ctx.lib.Options[config.Bind]
+  if bound and type(bound.Value) ~= "boolean" then bound = nil end
   local function dimensions(n)
     if panel then return UDim2.fromOffset(n*3.5,n*2) end
     return UDim2.fromOffset(stateful and n*3 or n,n)

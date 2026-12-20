@@ -189,6 +189,12 @@ local function makeAdder(ctx, parent)
         indent.Parent = body
         children = makeAdder(branch,body)
         children.Instance = body
+        local destroy = handle.Destroy
+        function handle:Destroy()
+          life:destroy()
+          destroy(self)
+          wrapper:Destroy()
+        end
         function handle:SetVisible(show) wrapper.Visible = show ~= false end
         function handle:SetExpanded(show)
           expanded = show == true
@@ -222,6 +228,7 @@ function Tab.createRow(ctx, parent)
   rowHandle.Instance = row
   rowHandle.Kind = "Row"
   function rowHandle:Destroy()
+    ctx.lifetime:destroy()
     pcall(function()
       row:Destroy()
     end)
@@ -298,6 +305,7 @@ function Tab.createGroup(ctx, parent, config)
     end
   end
   function groupHandle:Destroy()
+    ctx.lifetime:destroy()
     pcall(function()
       group:Destroy()
     end)
@@ -356,6 +364,7 @@ function Tab.createSection(ctx, parent, titleText)
     heading.Text = string.upper(text or "")
   end
   function sectionHandle:Destroy()
+    ctx.lifetime:destroy()
     pcall(function()
       section:Destroy()
     end)
@@ -487,6 +496,7 @@ function Tab.create(ctx, pageParent, navButton, config)
       return
     end
     destroyed = true
+    ctx.lifetime:destroy()
     pcall(function()
       page:Destroy()
     end)

@@ -218,7 +218,7 @@ local function registerOrWarn(ctx, id, handle, card)
   local ok, accepted, normalized = pcall(handle._apply, handle.Value)
   if ok and accepted ~= false and normalized ~= nil then handle.Value = normalized end
   ctx.paints[#ctx.paints + 1] = function()
-    if not handle._destroyed then handle._apply(handle.Value) end
+    if not handle._destroyed and handle.Kind ~= "Input" and handle.Kind ~= "Number" and handle.Kind ~= "Stepper" then handle._apply(handle.Value) end
   end
   return handle
 end
@@ -324,11 +324,6 @@ function Elements.addToggle(ctx, parent, id, config)
       handle:SetValue(not handle.Value)
     end
   end)
-  if ctx.paints then
-    ctx.paints[#ctx.paints + 1] = function()
-      apply(handle.Value)
-    end
-  end
   ctx.paints[#ctx.paints + 1] = function()
     thumb.BackgroundColor3 = currentTheme().ToggleThumb
   end
@@ -422,11 +417,6 @@ function Elements.addSlider(ctx, parent, id, config)
       handle:SetValue(rangeMin + fraction * (rangeMax - rangeMin))
     end
   end)
-  if ctx.paints then
-    ctx.paints[#ctx.paints + 1] = function()
-      apply(handle.Value)
-    end
-  end
   ctx.paints[#ctx.paints + 1] = function()
     valueLabel.TextColor3 = currentTheme().Text
     rail.BackgroundColor3 = currentTheme().SliderRail
@@ -1018,7 +1008,13 @@ function Elements.addKeybind(ctx, parent, id, config)
   end)
   if okUis and uis then
     ctx.lifetime:connect(uis.InputBegan, function(input, gameProcessed)
-      if not handle._enabled or handle._destroyed or Overlay.busy() or State.isBlocked() then return end
+      if not handle._enabled or handle._destroyed or Overlay.busy() then return end
+      if capturing and input.KeyCode == Enum.KeyCode.Escape then
+        capturing = false
+        apply(handle.Value)
+        return
+      end
+      if State.isBlocked() then return end
       if gameProcessed then
         return
       end
@@ -1049,8 +1045,8 @@ function Elements.addKeybind(ctx, parent, id, config)
   end
   connectClick(ctx, button, function()
     if handle._enabled then
-      capturing = true
-      button.Text = "..."
+      capturing = not capturing
+      button.Text = capturing and "..." or keyName(handle.Value)
     end
   end)
   ctx.paints[#ctx.paints + 1] = function()

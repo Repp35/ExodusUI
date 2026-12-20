@@ -17,7 +17,7 @@ local function rawGet(name)
   local ok2, value2 = pcall(function()
     return _G[name]
   end)
-  if ok2 then
+  if ok2 and value2 ~= nil then
     return value2
   end
   local okGlobal, global = pcall(function() return getgenv end)

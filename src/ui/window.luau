@@ -80,7 +80,7 @@ function WindowModule.create(lib, config)
   local navLimit = math.floor(State.clampNumber(config.NavLimit, 1, 100, 8))
   local footerLimit = math.floor(State.clampNumber(config.FooterLimit, 1, 20, 4))
   local font = Spec.resolveFont(config.Font or lib._defaultFont or Enum.Font.Gotham)
-  local logo = config.Logo or lib._defaultLogo or "exodus.logo"
+  local logo = config.Logo or lib._defaultLogo or "exodus.emblem"
   local folder = config.Folder or lib._configFolder or "ExodusUi"
   local minimizeKey = config.MinimizeKey or Enum.KeyCode.LeftControl
 
@@ -326,7 +326,7 @@ function WindowModule.create(lib, config)
       if asset then Assets.applyRecolor(object, asset) end
       if object:GetAttribute("ExodusVector") then
         for _, part in ipairs(object:GetDescendants()) do
-          if part:IsA("Frame") then part.BackgroundColor3 = t.Icon end
+          if part:IsA("Frame") then part.BackgroundColor3 = part:GetAttribute("Face") and t.Panel or t.Icon end
           if part:IsA("UIStroke") then part.Color = t.Icon end
         end
       end
