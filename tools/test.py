@@ -28,6 +28,8 @@ template = (ROOT / "tests/runtime.luau").read_text()
 # Workspace-owned temporary directory.
 with tempfile.TemporaryDirectory(dir=ROOT / "tests") as folder:
     script = Path(folder) / "runtime.luau"
+    demo = (ROOT / "examples/test-all.luau").read_text()
+    template = template.replace("-- TEST_ALL_BODY", demo[demo.index("ExodusUi:RegisterAsset"):])
     script.write_text(template.replace("local loadLibrary = BUNDLE_FACTORY", "local loadLibrary = " + "function()\n" + bundle + "\nend"))
     subprocess.run([runner, str(script)], check=True, cwd=ROOT)
 print("Bundle literal preservation and freshness checks passed")

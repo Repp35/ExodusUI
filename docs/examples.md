@@ -2,6 +2,8 @@
 
 Exemplo completo em [`examples/basic.luau`](../examples/basic.luau). Demonstração de componentes em [`examples/showcase.luau`](../examples/showcase.luau).
 
+[Teste completo](../examples/test-all.luau) com as abas Teste, Universal, Config e Info. No Studio, coloque o LocalScript em `examples` e o ModuleScript `main` em `dist`, sob a mesma pasta em `StarterPlayerScripts`.
+
 ## Window, Tabs e elementos
 
 ```lua
@@ -13,7 +15,7 @@ local Window = ExodusUi:CreateWindow({
     Animations = true,
     AutoScale = true,
 })
-local Main = Window:AddTab({ Title = "Geral", Icon = "exodus.home" })
+local Main = Window:AddTab({ Title = "Geral", Icon = "exodus.home", Description = "Preferências de uso" })
 local Controls = Main:AddSection("Preferências")
 
 Controls:AddCheckbox("Enabled", { Title = "Habilitado", Default = true })
@@ -58,6 +60,16 @@ Advanced:AddNumber("Limit", { Title = "Limite", Default = 10, Min = 1, Max = 100
 
 O filtro busca títulos dos elementos diretos. Deixe o campo de busca em outra seção para mantê-lo visível.
 
+## Filhos e seletor de cor
+
+```lua
+local children = ExodusUi.Options.Enabled:AddChildren()
+children:AddColorpicker("Tint", { Title = "Cor", Default = Color3.fromRGB(143, 113, 247) })
+children:AddToggle("Details", { Title = "Detalhes" })
+```
+
+Abra a seta à esquerda de Habilitado e clique em Cor. Aplicar confirma a cor e a opacidade. Cancelar preserva os valores salvos.
+
 ## Atalhos
 
 ```lua
@@ -91,12 +103,14 @@ Window:AddFooterButton({
 ## Mini UI e reabrir o menu
 
 ```lua
+Controls:AddToggle("ShowPanel", { Title = "Mostrar painel" })
 local mini = Window:AddMini("Quick", {
-    Title = "UI",
-    Size = 48,
-    Callback = function() Window:Toggle() end,
+    Title = "Habilitado",
+    Shape = "panel",
+    Bind = "Enabled",
+    VisibleWhen = "ShowPanel",
+    Callback = function(active) print(active) end,
 })
-Controls:AddButton({ Title = "Mostrar mini", Callback = function() mini:Show() end })
 -- mini:Hide()
 -- mini:SetLocked(true)
 ```
@@ -130,6 +144,7 @@ A config reúne os valores de `Options`, incluindo cores e teclas. O ambiente pr
 local notification = ExodusUi:Notify({
     Title = "Exodus",
     Content = "Preferências disponíveis.",
+    Channel = "toast",
     Duration = 5,
     Animations = true,
 })
