@@ -1,4 +1,11 @@
 --!optimize 2
+-- Save/Load de config da ExodusUi (B5).
+-- Salva os Values de ExodusUi.Options em <Folder>/<name>.json.
+-- Sem writefile (Studio, por exemplo), vira no-op silencioso.
+-- Pasta padrao: "ExodusUi" (nunca a pasta antiga do hub).
+
+local Env = require(script.Parent.env)
+
 local Config = {}
 
 Config.DefaultFolder = "ExodusUi"
@@ -49,19 +56,28 @@ function Config.snapshot(options)
   return out
 end
 
-function Config.save(provider, folder, name, options)
-  if type(provider) ~= "table" or type(provider.Save) ~= "function" then return false end
-  local encoded = jsonEncode(Config.snapshot(options))
-  if not encoded then return false end
-  local ok, saved = pcall(provider.Save, provider, folder, name or "default", encoded)
-  return ok and saved ~= false
+function Config.save(folder, name, options)
+  folder = folder or Config.DefaultFolder
+  name = name or "default"
+  local data = Config.snapshot(options)
+  local encoded = jsonEncode(data)
+  if not encoded then
+    return false
+  end
+  Env.makeFolder(folder)
+  local ok = Env.writeFile(folder .. "/" .. name .. ".json", encoded)
+  return ok == true
 end
 
-function Config.load(provider, folder, name)
-  if type(provider) ~= "table" or type(provider.Load) ~= "function" then return nil end
-  local ok, encoded = pcall(provider.Load, provider, folder, name or "default")
-  if not ok or type(encoded) ~= "string" then return nil end
-  return jsonDecode(encoded)
+-- Devolve a tabela salva, ou nil quando nao ha arquivo / nao ha suporte.
+function Config.load(folder, name)
+  folder = folder or Config.DefaultFolder
+  name = name or "default"
+  local text = Env.readFile(folder .. "/" .. name .. ".json")
+  if not text then
+    return nil
+  end
+  return jsonDecode(text)
 end
 
 -- Aplica valores salvos nos handles de Options (sem quebrar se um Id sumiu).
@@ -73,23 +89,21 @@ function Config.apply(options, saved)
   for id, value in pairs(saved) do
     local handle = options and options[id]
     if type(handle) == "table" and type(handle.SetValue) == "function" then
-      local expanded
       if type(value) == "table" and value.__exodusType == "Branch" then
-        expanded = value.Expanded
+        if handle.SetExpanded then handle:SetExpanded(value.Expanded) end
         value = value.Value
       end
-      local transparency
       if type(value) == "table" and value.__exodusType == "Color3" then
-        if type(value.R) ~= "number" or type(value.G) ~= "number" or type(value.B) ~= "number" then continue end
-        transparency = value.Transparency
-        value = Color3.new(value.R, value.G, value.B)
+        if type(value.R) == "number" and type(value.G) == "number" and type(value.B) == "number" then
+          if handle.SetTransparency then handle:SetTransparency(value.Transparency) end
+          value = Color3.new(value.R, value.G, value.B)
+        end
       elseif type(value) == "table" and value.__exodusType == "KeyCode" then
         local ok, key = pcall(function() return Enum.KeyCode[value.Name] end)
         value = ok and key or Enum.KeyCode.Unknown
       end
-      local ok, accepted = pcall(handle.SetValue, handle, value, transparency)
-      if ok and accepted ~= false then
-        if handle.SetExpanded and type(expanded) == "boolean" then handle:SetExpanded(expanded) end
+      local ok = pcall(handle.SetValue, handle, value)
+      if ok then
         applied += 1
       end
     end
