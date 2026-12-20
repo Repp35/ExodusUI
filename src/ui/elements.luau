@@ -94,8 +94,9 @@ local function makeCard(ctx, parent, config, height)
   if ctx.paints then
     ctx.paints[#ctx.paints + 1] = function()
       local t = currentTheme()
-      card.BackgroundColor3 = t.Element
-      card.BackgroundTransparency = t.TransparencyTable.Element
+      local alert = card:GetAttribute("ExodusAlert")
+      card.BackgroundColor3 = alert == "warn" and t.Warning or (alert == "error" and t.Error or (alert and t.ToastInfo or t.Element))
+      card.BackgroundTransparency = alert and 0.85 or t.TransparencyTable.Element
       card:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, t.RadiusTable.Card)
       cardStroke.Color = Theme.borderColor(t.Element)
       title.TextColor3 = t.Text
@@ -1267,6 +1268,8 @@ function Elements.addLabel(ctx, parent, config)
   label.AutomaticSize = Enum.AutomaticSize.Y
   label.Size = UDim2.new(1, 0, 0, 18)
   label.Parent = parent
+  ctx = Scope.attach(ctx, label)
+  ctx.paints[1] = function() label.TextColor3 = currentTheme().Text end
   local handle = {}
   handle.Kind = "Label"
   handle.Value = config.Text or ""
@@ -1414,6 +1417,7 @@ function Elements.addAlert(ctx, parent, config)
   local alertColor = alertType == "warn" and theme.Warning
     or (alertType == "error" and theme.Error or theme.ToastInfo)
   local card, title, description, ctx = makeCard(ctx, parent, config, 44)
+  card:SetAttribute("ExodusAlert", alertType)
   card.BackgroundColor3 = alertColor
   card.BackgroundTransparency = 0.85
   local body = Instance.new("TextLabel")
@@ -1471,6 +1475,11 @@ function Elements.addDivider(ctx, parent)
   line.BorderSizePixel = 0
   line.Size = UDim2.new(1, 0, 0, 1)
   line.Parent = parent
+  ctx = Scope.attach(ctx, line)
+  ctx.paints[1] = function()
+    line.BackgroundColor3 = currentTheme().Divider
+    line.BackgroundTransparency = currentTheme().TransparencyTable.Divider
+  end
   local handle = {}
   handle.Kind = "Divider"
   handle.Value = nil
