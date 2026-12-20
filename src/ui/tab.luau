@@ -7,7 +7,16 @@ local Assets = require(script.Parent.Parent.theme.assets)
 local Spec = require(script.Parent.Parent.foundation.spec)
 local Elements = require(script.Parent.elements)
 
+local Scope = require(script.Parent.Parent.core.scope)
+
 local Tab = {}
+
+local function stack(root)
+  local layout = Instance.new("UIListLayout")
+  layout.SortOrder = Enum.SortOrder.LayoutOrder
+  layout.Padding = UDim.new(0, Spec.CARD_GAP)
+  layout.Parent = root
+end
 
 local function corner(parent, radius)
   local c = Instance.new("UICorner")
@@ -29,6 +38,7 @@ end
 local function makeContainer(parent)
   local container = Instance.new("Frame")
   container.Name = "Container"
+  container.LayoutOrder = 1
   container.BackgroundTransparency = 1
   container.AutomaticSize = Enum.AutomaticSize.Y
   container.Size = UDim2.new(1, 0, 0, 0)
@@ -43,6 +53,26 @@ end
 -- Devolve um objeto com todos os Add* apontando para `parent`.
 local function makeAdder(ctx, parent)
   local adder = {}
+  local unfiltered = setmetatable({}, { __mode = "k" })
+  function adder:AddCheckbox(id, config)
+    return Elements.addCheckbox(ctx, parent, id, config)
+  end
+  function adder:AddStepper(id, config)
+    return Elements.addStepper(ctx, parent, id, config)
+  end
+  function adder:SetFilter(query)
+    query = string.lower(tostring(query or ""))
+    for _, child in ipairs(parent:GetChildren()) do
+      if child:IsA("GuiObject") then
+        local title = child:FindFirstChild("Title")
+        if title and title:IsA("TextLabel") then
+          if unfiltered[child] == nil then unfiltered[child] = child.Visible end
+          child.Visible = unfiltered[child] and (query == "" or string.find(string.lower(title.Text), query, 1, true) ~= nil)
+          if query == "" then unfiltered[child] = nil end
+        end
+      end
+    end
+  end
   function adder:AddToggle(id, config)
     return Elements.addToggle(ctx, parent, id, config)
   end
@@ -107,6 +137,7 @@ function Tab.createRow(ctx, parent)
   row.AutomaticSize = Enum.AutomaticSize.Y
   row.Size = UDim2.new(1, 0, 0, 44)
   row.Parent = parent
+  ctx = Scope.attach(ctx, row)
   row:SetAttribute("InRow", true)
   local layout = Instance.new("UIListLayout")
   layout.FillDirection = Enum.FillDirection.Horizontal
@@ -135,8 +166,14 @@ function Tab.createGroup(ctx, parent, config)
   group.AutomaticSize = Enum.AutomaticSize.Y
   group.Size = UDim2.new(1, 0, 0, 0)
   group.Parent = parent
+  ctx = Scope.attach(ctx, group)
+  stack(group)
   corner(group, theme.RadiusTable.Card or 10)
-  stroke(group)
+  local groupStroke = stroke(group)
+  ctx.paints[1] = function()
+    group.BackgroundColor3 = Theme.current.Surface
+    groupStroke.Color = Theme.borderColor(Theme.current.Surface)
+  end
   local groupPadding = Instance.new("UIPadding")
   groupPadding.PaddingTop = UDim.new(0, 10)
   groupPadding.PaddingBottom = UDim.new(0, 10)
@@ -150,7 +187,7 @@ function Tab.createGroup(ctx, parent, config)
     title.BackgroundTransparency = 1
     title.Text = config.Title
     title.TextColor3 = theme.Text
-    title.Font = Enum.Font.GothamSemibold
+    title.Font = Enum.Font.GothamMedium
     title.TextSize = 12
     title.TextXAlignment = Enum.TextXAlignment.Left
     title.Size = UDim2.new(1, 0, 0, 18)
@@ -160,6 +197,21 @@ function Tab.createGroup(ctx, parent, config)
   local groupHandle = makeAdder(ctx, container)
   groupHandle.Instance = group
   groupHandle.Kind = "Group"
+  local collapsed = false
+  function groupHandle:SetCollapsed(value)
+    collapsed = value == true
+    container.Visible = not collapsed
+  end
+  function groupHandle:IsCollapsed() return collapsed end
+  if config.Collapsible and title then
+    local click = Instance.new("TextButton")
+    click.BackgroundTransparency = 1
+    click.Text = ""
+    click.Size = UDim2.fromScale(1, 1)
+    click.Parent = title
+    ctx.lifetime:connect(click.Activated, function() groupHandle:SetCollapsed(not collapsed) end)
+    groupHandle:SetCollapsed(config.Collapsed == true)
+  end
   function groupHandle:SetTitle(text)
     if title then
       title.Text = text or ""
@@ -181,6 +233,8 @@ function Tab.createSection(ctx, parent, titleText)
   section.AutomaticSize = Enum.AutomaticSize.Y
   section.Size = UDim2.new(1, 0, 0, 0)
   section.Parent = parent
+  ctx = Scope.attach(ctx, section)
+  stack(section)
   local heading = Instance.new("TextLabel")
   heading.Name = "Heading"
   heading.BackgroundTransparency = 1
@@ -192,10 +246,16 @@ function Tab.createSection(ctx, parent, titleText)
   heading.TextXAlignment = Enum.TextXAlignment.Left
   heading.Size = UDim2.new(1, 0, 0, 16)
   heading.Parent = section
+  ctx.paints[1] = function()
+    heading.TextColor3 = Theme.current.SectionAccent
+    heading.TextTransparency = Theme.current.TransparencyTable.SectionText
+  end
   local container = makeContainer(section)
   local sectionHandle = makeAdder(ctx, container)
   sectionHandle.Instance = section
   sectionHandle.Kind = "Section"
+  function sectionHandle:SetCollapsed(value) container.Visible = value ~= true end
+  function sectionHandle:IsCollapsed() return not container.Visible end
   function sectionHandle:SetTitle(text)
     heading.Text = string.upper(text or "")
   end
@@ -223,6 +283,8 @@ function Tab.create(ctx, pageParent, navButton, config)
   page.Size = UDim2.fromScale(1, 1)
   page.Visible = false
   page.Parent = pageParent
+  ctx = Scope.attach(ctx, page)
+  ctx.paints[1] = function() page.ScrollBarImageColor3 = Theme.current.Scrollbar end
   local pagePadding = Instance.new("UIPadding")
   pagePadding.PaddingTop = UDim.new(0, 12)
   pagePadding.PaddingBottom = UDim.new(0, 12)
@@ -239,6 +301,21 @@ function Tab.create(ctx, pageParent, navButton, config)
   tab.NavButton = navButton
   tab.Title = config.Title or "Tab"
   local destroyed = false
+  ctx.lifetime:onDestroy(function()
+    destroyed = true
+    if navButton then navButton:Destroy() end
+    local window = ctx.window
+    local index = table.find(window._tabs, tab)
+    if index then table.remove(window._tabs, index) end
+    if window._selectedTab == tab then
+      window._selectedTab = nil
+      if not window._destroyed then
+        for _, other in ipairs(window._tabs) do
+          if other.NavButton.Visible then window:SelectTab(other) break end
+        end
+      end
+    end
+  end)
 
   function tab:AddSection(title)
     return Tab.createSection(ctx, page, title)
@@ -278,7 +355,13 @@ function Tab.create(ctx, pageParent, navButton, config)
     end
     if not show then
       page.Visible = false
-    end
+      if ctx.window._selectedTab == tab then
+        ctx.window._selectedTab = nil
+        for _, other in ipairs(ctx.window._tabs) do
+          if other.NavButton.Visible then other:Select() break end
+        end
+      end
+    elseif not ctx.window._selectedTab then tab:Select() end
   end
   function tab:Destroy()
     if destroyed then

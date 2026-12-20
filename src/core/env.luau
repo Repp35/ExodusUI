@@ -20,6 +20,11 @@ local function rawGet(name)
   if ok2 then
     return value2
   end
+  local okGlobal, global = pcall(function() return getgenv end)
+  if okGlobal and type(global) == "function" then
+    local okEnv, env = pcall(global)
+    if okEnv and type(env) == "table" then return rawget(env, name) end
+  end
   return nil
 end
 

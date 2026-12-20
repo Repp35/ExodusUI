@@ -27,11 +27,11 @@ Spec.RADIUS = { panel = 14, card = 10, control = 8, pill = 999 }
 local function fontFaceFamily(family)
   local ok, faces = pcall(function()
     return {
-      body = FontFace.new(family, Enum.FontWeight.Regular),
-      medium = FontFace.new(family, Enum.FontWeight.Medium),
-      label = FontFace.new(family, Enum.FontWeight.SemiBold),
-      strong = FontFace.new(family, Enum.FontWeight.Bold),
-      black = FontFace.new(family, Enum.FontWeight.Heavy),
+      body = Font.new(family, Enum.FontWeight.Regular),
+      medium = Font.new(family, Enum.FontWeight.Medium),
+      label = Font.new(family, Enum.FontWeight.SemiBold),
+      strong = Font.new(family, Enum.FontWeight.Bold),
+      black = Font.new(family, Enum.FontWeight.Heavy),
     }
   end)
   if ok and faces then
@@ -48,7 +48,7 @@ FontFamilies = {
     return {
       body = Enum.Font.Gotham,
       medium = Enum.Font.GothamMedium,
-      label = Enum.Font.GothamSemibold,
+      label = Enum.Font.GothamMedium,
       strong = Enum.Font.GothamBold,
       black = Enum.Font.GothamBlack,
     }

@@ -175,7 +175,7 @@ local function resolve(defaults, overrides)
   for key, value in pairs(defaults) do
     if isPlainTable(value) then
       out[key] = resolve(value, isPlainTable(overrides and overrides[key]) and overrides[key] or nil)
-    elseif overrides and overrides[key] ~= nil then
+    elseif overrides and overrides[key] ~= nil and typeof(overrides[key]) == typeof(value) then
       out[key] = overrides[key]
     else
       out[key] = value
@@ -194,6 +194,24 @@ function Theme.createTheme(name, tokens)
   if type(tokens) ~= "table" then
     warn("[ExodusUi] CreateTheme('" .. name .. "') precisa de uma tabela de tokens.")
     return nil
+  end
+  tokens = table.clone(tokens)
+  local aliases = {
+    Background = { "Panel" }, Surface = { "Element", "TitleBar", "DropdownHolder" },
+    Accent = { "HeaderButtonActive", "ToggleToggled", "SliderFill", "Scrollbar" },
+  }
+  for key, targets in pairs(aliases) do
+    if tokens[key] ~= nil then
+      for _, target in ipairs(targets) do
+        if tokens[target] == nil then tokens[target] = tokens[key] end
+      end
+    end
+  end
+  if type(tokens.Radius) == "number" and not tokens.RadiusTable then
+    tokens.RadiusTable = { Panel = tokens.Radius, Card = tokens.Radius, Control = tokens.Radius }
+  end
+  if type(tokens.Transparency) == "number" and not tokens.TransparencyTable then
+    tokens.TransparencyTable = { Panel = math.clamp(tokens.Transparency, 0, 1) }
   end
   local resolved = resolve(Exodus, tokens)
   resolved.Name = name
@@ -263,6 +281,8 @@ function Theme.borderGradient(background, strength, outer)
   )
 end
 
+local blurUnsupported = false
+
 -- Blur (acrylic) num GuiObject. Sem suporte, nao faz nada.
 function Theme.blur(surface, lifetime)
   if not surface or not surface:IsA("GuiObject") then
@@ -272,12 +292,14 @@ function Theme.blur(surface, lifetime)
   if current.Blur and current.Blur.Enabled == false then
     return nil
   end
-  local existing = surface:FindFirstChildOfClass("UIBlur")
+  if blurUnsupported then return nil end
+  local existing = surface:FindFirstChild("ExodusBlur")
   if existing then
     return existing
   end
   local ok, modifier = pcall(Instance.new, "UIBlur")
   if not ok or not modifier then
+    blurUnsupported = true
     return nil
   end
   local applied = pcall(function()
@@ -289,13 +311,6 @@ function Theme.blur(surface, lifetime)
       modifier:Destroy()
     end)
     return nil
-  end
-  if lifetime then
-    lifetime:onDestroy(function()
-      pcall(function()
-        modifier:Destroy()
-      end)
-    end)
   end
   return modifier
 end

@@ -6,6 +6,9 @@
 local Theme = require(script.Parent.Parent.theme.theme)
 local Assets = require(script.Parent.Parent.theme.assets)
 
+local Scope = require(script.Parent.Parent.core.scope)
+local Spec = require(script.Parent.Parent.foundation.spec)
+
 local Mini = {}
 
 -- ctx: { lib, window, lifetime, gui } — gui e o ScreenGui da janela.
@@ -30,6 +33,8 @@ function Mini.create(ctx, id, config)
   button.Image = ""
   button.AutoButtonColor = true
   button.Parent = gui
+  ctx = Scope.attach(ctx, button)
+  lifetime = ctx.lifetime
   local corner = Instance.new("UICorner")
   corner.CornerRadius = UDim.new(0.5, 0)
   corner.Parent = button
@@ -66,9 +71,16 @@ function Mini.create(ctx, id, config)
     label.Font = Enum.Font.GothamBold
     label.TextSize = 13
     label.Size = UDim2.fromScale(1, 1)
+    Spec.applyFont(label, ctx.font, "strong")
     label.Parent = button
   end
 
+  ctx.paints[1] = function()
+    button.BackgroundColor3 = Theme.current.MiniPanel
+    stroke.Color = Theme.borderColor(Theme.current.MiniPanel)
+    accent.BackgroundColor3 = Theme.current.MiniAccentLine
+  end
+  local moved = false
   local mini = {}
   mini.Id = id
   mini.Instance = button
@@ -116,14 +128,15 @@ function Mini.create(ctx, id, config)
     end
     destroyed = true
     pcall(function()
+      lifetime:destroy()
       button:Destroy()
     end)
   end
 
   -- Clique: callback do usuario.
   if lifetime then
-    lifetime:connect(button.MouseButton1Click, function()
-      if type(config.Callback) == "function" then
+    lifetime:connect(button.Activated, function()
+      if not moved and type(config.Callback) == "function" then
         pcall(config.Callback)
       end
     end)
@@ -139,6 +152,7 @@ function Mini.create(ctx, id, config)
           return
         end
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+          moved = false
           dragging = true
           dragStart = input.Position
           startPosition = button.Position
@@ -150,6 +164,7 @@ function Mini.create(ctx, id, config)
         end
         if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
           local delta = input.Position - dragStart
+          if delta.Magnitude > 6 then moved = true end
           button.Position = UDim2.new(
             startPosition.X.Scale,
             startPosition.X.Offset + delta.X,

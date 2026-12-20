@@ -18,7 +18,7 @@ function Native.createAbilityButton(parent, config)
   button.BorderSizePixel = 0
   button.Text = config.Title or "Ability"
   button.TextColor3 = theme.Text
-  button.Font = Enum.Font.GothamSemibold
+  button.Font = Enum.Font.GothamMedium
   button.TextSize = 12
   button.Size = UDim2.new(1, 0, 0, 32)
   button.Parent = parent
@@ -108,7 +108,7 @@ function Native.createMouseLock(config)
   end
   if okUis and uis and config.Key then
     lock._connection = uis.InputBegan:Connect(function(input, gameProcessed)
-      if gameProcessed then
+      if gameProcessed or uis:GetFocusedTextBox() then
         return
       end
       if input.KeyCode == config.Key then

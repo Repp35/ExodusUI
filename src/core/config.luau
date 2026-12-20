@@ -41,6 +41,11 @@ function Config.snapshot(options)
         return handle.Value
       end)
       if ok then
+        if typeof(value) == "Color3" then
+          value = { __exodusType = "Color3", R = value.R, G = value.G, B = value.B }
+        elseif typeof(value) == "EnumItem" then
+          value = { __exodusType = "KeyCode", Name = value.Name }
+        end
         out[id] = value
       end
     end
@@ -81,6 +86,14 @@ function Config.apply(options, saved)
   for id, value in pairs(saved) do
     local handle = options and options[id]
     if type(handle) == "table" and type(handle.SetValue) == "function" then
+      if type(value) == "table" and value.__exodusType == "Color3" then
+        if type(value.R) == "number" and type(value.G) == "number" and type(value.B) == "number" then
+          value = Color3.new(value.R, value.G, value.B)
+        end
+      elseif type(value) == "table" and value.__exodusType == "KeyCode" then
+        local ok, key = pcall(function() return Enum.KeyCode[value.Name] end)
+        value = ok and key or Enum.KeyCode.Unknown
+      end
       local ok = pcall(handle.SetValue, handle, value)
       if ok then
         applied += 1

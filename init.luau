@@ -1,5 +1,5 @@
 --!optimize 2
--- ExodusUi v1.0.0 — entry point.
+-- ExodusUi v1.1.0 — entry point.
 -- Uso:
 --   local ExodusUi = loadstring(game:HttpGet(
 --     "https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"
@@ -59,7 +59,7 @@ end
 destroyPreviousInstance()
 
 local ExodusUi = {}
-ExodusUi.Version = "1.0.0"
+ExodusUi.Version = "1.1.0"
 ExodusUi.Options = State.getOptions()
 
 ExodusUi._lifetime = Lifetime.new()
@@ -120,7 +120,7 @@ end
 
 function ExodusUi:Notify(config)
   if ExodusUi._destroyed then return nil end
-  return Overlay.notify(ExodusUi._lifetime, config)
+  return Overlay.notify(ExodusUi._lifetime, config, ExodusUi._defaultFont)
 end
 
 function ExodusUi:SaveConfig(name)

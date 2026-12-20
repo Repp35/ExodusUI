@@ -19,6 +19,9 @@ local TabModule = require(script.Parent.tab)
 local MiniModule = require(script.Parent.mini)
 local Overlay = require(script.Parent.overlay)
 
+local Scope = require(script.Parent.Parent.core.scope)
+local Motion = require(script.Parent.Parent.core.motion)
+
 local WindowModule = {}
 
 local function corner(parent, radius)
@@ -56,13 +59,26 @@ function WindowModule.create(lib, config)
     return nil
   end
   local lifetime = Lifetime.new()
+  local motion = Motion.new(lifetime, config.Animations)
+  local selectedFont = config.Font or lib._defaultFont
+  local function applyFont(object)
+    if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
+      local role = object:GetAttribute("ExodusFontRole")
+      if not role then
+        role = (object.Font == Enum.Font.GothamBold) and "strong"
+          or (object.Font == Enum.Font.GothamMedium and "label" or "body")
+        object:SetAttribute("ExodusFontRole", role)
+      end
+      Spec.applyFont(object, selectedFont, role)
+    end
+  end
   local size = config.Size or UDim2.fromOffset(Spec.PANEL_W, Spec.PANEL_H)
   if typeof(size) ~= "UDim2" then
     size = UDim2.fromOffset(Spec.PANEL_W, Spec.PANEL_H)
   end
-  local tabWidth = config.TabWidth or Spec.TAB_WIDTH
-  local navLimit = config.NavLimit or 8
-  local footerLimit = config.FooterLimit or 4
+  local tabWidth = State.clampNumber(config.TabWidth, 80, 320, Spec.TAB_WIDTH)
+  local navLimit = math.floor(State.clampNumber(config.NavLimit, 1, 100, 8))
+  local footerLimit = math.floor(State.clampNumber(config.FooterLimit, 1, 20, 4))
   local font = Spec.resolveFont(config.Font or lib._defaultFont or Enum.Font.Gotham)
   local logo = config.Logo or lib._defaultLogo
   local folder = config.Folder or lib._configFolder or "ExodusUi"
@@ -73,7 +89,13 @@ function WindowModule.create(lib, config)
   gui.ResetOnSpawn = false
   gui.IgnoreGuiInset = true
   gui.DisplayOrder = 10
-  gui.Parent = parentGui
+  local mounted = pcall(function() gui.Parent = parentGui end)
+  if not mounted then
+    local player = game:GetService("Players").LocalPlayer
+    if not player then gui:Destroy() lifetime:destroy() return nil end
+    gui.Parent = player:WaitForChild("PlayerGui")
+  end
+  lifetime:connect(gui.DescendantAdded, applyFont)
 
   local panel = Instance.new("Frame")
   panel.Name = "Panel"
@@ -87,12 +109,13 @@ function WindowModule.create(lib, config)
   panel.Parent = gui
   corner(panel, theme.RadiusTable.Panel or 14)
   local panelStroke = stroke(panel)
-  if config.Acrylic ~= false and Env.supportsBlur() then
+  if config.Acrylic ~= false then
     Theme.blur(panel, lifetime)
   end
 
   -- Title bar
   local titleBar = Instance.new("Frame")
+  titleBar.Active = true
   titleBar.Name = "TitleBar"
   titleBar.BackgroundColor3 = theme.TitleBar
   titleBar.BorderSizePixel = 0
@@ -126,6 +149,7 @@ function WindowModule.create(lib, config)
   titleLabel.Name = "Title"
   titleLabel.BackgroundTransparency = 1
   titleLabel.Text = config.Title
+  titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
   titleLabel.TextColor3 = theme.Text
   titleLabel.Font = Enum.Font.GothamBold
   titleLabel.TextSize = Spec.TITLE_TEXT_SIZE
@@ -162,6 +186,9 @@ function WindowModule.create(lib, config)
   nav.CanvasSize = UDim2.new(0, 0, 0, 0)
   nav.ScrollingDirection = Enum.ScrollingDirection.Y
   nav.Parent = panel
+  local navConstraint = Instance.new("UISizeConstraint")
+  navConstraint.MaxSize = Vector2.new(1000000, navLimit * (Spec.NAV_BUTTON_H + 6) + 14)
+  navConstraint.Parent = nav
   local navLayout = Instance.new("UIListLayout")
   navLayout.SortOrder = Enum.SortOrder.LayoutOrder
   navLayout.Padding = UDim.new(0, 6)
@@ -208,7 +235,7 @@ function WindowModule.create(lib, config)
   reopen.BorderSizePixel = 0
   reopen.Text = config.Title
   reopen.TextColor3 = theme.Text
-  reopen.Font = Enum.Font.GothamSemibold
+  reopen.Font = Enum.Font.GothamMedium
   reopen.TextSize = 13
   reopen.AnchorPoint = Vector2.new(0, 1)
   reopen.Position = UDim2.new(0, 16, 1, -16)
@@ -248,10 +275,16 @@ function WindowModule.create(lib, config)
       end
     end
     lifetime:destroy()
+    table.clear(window._paints)
+    table.clear(window._tabs)
+    table.clear(window._footerButtons)
+    table.clear(window._footerButtonsById)
     pcall(function()
       gui:Destroy()
     end)
   end
+
+  lifetime:connect(gui.Destroying, function() window:Destroy() end)
 
   local ctx = {
     lib = lib,
@@ -259,6 +292,7 @@ function WindowModule.create(lib, config)
     lifetime = lifetime,
     paints = window._paints,
     font = font,
+    animations = config.Animations ~= false,
     gui = gui,
   }
 
@@ -285,6 +319,18 @@ function WindowModule.create(lib, config)
   local function applyTheme()
     local t = Theme.current
     panel.BackgroundColor3 = t.Panel
+    panel.BackgroundTransparency = t.TransparencyTable.Panel
+    local blur = panel:FindFirstChild("ExodusBlur")
+    if config.Acrylic ~= false and t.Blur.Enabled then
+      Theme.blur(panel, lifetime)
+    elseif blur then blur:Destroy() end
+    panel:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, t.RadiusTable.Panel)
+    titleBar:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, t.RadiusTable.TitleBar)
+    reopen.BackgroundTransparency = t.TransparencyTable.FloatingButton
+    for _, object in ipairs(gui:GetDescendants()) do
+      local asset = object:GetAttribute("ExodusAsset")
+      if asset then Assets.applyRecolor(object, asset) end
+    end
     panelStroke.Color = Theme.borderColor(t.Panel)
     titleBar.BackgroundColor3 = t.TitleBar
     titleBarBottom.BackgroundColor3 = t.TitleBar
@@ -297,7 +343,7 @@ function WindowModule.create(lib, config)
     reopen.BackgroundColor3 = t.FloatingButton
     reopen.TextColor3 = t.Text
     reopenStroke.Color = Theme.borderColor(t.FloatingButton)
-    for _, paint in ipairs(window._paints) do
+    for _, paint in pairs(window._paints) do
       pcall(paint)
     end
   end
@@ -314,11 +360,13 @@ function WindowModule.create(lib, config)
     button.BorderSizePixel = 0
     button.Text = buttonConfig.Title or tostring(id)
     button.TextColor3 = theme.Text
-    button.Font = Enum.Font.GothamSemibold
+    button.Font = Enum.Font.GothamMedium
     button.TextSize = 12
     button.Size = UDim2.new(0, 100, 0, 30)
     button.LayoutOrder = #window._footerButtons + 1
     button.Parent = footer
+    local buttonCtx = Scope.attach(ctx, button)
+    local buttonLifetime = buttonCtx.lifetime
     corner(button, theme.RadiusTable.HeaderButton or 9)
     local buttonStroke = stroke(button)
     if buttonConfig.Icon then
@@ -338,6 +386,8 @@ function WindowModule.create(lib, config)
     footerButton.Callback = buttonConfig.Callback
     footerButton.Instance = button
     footerButton._destroyed = false
+    footerButton._enabled = true
+    footerButton._visible = true
     function footerButton:SetTitle(text)
       footerButton.Title = text or ""
       button.Text = footerButton.Title
@@ -359,10 +409,12 @@ function WindowModule.create(lib, config)
       end
     end
     function footerButton:SetVisible(visible)
-      button.Visible = visible ~= false
+      footerButton._visible = visible ~= false
+      window:_refreshFooter()
     end
     function footerButton:SetEnabled(enabled)
-      button.Active = enabled ~= false
+      footerButton._enabled = enabled ~= false
+      button.Active = footerButton._enabled
       button.AutoButtonColor = enabled ~= false
     end
     function footerButton:Destroy()
@@ -382,13 +434,15 @@ function WindowModule.create(lib, config)
       end)
       window:_refreshFooter()
     end
-    lifetime:connect(button.MouseButton1Click, function()
-      if type(footerButton.Callback) == "function" then
+    buttonLifetime:connect(button.Activated, function()
+      if footerButton._enabled and type(footerButton.Callback) == "function" then
         pcall(footerButton.Callback)
       end
     end)
-    window._paints[#window._paints + 1] = function()
+    buttonCtx.paints[1] = function()
       local t = Theme.current
+      button.BackgroundTransparency = t.TransparencyTable.HeaderButton
+      button:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, t.RadiusTable.HeaderButton)
       button.BackgroundColor3 = t.HeaderButton
       button.TextColor3 = t.Text
       buttonStroke.Color = Theme.borderColor(t.HeaderButton)
@@ -399,22 +453,13 @@ function WindowModule.create(lib, config)
   end
 
   function window:_refreshFooter()
-    -- FooterLimit: os primeiros N botoes ficam visiveis; o resto vai para
-    -- o botao "...". Sem limite excedido, o "..." some.
-    local overflow = window._overflowButton
-    local visibleCount = 0
-    for _, footerButton in ipairs(window._footerButtons) do
-      if not footerButton._destroyed then
-        visibleCount += 1
-      end
+    local count = 0
+    for _, item in ipairs(window._footerButtons) do
+      if item._visible and not item._destroyed then count += 1 end
+      item.Instance.Visible = item._visible and count <= window._footerLimit
     end
-    if overflow then
-      overflow.Visible = visibleCount > window._footerLimit
-    end
-    for index, footerButton in ipairs(window._footerButtons) do
-      if footerButton.Instance then
-        footerButton.Instance.Visible = index <= window._footerLimit
-      end
+    if window._overflowButton then
+      window._overflowButton.Visible = count > window._footerLimit
     end
   end
 
@@ -434,7 +479,7 @@ function WindowModule.create(lib, config)
   corner(overflowButton, theme.RadiusTable.HeaderButton or 9)
   window._overflowButton = overflowButton
   local overflowMenu
-  lifetime:connect(overflowButton.MouseButton1Click, function()
+  lifetime:connect(overflowButton.Activated, function()
     if overflowMenu then
       overflowMenu:Destroy()
       overflowMenu = nil
@@ -449,6 +494,8 @@ function WindowModule.create(lib, config)
     overflowMenu.AutomaticSize = Enum.AutomaticSize.Y
     overflowMenu.Size = UDim2.new(0, 180, 0, 0)
     overflowMenu.Parent = panel
+    local menuCtx = Scope.attach(ctx, overflowMenu)
+    local visibleIndex = 0
     corner(overflowMenu, 8)
     local menuLayout = Instance.new("UIListLayout")
     menuLayout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -461,7 +508,8 @@ function WindowModule.create(lib, config)
     menuPadding.PaddingRight = UDim.new(0, 6)
     menuPadding.Parent = overflowMenu
     for index, footerButton in ipairs(window._footerButtons) do
-      if index > window._footerLimit and not footerButton._destroyed then
+      if footerButton._visible then visibleIndex += 1 end
+      if footerButton._visible and visibleIndex > window._footerLimit and not footerButton._destroyed then
         local item = Instance.new("TextButton")
         item.BackgroundColor3 = Theme.current.DropdownOption
         item.BorderSizePixel = 0
@@ -473,10 +521,10 @@ function WindowModule.create(lib, config)
         item.Size = UDim2.new(1, 0, 0, 28)
         item.Parent = overflowMenu
         corner(item, 6)
-        lifetime:connect(item.MouseButton1Click, function()
+        menuCtx.lifetime:connect(item.Activated, function()
           overflowMenu:Destroy()
           overflowMenu = nil
-          if type(footerButton.Callback) == "function" then
+          if footerButton._enabled and type(footerButton.Callback) == "function" then
             pcall(footerButton.Callback)
           end
         end)
@@ -484,12 +532,31 @@ function WindowModule.create(lib, config)
     end
   end)
 
+  local scale = Instance.new("UIScale")
+  scale.Parent = panel
+  local targetScale = 1
+  local function fit()
+    if config.AutoScale == false then return end
+    local viewport = gui.AbsoluteSize
+    if viewport.X <= 0 or viewport.Y <= 0 then return end
+    local width = size.X.Scale * viewport.X + size.X.Offset
+    local height = size.Y.Scale * viewport.Y + size.Y.Offset
+    targetScale = math.min(1, math.max(0.1, (viewport.X - 24) / math.max(width, 1)),
+      math.max(0.1, (viewport.Y - 24) / math.max(height, 1)))
+    scale.Scale = targetScale
+  end
+  lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"), fit)
+  fit()
   function window:Show()
+    if window._destroyed then return end
+    scale.Scale = targetScale * 0.97
+    motion:to(scale, { Scale = targetScale }, 0.18)
     window._minimized = false
     panel.Visible = true
     reopen.Visible = false
   end
   function window:Hide()
+    if window._destroyed then return end
     window._minimized = true
     panel.Visible = false
     reopen.Visible = true
@@ -515,7 +582,7 @@ function WindowModule.create(lib, config)
   })
   window:_refreshFooter()
 
-  lifetime:connect(reopen.MouseButton1Click, function()
+  lifetime:connect(reopen.Activated, function()
     window:Show()
   end)
 
@@ -592,8 +659,9 @@ function WindowModule.create(lib, config)
     navLabel.Name = "Title"
     navLabel.BackgroundTransparency = 1
     navLabel.Text = tabConfig.Title or "Tab"
+    navLabel.TextTruncate = Enum.TextTruncate.AtEnd
     navLabel.TextColor3 = theme.Text
-    navLabel.Font = Enum.Font.GothamSemibold
+    navLabel.Font = Enum.Font.GothamMedium
     navLabel.TextSize = 12
     navLabel.TextXAlignment = Enum.TextXAlignment.Left
     navLabel.Position = UDim2.new(0, 34, 0, 0)
@@ -601,13 +669,16 @@ function WindowModule.create(lib, config)
     navLabel.Parent = navButton
     local tab = TabModule.create(ctx, pages, navButton, tabConfig)
     window._tabs[#window._tabs + 1] = tab
-    window._paints[#window._paints + 1] = function()
+    tab._paint = function()
       local t = Theme.current
-      navButton.BackgroundColor3 = window._selectedTab == tab and t.HeaderButtonActive or t.PageButton
+      motion:to(navButton, { BackgroundColor3 = window._selectedTab == tab and t.HeaderButtonActive or t.PageButton })
       navLabel.TextColor3 = t.Text
       navButtonStroke.Color = Theme.borderColor(t.PageButton)
     end
-    lifetime:connect(navButton.MouseButton1Click, function()
+    local navCtx = Scope.attach(ctx, navButton)
+    window._paints[tab._paint] = tab._paint
+    navCtx.lifetime:onDestroy(function() window._paints[tab._paint] = nil end)
+    navCtx.lifetime:connect(navButton.Activated, function()
       window:SelectTab(tab)
     end)
     if #window._tabs == 1 then
@@ -621,20 +692,20 @@ function WindowModule.create(lib, config)
     if type(tabOrIndex) == "number" then
       tab = window._tabs[tabOrIndex]
     end
-    if not tab then
-      return
-    end
+    if not tab or not table.find(window._tabs, tab) or not tab.NavButton.Visible then return end
+    if window._selectedTab == tab then return end
     window._selectedTab = tab
     for _, other in ipairs(window._tabs) do
       other.Instance.Visible = other == tab
+      if other._paint then other._paint() end
     end
-    applyTheme()
   end
 
   function window:SetNavLimit(n)
     local number = tonumber(n)
     if number and number > 0 then
       window._navLimit = math.floor(number)
+      navConstraint.MaxSize = Vector2.new(1000000, window._navLimit * (Spec.NAV_BUTTON_H + 6) + 14)
     end
   end
 
@@ -685,6 +756,8 @@ function WindowModule.create(lib, config)
   end
 
   function window:SetFont(newFont)
+    selectedFont = newFont
+    for _, object in ipairs(gui:GetDescendants()) do applyFont(object) end
     font = Spec.resolveFont(newFont)
     ctx.font = font
     Spec.applyFont(titleLabel, font, "strong")
@@ -699,12 +772,14 @@ function WindowModule.create(lib, config)
   end
 
   function window:Dialog(dialogConfig)
-    return Overlay.dialog(lifetime, dialogConfig)
+    return Overlay.dialog(lifetime, dialogConfig, lib._lifetime, selectedFont, config.Animations)
   end
 
   if lib._windows then
     lib._windows[#lib._windows + 1] = window
   end
+  window:SetFont(selectedFont)
+  applyTheme()
   return window
 end
 

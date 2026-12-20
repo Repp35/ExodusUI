@@ -1,11 +1,32 @@
 --!optimize 2
 -- Overlay da ExodusUi: Notify (toast) + Dialog (modal).
--- Sem animacao na v1: aparece e some direto no estado final.
+-- Overlays compartilham o Gui da library; cada popup tem lifetime proprio.
 
 local Theme = require(script.Parent.Parent.theme.theme)
 local Env = require(script.Parent.Parent.core.env)
 
+local Lifetime = require(script.Parent.Parent.core.lifetime)
+local Spec = require(script.Parent.Parent.foundation.spec)
+local Motion = require(script.Parent.Parent.core.motion)
+
 local Overlay = {}
+
+local function own(parent, root, font, animations)
+  local lifetime = parent and parent:child() or Lifetime.new()
+  lifetime:connect(root.Destroying, function() lifetime:destroy() end)
+  lifetime:onDestroy(function() root:Destroy() end)
+  local function apply(object)
+    if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
+      Spec.applyFont(object, font, object.Font == Enum.Font.GothamBold and "strong" or "body")
+    end
+  end
+  lifetime:connect(root.DescendantAdded, apply)
+  local scale = Instance.new("UIScale")
+  scale.Scale = animations == false and 1 or 0.96
+  scale.Parent = root
+  Motion.new(lifetime, animations):to(scale, { Scale = 1 }, 0.18)
+  return lifetime
+end
 
 local overlayGui = nil
 
@@ -65,7 +86,7 @@ local function getNotifyRoot(lifetime)
   return root
 end
 
-function Overlay.notify(lifetime, config)
+function Overlay.notify(lifetime, config, font)
   config = config or {}
   local root = getNotifyRoot(lifetime)
   if not root then
@@ -74,7 +95,7 @@ function Overlay.notify(lifetime, config)
   local theme = Theme.current
   local title = config.Title or "ExodusUi"
   local content = config.Content or ""
-  local duration = config.Duration or 5
+  local duration = tonumber(config.Duration) or 5
   local card = Instance.new("Frame")
   card.Name = "Notification"
   card.BackgroundColor3 = theme.Notification
@@ -83,6 +104,7 @@ function Overlay.notify(lifetime, config)
   card.Size = UDim2.new(1, 0, 0, 64)
   card.AutomaticSize = Enum.AutomaticSize.Y
   card.Parent = root
+  lifetime = own(lifetime, card, font, config.Animations)
   local corner = Instance.new("UICorner")
   corner.CornerRadius = UDim.new(0, theme.RadiusTable.Notification or 14)
   corner.Parent = card
@@ -113,6 +135,7 @@ function Overlay.notify(lifetime, config)
   contentLabel.TextWrapped = true
   contentLabel.Position = UDim2.fromOffset(12, 28)
   contentLabel.Size = UDim2.new(1, -24, 0, 28)
+  contentLabel.AutomaticSize = Enum.AutomaticSize.Y
   contentLabel.Parent = card
   if config.Icon then
     local iconHolder = Instance.new("Frame")
@@ -142,7 +165,7 @@ function Overlay.notify(lifetime, config)
   end
   if duration and duration > 0 then
     local ok = pcall(function()
-      task.delay(duration, close)
+      lifetime:delay(duration, close)
     end)
     if not ok and lifetime then
       lifetime:onDestroy(close)
@@ -152,9 +175,9 @@ function Overlay.notify(lifetime, config)
 end
 
 -- Dialog modal. Buttons = { { Title, Callback } }.
-function Overlay.dialog(lifetime, config)
+function Overlay.dialog(lifetime, config, owner, font, animations)
   config = config or {}
-  local gui = getOverlayGui(lifetime)
+  local gui = getOverlayGui(owner or lifetime)
   if not gui then
     return nil
   end
@@ -165,7 +188,9 @@ function Overlay.dialog(lifetime, config)
   holder.BackgroundTransparency = theme.TransparencyTable.DialogHolder or 0.35
   holder.BorderSizePixel = 0
   holder.Size = UDim2.fromScale(1, 1)
+  holder.Active = true
   holder.Parent = gui
+  lifetime = own(lifetime, holder, font, false)
   local box = Instance.new("Frame")
   box.Name = "Dialog"
   box.BackgroundColor3 = theme.Dialog
@@ -175,6 +200,7 @@ function Overlay.dialog(lifetime, config)
   box.Position = UDim2.fromScale(0.5, 0.5)
   box.Size = UDim2.fromOffset(360, 180)
   box.Parent = holder
+  own(lifetime, box, font, animations)
   local corner = Instance.new("UICorner")
   corner.CornerRadius = UDim.new(0, theme.RadiusTable.Card or 10)
   corner.Parent = box
@@ -228,7 +254,7 @@ function Overlay.dialog(lifetime, config)
     button.BorderSizePixel = 0
     button.Text = buttonConfig.Title or "OK"
     button.TextColor3 = theme.Text
-    button.Font = Enum.Font.GothamSemibold
+    button.Font = Enum.Font.GothamMedium
     button.TextSize = 13
     button.Position = UDim2.fromOffset(startX + (index - 1) * (buttonWidth + 8), 132)
     button.Size = UDim2.fromOffset(buttonWidth, 32)
@@ -237,7 +263,7 @@ function Overlay.dialog(lifetime, config)
     buttonCorner.CornerRadius = UDim.new(0, theme.RadiusTable.Control or 8)
     buttonCorner.Parent = button
     if lifetime then
-      lifetime:connect(button.MouseButton1Click, function()
+      lifetime:connect(button.Activated, function()
         local callback = buttonConfig.Callback
         dialog:Close()
         if type(callback) == "function" then
