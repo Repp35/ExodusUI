@@ -1,7 +1,7 @@
 --!optimize 2
 -- Mini UIs flutuantes da ExodusUi (fora da janela principal).
 -- Toda mini comeca OCULTA e so aparece por acao do jogador.
--- Shape "circle" na v1. Tamanho independente por mini.
+local Motion = require(script.Parent.Parent.core.motion)
 
 local Theme = require(script.Parent.Parent.theme.theme)
 local Assets = require(script.Parent.Parent.theme.assets)
@@ -22,12 +22,19 @@ function Mini.create(ctx, id, config)
     return nil
   end
   local size = config.Size or 48
+  local panel = config.Shape == "panel"
+  local stateful = panel or config.Shape == "pill" or config.Bind ~= nil
+  local bound = ctx.lib.Options[config.Bind]
+  local function dimensions(n)
+    if panel then return UDim2.fromOffset(n*3.5,n*2) end
+    return UDim2.fromOffset(stateful and n*3 or n,n)
+  end
   local button = Instance.new("ImageButton")
   button.Name = "Mini_" .. tostring(id)
   button.BackgroundColor3 = theme.MiniPanel
   button.BackgroundTransparency = config.Transparency or 0
   button.BorderSizePixel = 0
-  button.Size = UDim2.fromOffset(size, size)
+  button.Size = dimensions(size)
   button.Position = UDim2.fromOffset(16, 16)
   button.Visible = false
   button.Image = ""
@@ -36,7 +43,7 @@ function Mini.create(ctx, id, config)
   ctx = Scope.attach(ctx, button)
   lifetime = ctx.lifetime
   local corner = Instance.new("UICorner")
-  corner.CornerRadius = UDim.new(0.5, 0)
+  corner.CornerRadius = panel and UDim.new(0,14) or UDim.new(0.5,0)
   corner.Parent = button
   local stroke = Instance.new("UIStroke")
   stroke.Color = Theme.borderColor(theme.MiniPanel)
@@ -53,7 +60,7 @@ function Mini.create(ctx, id, config)
   local accentCorner = Instance.new("UICorner")
   accentCorner.CornerRadius = UDim.new(0, 1)
   accentCorner.Parent = accent
-  if config.Icon then
+  if config.Icon and not stateful then
     local holder = Instance.new("Frame")
     holder.Name = "IconHolder"
     holder.BackgroundTransparency = 1
@@ -62,16 +69,19 @@ function Mini.create(ctx, id, config)
     holder.Size = UDim2.fromOffset(20, 20)
     holder.Parent = button
     Assets.createIcon(holder, config.Icon)
-  elseif config.Title then
+  elseif config.Title or stateful then
     local label = Instance.new("TextLabel")
     label.Name = "Title"
     label.BackgroundTransparency = 1
-    label.Text = config.Title
+    label.Text = config.Title or tostring(id)
     label.TextColor3 = theme.MiniText
     label.Font = Enum.Font.GothamBold
     label.TextSize = 13
     label.Size = UDim2.fromScale(1, 1)
-    Spec.applyFont(label, ctx.font, "strong")
+    if stateful then
+      label.Size = panel and UDim2.new(1,0,.36,0) or UDim2.new(.64,0,1,0)
+      label.TextTruncate = Enum.TextTruncate.AtEnd
+    end
     label.Parent = button
   end
 
@@ -88,14 +98,54 @@ function Mini.create(ctx, id, config)
   local movable = config.Movable ~= false
   local destroyed = false
 
+  local motion = Motion.new(lifetime,ctx.animations)
+  local state = config.Default == true
+  local status
+  if stateful then
+    Theme.blur(button,lifetime)
+    status = Instance.new("TextLabel")
+    status.Name = "State"
+    status.Font = Enum.Font.GothamBold
+    status.TextSize = panel and 19 or 13
+    status.BorderSizePixel = 0
+    status.BackgroundTransparency = panel and .78 or 1
+    status.Size = panel and UDim2.new(1,-16,.52,0) or UDim2.new(.36,-6,1,0)
+    status.Position = panel and UDim2.new(0,8,.36,0) or UDim2.fromScale(.64,0)
+    status.Parent = button
+    local radius = Instance.new("UICorner")
+    radius.Parent = status
+  end
+  function mini:GetState() return state end
+  local function paint(value)
+    state = value == true
+    if status then
+      status.Text = state and "ON" or "OFF"
+      local color = state and theme.MiniButtonOn or theme.MiniButtonOff
+      motion:to(status,{TextColor3=color,BackgroundColor3=color})
+    end
+  end
+  function mini:SetState(value)
+    if bound then bound:SetValue(value == true) else paint(value) end
+  end
+  if bound then
+    paint(bound.Value)
+    lifetime:add(bound:Subscribe(paint))
+  else paint(state) end
+  ctx.paints[2] = function() paint(state) end
+  local visibility = ctx.lib.Options[config.VisibleWhen]
+  if visibility then
+    lifetime:add(visibility:Subscribe(function(show)
+      if show then mini:Show() else mini:Hide() end
+    end))
+  end
   function mini:Show()
-    button.Visible = true
+    Motion.reveal(motion,button,true)
   end
   function mini:Hide()
-    button.Visible = false
+    Motion.reveal(motion,button,false)
   end
   function mini:Toggle()
-    button.Visible = not button.Visible
+    if button.Visible then mini:Hide() else mini:Show() end
   end
   function mini:SetPosition(udim2)
     local isUdim2 = typeof(udim2) == "UDim2"
@@ -107,7 +157,7 @@ function Mini.create(ctx, id, config)
   function mini:SetSize(n)
     local sizeNumber = tonumber(n)
     if sizeNumber and sizeNumber > 0 then
-      button.Size = UDim2.fromOffset(sizeNumber, sizeNumber)
+      button.Size = dimensions(sizeNumber)
     end
   end
   function mini:SetTransparency(n)
@@ -136,8 +186,10 @@ function Mini.create(ctx, id, config)
   -- Clique: callback do usuario.
   if lifetime then
     lifetime:connect(button.Activated, function()
-      if not moved and type(config.Callback) == "function" then
-        pcall(config.Callback)
+      if moved then moved = false return end
+      if stateful then mini:SetState(not state) end
+      if type(config.Callback) == "function" then
+        pcall(config.Callback,state)
       end
     end)
     -- Arrastar: segurar e mover (quando Movable e nao Locked).
@@ -148,6 +200,7 @@ function Mini.create(ctx, id, config)
     end)
     if okUis and uis then
       lifetime:connect(button.InputBegan, function(input)
+        moved = false
         if locked or not movable then
           return
         end

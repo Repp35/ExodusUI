@@ -105,12 +105,6 @@ local function makeCard(ctx, parent, config, height)
       if description then
         description.TextColor3 = t.Text
       end
-      if ctx.font then
-        Spec.applyFont(title, ctx.font, "label")
-        if description then
-          Spec.applyFont(description, ctx.font, "body")
-        end
-      end
     end
   end
   return card, title, description, ctx
@@ -126,6 +120,13 @@ local function newHandle(ctx, id, kind, initial, apply, root, titleLabel)
   handle.Value = initial
   handle._apply = apply
   handle._callbacks = {}
+  function handle:Subscribe(fn)
+    handle:OnChanged(fn)
+    return function()
+      local index = table.find(handle._callbacks,fn)
+      if index then table.remove(handle._callbacks,index) end
+    end
+  end
   handle._enabled = true
   handle._destroyed = false
   function handle:GetValue()
@@ -1142,6 +1143,7 @@ function Elements.addButton(ctx, parent, config)
     Assets.createIcon(holder, config.Icon)
   end
   local handle = {}
+  handle.Instance = card
   handle.Kind = "Button"
   handle._enabled = true
   handle.Value = nil
@@ -1202,6 +1204,7 @@ function Elements.addLabel(ctx, parent, config)
   ctx = Scope.attach(ctx, label)
   ctx.paints[1] = function() label.TextColor3 = currentTheme().Text end
   local handle = {}
+  handle.Instance = label
   handle.Kind = "Label"
   handle.Value = config.Text or ""
   function handle:GetValue()
@@ -1250,6 +1253,7 @@ function Elements.addParagraph(ctx, parent, config)
   body.Size = UDim2.new(1, -24, 0, 30)
   body.Parent = card
   local handle = {}
+  handle.Instance = card
   handle.Kind = "Paragraph"
   handle.Value = config.Content or ""
   function handle:GetValue()
@@ -1310,6 +1314,7 @@ function Elements.addDisplay(ctx, parent, config)
     Assets.createIcon(holder, config.Icon)
   end
   local handle = {}
+  handle.Instance = card
   handle.Kind = "Display"
   handle.Value = config.Content or ""
   function handle:GetValue()
@@ -1366,6 +1371,7 @@ function Elements.addAlert(ctx, parent, config)
   body.Size = UDim2.new(1, -24, 0, 30)
   body.Parent = card
   local handle = {}
+  handle.Instance = card
   handle.Kind = "Alert"
   handle.Value = config.Content or ""
   function handle:GetValue()
@@ -1412,6 +1418,7 @@ function Elements.addDivider(ctx, parent)
     line.BackgroundTransparency = currentTheme().TransparencyTable.Divider
   end
   local handle = {}
+  handle.Instance = line
   handle.Kind = "Divider"
   handle.Value = nil
   function handle:GetValue()

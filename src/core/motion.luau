@@ -49,4 +49,16 @@ function Motion.new(lifetime, enabled)
   return motion
 end
 
+function Motion.reveal(motion, container, show)
+  local scale = container:FindFirstChild("Reveal")
+  if not scale then
+    scale = Instance.new("UIScale")
+    scale.Name = "Reveal"
+    scale.Scale = container.Visible and 1 or .94
+    scale.Parent = container
+  end
+  if show then container.Visible = true end
+  motion:to(scale,{Scale=show and 1 or .94},.14,function() container.Visible = show end)
+end
+
 return Motion

@@ -9,6 +9,7 @@ local Elements = require(script.Parent.elements)
 
 local Scope = require(script.Parent.Parent.core.scope)
 
+local Motion = require(script.Parent.Parent.core.motion)
 local Tab = {}
 
 local function stack(root)
@@ -53,6 +54,7 @@ end
 -- Devolve um objeto com todos os Add* apontando para `parent`.
 local function makeAdder(ctx, parent)
   local adder = {}
+  local order = 0
   local unfiltered = setmetatable({}, { __mode = "k" })
   function adder:AddCheckbox(id, config)
     return Elements.addCheckbox(ctx, parent, id, config)
@@ -64,7 +66,7 @@ local function makeAdder(ctx, parent)
     query = string.lower(tostring(query or ""))
     for _, child in ipairs(parent:GetChildren()) do
       if child:IsA("GuiObject") then
-        local title = child:FindFirstChild("Title")
+        local title = (child:FindFirstChild("Card") or child):FindFirstChild("Title")
         if title and title:IsA("TextLabel") then
           if unfiltered[child] == nil then unfiltered[child] = child.Visible end
           child.Visible = unfiltered[child] and (query == "" or string.find(string.lower(title.Text), query, 1, true) ~= nil)
@@ -126,6 +128,78 @@ local function makeAdder(ctx, parent)
   end
   function adder:AddRow()
     return Tab.createRow(ctx, parent)
+  end
+  -- Attach the same lazy children API to every element, including nested rows.
+  for name, create in pairs(table.clone(adder)) do
+    if name:sub(1,3) ~= "Add" or name == "AddRow" then continue end
+    adder[name] = function(self,...)
+      if ctx.lifetime._destroyed then return nil end
+      local handle = create(self,...)
+      if not handle then return nil end
+      local card = handle.Instance
+      order += 1
+      card.LayoutOrder = order
+      local expanded, children = false,nil
+      function handle:IsExpanded() return expanded end
+      function handle:AddChildren()
+        if children then return children end
+        if not card.Parent then return nil end
+        local wrapper = Instance.new("Frame")
+        wrapper.Name = "Branch"
+        wrapper.BackgroundTransparency = 1
+        wrapper.AutomaticSize = Enum.AutomaticSize.Y
+        wrapper.Size = UDim2.new(card.Size.X.Scale,card.Size.X.Offset,0,0)
+        wrapper.Visible = card.Visible
+        wrapper.LayoutOrder = card.LayoutOrder
+        stack(wrapper)
+        wrapper.Parent = parent
+        card.Size = UDim2.new(1,0,card.Size.Y.Scale,card.Size.Y.Offset)
+        card.LayoutOrder = 0
+        card.Visible = true
+        card.Parent = wrapper
+        local branch = Scope.attach(ctx,wrapper)
+        local life = branch.lifetime
+        local motion = Motion.new(life,ctx.animations)
+        life:connect(card.Destroying,function() if wrapper.Parent then wrapper:Destroy() end end)
+        local arrow = Instance.new("TextButton")
+        arrow.Name = "Expand"
+        arrow.Text = ""
+        arrow.BackgroundTransparency = 1
+        arrow.Size = UDim2.fromOffset(40,40)
+        arrow.Position = UDim2.fromOffset(0,2)
+        arrow.ZIndex = 5
+        arrow.Parent = card
+        local icon = Instance.new("Frame")
+        icon.BackgroundTransparency = 1
+        icon.Position = UDim2.fromOffset(12,12)
+        icon.Size = UDim2.fromOffset(16,16)
+        icon.Parent = arrow
+        Assets.createIcon(icon,"exodus.chevron")
+        for _,child in ipairs(card:GetChildren()) do
+          if child.Name == "Title" or child.Name == "Description" or child.Name == "Click" or child.Name == "OpenColor" then
+            child.Position += UDim2.fromOffset(36,0)
+            child.Size -= UDim2.fromOffset(36,0)
+          end
+        end
+        local body = makeContainer(wrapper)
+        body.Name = "Children"
+        body.Visible = false
+        local indent = Instance.new("UIPadding")
+        indent.PaddingLeft = UDim.new(0,22)
+        indent.Parent = body
+        children = makeAdder(branch,body)
+        children.Instance = body
+        function handle:SetVisible(show) wrapper.Visible = show ~= false end
+        function handle:SetExpanded(show)
+          expanded = show == true
+          motion:to(icon,{Rotation=expanded and 180 or 0})
+          Motion.reveal(motion,body,expanded)
+        end
+        life:connect(arrow.Activated,function() handle:SetExpanded(not expanded) end)
+        return children
+      end
+      return handle
+    end
   end
   return adder
 end
@@ -197,10 +271,11 @@ function Tab.createGroup(ctx, parent, config)
   local groupHandle = makeAdder(ctx, container)
   groupHandle.Instance = group
   groupHandle.Kind = "Group"
+  local groupMotion = Motion.new(ctx.lifetime,ctx.animations)
   local collapsed = false
   function groupHandle:SetCollapsed(value)
     collapsed = value == true
-    container.Visible = not collapsed
+    Motion.reveal(groupMotion,container,not collapsed)
   end
   function groupHandle:IsCollapsed() return collapsed end
   if config.Collapsible and title then
@@ -254,8 +329,13 @@ function Tab.createSection(ctx, parent, titleText)
   local sectionHandle = makeAdder(ctx, container)
   sectionHandle.Instance = section
   sectionHandle.Kind = "Section"
-  function sectionHandle:SetCollapsed(value) container.Visible = value ~= true end
-  function sectionHandle:IsCollapsed() return not container.Visible end
+  local sectionMotion = Motion.new(ctx.lifetime,ctx.animations)
+  local collapsed = false
+  function sectionHandle:SetCollapsed(value)
+    collapsed = value == true
+    Motion.reveal(sectionMotion,container,not collapsed)
+  end
+  function sectionHandle:IsCollapsed() return collapsed end
   function sectionHandle:SetTitle(text)
     heading.Text = string.upper(text or "")
   end
