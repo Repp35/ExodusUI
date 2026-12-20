@@ -95,7 +95,10 @@ function WindowModule.create(lib, config)
   panel.AnchorPoint = Vector2.new(0.5, 0.5)
   panel.Position = UDim2.fromScale(0.5, 0.5)
   panel.Size = size
-  panel.Visible = config.Visible ~= false
+  -- O painel nasce escondido: quem abre e a montagem (Show/Hide), com a
+  -- animacao de entrada. Nascer visivel pulava a entrada, porque o Show
+  -- so aplicava o estado inicial se o painel estivesse escondido.
+  panel.Visible = false
   panel.Parent = gui
   corner(panel, theme.RadiusTable.Panel or 14)
   local panelStroke = stroke(panel)
@@ -324,7 +327,9 @@ function WindowModule.create(lib, config)
   window._destroyed = false
   window._minimized = false
 
-  function window:Destroy()
+  -- Desmontagem imediata (sem animacao). O Destroy() publico passa pela
+  -- saida animada quando a janela esta visivel.
+  local function destroyNow()
     if window._destroyed then
       return
     end
@@ -345,6 +350,16 @@ function WindowModule.create(lib, config)
     pcall(function()
       gui:Destroy()
     end)
+  end
+  function window:Destroy()
+    if window._destroyed or window._closing then return end
+    -- Fechar era instantaneo ("duro"): o Destroy destruia o gui na hora.
+    -- Janela visivel some com fade + encolhe e so depois desmonta.
+    if panel.Visible and panel:IsA("CanvasGroup") then
+      window:Close()
+      return
+    end
+    destroyNow()
   end
 
   lifetime:connect(gui.Destroying, function() window:Destroy() end)
@@ -791,10 +806,10 @@ function WindowModule.create(lib, config)
     window._closing = true
     panel.Interactable = false
     launcher.Interactable = false
-    if not panel.Visible then window:Destroy() return end
+    if not panel.Visible then destroyNow() return end
     if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 1 }, Motion.Duration.Surface) end
     motion:to(scale, { Scale = targetScale * 0.96 }, Motion.Duration.Surface, function()
-      window:Destroy()
+      destroyNow()
     end)
   end
   function window:Toggle()
@@ -805,7 +820,7 @@ function WindowModule.create(lib, config)
     end
   end
 
-  if panel.Visible then window:Show() else window:Hide() end
+  if config.Visible ~= false then window:Show() else window:Hide() end
 
   local launcherStart, launcherAbsolute, launcherDragged
   Controls.drag(lifetime, reopen, function(event)

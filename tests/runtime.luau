@@ -746,6 +746,25 @@ click(find(win.Gui,"Reopen"))
 finishTweens()
 deferTweens = false
 assert(win.Instance.Visible)
+-- Entrada: a janela monta transparente e menor, e termina opaca e normal.
+deferTweens = true
+local entering = demoUi:CreateWindow({ Title = "Entrada" })
+local enteringPanel = entering.Instance
+local enteringScale = enteringPanel:FindFirstChild("UIScale")
+assert(enteringPanel.Visible, "entrance shows the panel")
+assert(enteringPanel.GroupTransparency == 1, "entrance starts transparent")
+local startScale = enteringScale.Scale
+finishTweens()
+assert(enteringPanel.GroupTransparency == 0, "entrance ends opaque")
+assert(enteringScale.Scale > startScale, "entrance ends at full size")
+-- Saida: Destroy() some com fade antes de desmontar.
+deferTweens = true
+entering:Destroy()
+assert(enteringPanel.Visible, "exit keeps the panel until the fade ends")
+assert(not entering._destroyed, "exit destroys only after the fade")
+finishTweens()
+assert(entering._destroyed, "exit destroys after the fade")
+deferTweens = false
 click(find(win.Instance,"FooterButton_reload"))
 local newUi = instances[#instances]
 assert(newUi and newUi ~= demoUi, "reload loads a fresh library instance")
