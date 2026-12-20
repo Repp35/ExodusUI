@@ -5,28 +5,36 @@
 
 local State = {}
 
-function State.createRegistry()
-  local options = {}
-  local registry = { Options = options }
+local options = {}
 
-  function registry:register(id, handle)
-    if type(id) ~= "string" or id == "" then
-      warn("[ExodusUi] Elemento com estado precisa de um Id (string).")
-      return false
-    end
-    if options[id] ~= nil then
-      warn("[ExodusUi] Id duplicado: " .. id)
-      return false
-    end
-    options[id] = handle
-    return true
+function State.register(id, handle)
+  if type(id) ~= "string" or id == "" then
+    warn("[ExodusUi] Elemento com estado precisa de um Id (string).")
+    return false
   end
-
-  function registry:unregister(id, handle)
-    if id and options[id] == handle then options[id] = nil end
+  if options[id] ~= nil then
+    warn("[ExodusUi] Id duplicado: '" .. id .. "' ja existe em Options. Ignorado.")
+    return false
   end
+  options[id] = handle
+  return true
+end
 
-  return registry
+function State.unregister(id, handle)
+  if handle and options[id] ~= handle then return end
+  options[id] = nil
+end
+
+function State.getOptions()
+  return options
+end
+
+function State.get(id)
+  return options[id]
+end
+
+function State.clear()
+  table.clear(options)
 end
 
 function State.clampNumber(value, min, max, default)
@@ -49,21 +57,6 @@ function State.snapStep(value, step, min)
   end
   local base = min or 0
   return base + math.floor((value - base) / step + 0.5) * step
-end
-
-function State.choices(values)
-  if type(values) ~= "table" then return nil end
-  local available, seen = {}, {}
-  for _, value in ipairs(values) do
-    local kind = type(value)
-    if kind ~= "string" and kind ~= "number" and kind ~= "boolean" then return nil end
-    if kind == "number" and not (math.abs(value) < math.huge) then return nil end
-    if not seen[value] then
-      seen[value] = true
-      available[#available + 1] = value
-    end
-  end
-  return available
 end
 
 -- Modo de input atual ("pointer" | "touch" | "gamepad"), da base.
