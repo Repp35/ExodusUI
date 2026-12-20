@@ -18,7 +18,7 @@ local function own(parent, root, font, animations)
   lifetime:onDestroy(function() root:Destroy() end)
   local function apply(object)
     if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
-      Spec.applyFont(object, font, object.Font == Enum.Font.GothamBold and "strong" or "body")
+      Spec.applyFont(object, font, object.Font == Enum.Font.GothamBold and "strong" or (object.Font == Enum.Font.GothamMedium and "label" or "body"))
     end
   end
   lifetime:connect(root.DescendantAdded, apply)
@@ -45,7 +45,9 @@ local function getOverlayGui(lifetime)
   gui.IgnoreGuiInset = true
   gui.DisplayOrder = 100
   gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-  gui.Parent = parent
+  if not pcall(function() gui.Parent = parent end) then
+    gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+  end
   overlayGui = gui
   if lifetime then
     lifetime:onDestroy(function()
@@ -60,9 +62,10 @@ local function getOverlayGui(lifetime)
   return gui
 end
 
-local notifyRoot = nil
+local roots = {}
 
-local function getNotifyRoot(lifetime)
+local function getNotifyRoot(lifetime, channel)
+  local notifyRoot = roots[channel]
   local gui = getOverlayGui(lifetime)
   if not gui then
     return nil
@@ -84,13 +87,18 @@ local function getNotifyRoot(lifetime)
   layout.VerticalAlignment = Enum.VerticalAlignment.Bottom
   layout.Padding = UDim.new(0, 8)
   layout.Parent = root
-  notifyRoot = root
+  if channel == "toast" then
+    root.Name = "Toasts"
+    root.AnchorPoint = Vector2.new(.5,1)
+    root.Position = UDim2.new(.5,0,1,-16)
+  end
+  roots[channel] = root
   return root
 end
 
 function Overlay.notify(lifetime, config, font)
   config = config or {}
-  local root = getNotifyRoot(lifetime)
+  local root = getNotifyRoot(lifetime,config.Channel == "toast" and "toast" or "corner")
   if not root then
     return nil
   end
@@ -165,7 +173,35 @@ function Overlay.notify(lifetime, config, font)
       card:Destroy()
     end)
   end
+  local motion = Motion.new(lifetime,config.Animations)
+  Theme.blur(card,lifetime)
+  stroke.Color = Color3.new(1,1,1)
+  local gradient = Instance.new("UIGradient")
+  gradient.Color = Theme.borderGradient(theme.Notification,1,true)
+  gradient.Rotation = 20
+  gradient.Parent = stroke
+  titleLabel.Size = UDim2.new(1,config.Icon and -74 or -50,0,18)
+  titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
+  local dismiss = Instance.new("TextButton")
+  dismiss.Name = "Dismiss"
+  dismiss.BackgroundTransparency = 1
+  dismiss.Text = "×"
+  dismiss.TextSize = 20
+  dismiss.TextColor3 = theme.Text
+  dismiss.Size = UDim2.fromOffset(28,28)
+  dismiss.Position = UDim2.new(1,-32,0,3)
+  dismiss.Parent = card
+  Motion.feedback(dismiss,motion,theme)
+  lifetime:connect(dismiss.Activated,close)
   if duration and duration > 0 then
+    local line = Instance.new("Frame")
+    line.Name = "Duration"
+    line.BorderSizePixel = 0
+    line.BackgroundColor3 = theme.ActiveIndicator
+    line.Position = UDim2.new(0,12,1,-5)
+    line.Size = UDim2.new(1,-24,0,2)
+    line.Parent = card
+    if motion.Enabled then motion:to(line,{Size=UDim2.fromOffset(0,2)},duration) end
     local ok = pcall(function()
       lifetime:delay(duration, close)
     end)
@@ -302,6 +338,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     button.Position = UDim2.fromOffset(startX + (index - 1) * (buttonWidth + 8), height-48)
     button.Size = UDim2.fromOffset(buttonWidth, 32)
     button.Parent = box
+    Motion.feedback(button,motion,theme)
     if index == 1 and (previous or input.GamepadEnabled) then service.SelectedObject = button end
     local buttonCorner = Instance.new("UICorner")
     buttonCorner.CornerRadius = UDim.new(0, theme.RadiusTable.Control or 8)

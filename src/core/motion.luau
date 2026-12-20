@@ -61,4 +61,28 @@ function Motion.reveal(motion, container, show)
   motion:to(scale,{Scale=show and 1 or .94},.14,function() container.Visible = show end)
 end
 
+-- Button signals belong to the instance. No global pointer polling.
+function Motion.feedback(button,motion,theme)
+  if not button:IsA("GuiButton") or button:GetAttribute("Feedback") then return end
+  button:SetAttribute("Feedback",true)
+  button.AutoButtonColor = false
+  local edge
+  local function highlight(strength)
+    if not edge then
+      edge = Instance.new("UIStroke")
+      edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+      edge.Transparency = 1
+      edge.Parent = button
+    end
+    motion:to(edge,{Color=strength == 2 and theme.ActiveIndicator or theme.FocusRing,
+      Transparency=strength == 2 and .06 or (strength == 1 and .38 or 1)},.09)
+  end
+  button.MouseEnter:Connect(function() highlight(1) end)
+  button.MouseLeave:Connect(function() highlight(0) end)
+  button.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch or input.KeyCode == Enum.KeyCode.ButtonA then highlight(2) end
+  end)
+  button.InputEnded:Connect(function() highlight(0) end)
+end
+
 return Motion

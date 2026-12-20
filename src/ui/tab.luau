@@ -275,6 +275,7 @@ function Tab.createGroup(ctx, parent, config)
   local collapsed = false
   function groupHandle:SetCollapsed(value)
     collapsed = value == true
+    if title and title:FindFirstChild("Collapse") then title:FindFirstChild("Collapse").Text = collapsed and "+" or "−" end
     Motion.reveal(groupMotion,container,not collapsed)
   end
   function groupHandle:IsCollapsed() return collapsed end
@@ -283,6 +284,10 @@ function Tab.createGroup(ctx, parent, config)
     click.BackgroundTransparency = 1
     click.Text = ""
     click.Size = UDim2.fromScale(1, 1)
+    click.Name = "Collapse"
+    click.TextColor3 = theme.Icon
+    click.TextXAlignment = Enum.TextXAlignment.Right
+    click.Text = config.Collapsed and "+" or "−"
     click.Parent = title
     ctx.lifetime:connect(click.Activated, function() groupHandle:SetCollapsed(not collapsed) end)
     groupHandle:SetCollapsed(config.Collapsed == true)
@@ -314,15 +319,26 @@ function Tab.createSection(ctx, parent, titleText)
   heading.Name = "Heading"
   heading.BackgroundTransparency = 1
   heading.Text = string.upper(titleText or "")
-  heading.TextColor3 = theme.SectionAccent
+  heading.TextColor3 = theme.Text
   heading.TextTransparency = theme.TransparencyTable.SectionText or 0.25
   heading.Font = Enum.Font.GothamBold
   heading.TextSize = Spec.SECTION_TEXT_SIZE
   heading.TextXAlignment = Enum.TextXAlignment.Left
   heading.Size = UDim2.new(1, 0, 0, 16)
   heading.Parent = section
+  local inset = Instance.new("UIPadding")
+  inset.PaddingLeft = UDim.new(0,9)
+  inset.Parent = heading
+  local bar = Instance.new("Frame")
+  bar.Name = "Accent"
+  bar.BorderSizePixel = 0
+  bar.BackgroundColor3 = theme.SectionAccent
+  bar.Position = UDim2.fromOffset(-9,2)
+  bar.Size = UDim2.fromOffset(2,11)
+  bar.Parent = heading
   ctx.paints[1] = function()
-    heading.TextColor3 = Theme.current.SectionAccent
+    heading.TextColor3 = Theme.current.Text
+    bar.BackgroundColor3 = Theme.current.SectionAccent
     heading.TextTransparency = Theme.current.TransparencyTable.SectionText
   end
   local container = makeContainer(section)
@@ -376,6 +392,26 @@ function Tab.create(ctx, pageParent, navButton, config)
   pageLayout.Padding = UDim.new(0, Spec.BLOCK_GAP)
   pageLayout.Parent = page
 
+  local function heading(name,text,order,size,font)
+    local label = Instance.new("TextLabel")
+    label.Name = name
+    label.LayoutOrder = order
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.Font = font
+    label.TextSize = size
+    label.TextColor3 = theme.Text
+    label.Size = UDim2.new(1,0,0,size+4)
+    label.TextWrapped = true
+    label.AutomaticSize = Enum.AutomaticSize.Y
+    label.Parent = page
+    ctx.paints[1] = function() label.TextColor3 = theme.Text end
+    return label
+  end
+  local pageTitle = heading("PageTitle",config.Title or "Tab",-2,17,Enum.Font.GothamBold)
+  if config.Description then
+    heading("PageDescription",config.Description,-1,12,Enum.Font.Gotham).TextTransparency = .27
+  end
   local tab = {}
   tab.Instance = page
   tab.NavButton = navButton
@@ -387,6 +423,7 @@ function Tab.create(ctx, pageParent, navButton, config)
     local window = ctx.window
     local index = table.find(window._tabs, tab)
     if index then table.remove(window._tabs, index) end
+    if not window._destroyed then window:_headers() end
     if window._selectedTab == tab then
       window._selectedTab = nil
       if not window._destroyed then
@@ -410,6 +447,7 @@ function Tab.create(ctx, pageParent, navButton, config)
   end
   function tab:SetTitle(text)
     tab.Title = text or ""
+    pageTitle.Text = tab.Title
     if navButton then
       local label = navButton:FindFirstChild("Title")
       if label then
@@ -432,6 +470,7 @@ function Tab.create(ctx, pageParent, navButton, config)
     local show = visible ~= false
     if navButton then
       navButton.Visible = show
+      ctx.window:_headers()
     end
     if not show then
       page.Visible = false

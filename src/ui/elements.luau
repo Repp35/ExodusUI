@@ -362,7 +362,7 @@ function Elements.addSlider(ctx, parent, id, config)
   rail.Name = "Rail"
   rail.BackgroundColor3 = theme.SliderRail
   rail.BorderSizePixel = 0
-  rail.Position = UDim2.new(0, 12, 0, 34)
+  rail.Position = UDim2.new(0, 12, 0, description and 48 or 36)
   rail.Size = UDim2.new(1, -24, 0, 6)
   rail.Parent = card
   corner(rail, 999)
@@ -410,7 +410,14 @@ function Elements.addSlider(ctx, parent, id, config)
   if type(config.Callback) == "function" then
     handle:OnChanged(config.Callback)
   end
-  bindDrag(ctx, rail, function(fraction)
+  local hit = Instance.new("Frame")
+  hit.Name = "SliderHit"
+  hit.BackgroundTransparency = 1
+  hit.Size = UDim2.new(1,0,0,22)
+  hit.Position = UDim2.fromOffset(0,-8)
+  hit.Active = true
+  hit.Parent = rail
+  bindDrag(ctx, hit, function(fraction)
     if handle._enabled then
       handle:SetValue(rangeMin + fraction * (rangeMax - rangeMin))
     end
@@ -579,6 +586,9 @@ function Elements.addDropdown(ctx, parent, id, config)
   list.BackgroundColor3 = theme.DropdownHolder
   list.BorderSizePixel = 0
   list.Visible = false
+  card.AutomaticSize = Enum.AutomaticSize.None
+  button.Position = UDim2.new(1,-12,0,22)
+  buttonLabel.TextTruncate = Enum.TextTruncate.AtEnd
   list.AutomaticCanvasSize = Enum.AutomaticSize.Y
   list.CanvasSize = UDim2.new()
   list.ScrollBarThickness = Spec.SCROLLBAR
@@ -613,11 +623,24 @@ function Elements.addDropdown(ctx, parent, id, config)
     end
     return tostring(value or "")
   end
+  local opened = false
+  local function expand(show)
+    opened = show
+    local height = math.min(180,#currentValues*30+8)
+    if opened then list.Visible = true end
+    ctx.motion:to(chevronHolder,{Rotation=opened and 180 or 0})
+    ctx.motion:to(card,{Size=UDim2.new(card.Size.X.Scale,card.Size.X.Offset,0,opened and height+52 or 44)})
+    ctx.motion:to(list,{Size=UDim2.new(1,-16,0,opened and height or 0)},.14,function()
+      list.Visible = opened
+    end)
+  end
+  local options = {}
   local listLifetime
   local function rebuildList()
     if listLifetime then listLifetime:destroy() end
     listLifetime = ctx.lifetime:child()
-    list.Size = UDim2.new(1, -16, 0, math.min(180, #currentValues * 30 + 8))
+    table.clear(options)
+    expand(opened)
     local listCtx = table.clone(ctx)
     listCtx.lifetime = listLifetime
     for _, child in ipairs(list:GetChildren()) do
@@ -636,6 +659,7 @@ function Elements.addDropdown(ctx, parent, id, config)
       optionButton.TextSize = 12
       optionButton.TextXAlignment = Enum.TextXAlignment.Left
       optionButton.Size = UDim2.new(1, 0, 0, 28)
+      options[optionButton] = option
       optionButton.Parent = list
       corner(optionButton, 6)
       connectClick(listCtx, optionButton, function()
@@ -663,7 +687,7 @@ function Elements.addDropdown(ctx, parent, id, config)
           handle:SetValue(selected)
         else
           handle:SetValue(option)
-          list.Visible = false
+          expand(false)
         end
       end)
     end
@@ -690,6 +714,11 @@ function Elements.addDropdown(ctx, parent, id, config)
         return false
       end
     end
+    for item, option in pairs(options) do
+      local selected = option == value or (multi and table.find(value,option))
+      item.BackgroundColor3 = selected and theme.DropdownSelected or theme.DropdownOption
+      item.TextColor3 = theme.DropdownOptionText
+    end
     buttonLabel.Text = displayText(value)
     return true, value
   end
@@ -709,6 +738,7 @@ function Elements.addDropdown(ctx, parent, id, config)
       currentValues[#currentValues + 1] = value
     end
     rebuildList()
+    apply(handle.Value)
     if multi then handle:SetValue(handle.Value) end
     if not multi then
       local stillValid = false
@@ -729,7 +759,7 @@ function Elements.addDropdown(ctx, parent, id, config)
   end
   connectClick(ctx, button, function()
     if handle._enabled then
-      list.Visible = not list.Visible
+      expand(not opened)
     end
   end)
   ctx.paints[#ctx.paints + 1] = function()

@@ -89,6 +89,7 @@ function WindowModule.create(lib, config)
   gui.ResetOnSpawn = false
   gui.IgnoreGuiInset = true
   gui.DisplayOrder = 10
+  gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
   local mounted = pcall(function() gui.Parent = parentGui end)
   if not mounted then
     local player = game:GetService("Players").LocalPlayer
@@ -96,6 +97,7 @@ function WindowModule.create(lib, config)
     gui.Parent = player:WaitForChild("PlayerGui")
   end
   lifetime:connect(gui.DescendantAdded, applyFont)
+  lifetime:connect(gui.DescendantAdded,function(object) Motion.feedback(object,motion,theme) end)
 
   local panel = Instance.new("Frame")
   panel.Name = "Panel"
@@ -155,7 +157,7 @@ function WindowModule.create(lib, config)
   titleLabel.TextSize = Spec.TITLE_TEXT_SIZE
   titleLabel.TextXAlignment = Enum.TextXAlignment.Left
   titleLabel.Position = UDim2.fromOffset(48, 8)
-  titleLabel.Size = UDim2.new(1, -60, 0, 20)
+  titleLabel.Size = UDim2.new(1, -176, 0, 20)
   titleLabel.Parent = titleBar
   local subtitleLabel
   if config.SubTitle then
@@ -169,7 +171,7 @@ function WindowModule.create(lib, config)
     subtitleLabel.TextSize = 11
     subtitleLabel.TextXAlignment = Enum.TextXAlignment.Left
     subtitleLabel.Position = UDim2.fromOffset(48, 28)
-    subtitleLabel.Size = UDim2.new(1, -60, 0, 16)
+    subtitleLabel.Size = UDim2.new(1, -176, 0, 16)
     subtitleLabel.Parent = titleBar
   end
 
@@ -186,6 +188,9 @@ function WindowModule.create(lib, config)
   nav.CanvasSize = UDim2.new(0, 0, 0, 0)
   nav.ScrollingDirection = Enum.ScrollingDirection.Y
   nav.Parent = panel
+  local navLimitSize = Instance.new("UISizeConstraint")
+  navLimitSize.MaxSize = Vector2.new(100000,navLimit*(Spec.NAV_BUTTON_H+6)+14)
+  navLimitSize.Parent = nav
   local navLayout = Instance.new("UIListLayout")
   navLayout.SortOrder = Enum.SortOrder.LayoutOrder
   navLayout.Padding = UDim.new(0, 6)
@@ -217,6 +222,7 @@ function WindowModule.create(lib, config)
   footerLayout.FillDirection = Enum.FillDirection.Horizontal
   footerLayout.SortOrder = Enum.SortOrder.LayoutOrder
   footerLayout.Padding = UDim.new(0, 8)
+  footerLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
   footerLayout.VerticalAlignment = Enum.VerticalAlignment.Center
   footerLayout.Parent = footer
   local footerPadding = Instance.new("UIPadding")
@@ -343,13 +349,81 @@ function WindowModule.create(lib, config)
   end
   window._applyTheme = applyTheme
 
+  local divider = Instance.new("Frame")
+  divider.Name = "FooterLine"
+  divider.Position = UDim2.new(0,12,1,-Spec.FOOTER_H)
+  divider.Size = UDim2.new(1,-24,0,1)
+  divider.BackgroundColor3 = theme.Divider
+  divider.BorderSizePixel = 0
+  divider.Parent = panel
+  corner(divider,1)
+  local rail = Instance.new("Frame")
+  rail.Name = "NavSurface"
+  rail.BackgroundColor3 = theme.Surface
+  rail.BackgroundTransparency = .68
+  rail.BorderSizePixel = 0
+  rail.Position = UDim2.fromOffset(5,Spec.TITLE_H+5)
+  rail.Size = UDim2.new(0,tabWidth-10,1,-Spec.TITLE_H-Spec.FOOTER_H-10)
+  rail.ZIndex = 1
+  rail.Parent = panel
+  nav.ZIndex = 2
+  corner(rail,12)
+  local function headerAction(name,image,offset,callback)
+    local action = Instance.new("TextButton")
+    action.Name = name
+    action.Text = ""
+    action.BackgroundColor3 = theme.HeaderButton
+    action.BorderSizePixel = 0
+    action.Position = UDim2.new(1,-42-offset,0,10)
+    action.Size = UDim2.fromOffset(30,30)
+    action.Parent = titleBar
+    corner(action,9)
+    local holder = Instance.new("Frame")
+    holder.BackgroundTransparency = 1
+    holder.Size = UDim2.fromOffset(18,18)
+    holder.Position = UDim2.fromOffset(6,6)
+    holder.Parent = action
+    Assets.createIcon(holder,image)
+    lifetime:connect(action.Activated,callback)
+    window._paints[#window._paints+1] = function() action.BackgroundColor3 = theme.HeaderButton end
+    return action
+  end
+  local minimize = headerAction("Minimize","exodus.minimize",0,function() window:Hide() end)
+  local shortcuts = {}
+  for index,key in ipairs({"Config","Info"}) do
+    local shortcut = headerAction(key,key == "Config" and "exodus.settings" or "exodus.information",index*37,function()
+      for _,tab in ipairs(window._tabs) do
+        if tab.NavButton.Visible and tab.Header == key then
+          tab:Select()
+          tab.Instance.CanvasPosition = Vector2.new(0,0)
+          break
+        end
+      end
+    end)
+    shortcut.Visible = false
+    shortcuts[key] = shortcut
+  end
+  function window:_headers()
+    for key,button in pairs(shortcuts) do
+      button.Visible = false
+      for _,tab in ipairs(window._tabs) do
+        if tab.Header == key and tab.NavButton.Visible then button.Visible = true break end
+      end
+    end
+  end
+  window._paints[#window._paints+1] = function()
+    rail.BackgroundColor3 = theme.Surface
+    divider.BackgroundColor3 = theme.Divider
+  end
+
   -- FooterButtons -------------------------------------------------------
   local function makeFooterButton(buttonConfig)
     buttonConfig = buttonConfig or {}
     local id = buttonConfig.Id or buttonConfig.Title or "button"
     local button = Instance.new("TextButton")
     button.Name = "FooterButton_" .. tostring(id)
-    button.BackgroundColor3 = theme.HeaderButton
+    local token = id == "close" and "CloseButton" or (id == "reload" and "ReloadButton" or "HeaderButton")
+    button.BackgroundColor3 = theme[token]
     button.BackgroundTransparency = theme.TransparencyTable.HeaderButton or 0.3
     button.BorderSizePixel = 0
     button.Text = buttonConfig.Title or tostring(id)
@@ -358,6 +432,7 @@ function WindowModule.create(lib, config)
     button.TextSize = 12
     button.Size = UDim2.new(0, 100, 0, 30)
     button.LayoutOrder = #window._footerButtons + 1
+    button.TextTruncate = Enum.TextTruncate.AtEnd
     button.Parent = footer
     local buttonCtx = Scope.attach(ctx, button)
     local buttonLifetime = buttonCtx.lifetime
@@ -372,7 +447,10 @@ function WindowModule.create(lib, config)
       holder.Size = UDim2.fromOffset(16, 16)
       holder.Parent = button
       Assets.createIcon(holder, buttonConfig.Icon)
-      button.Text = "  " .. button.Text
+      local padding = Instance.new("UIPadding")
+      padding.PaddingLeft = UDim.new(0,22)
+      padding.Parent = button
+      holder.Position = UDim2.new(0,-16,.5,0)
     end
     local footerButton = {}
     footerButton.Id = id
@@ -437,7 +515,7 @@ function WindowModule.create(lib, config)
       local t = Theme.current
       button.BackgroundTransparency = t.TransparencyTable.HeaderButton
       button:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, t.RadiusTable.HeaderButton)
-      button.BackgroundColor3 = t.HeaderButton
+      button.BackgroundColor3 = t[token]
       button.TextColor3 = t.Text
       buttonStroke.Color = Theme.borderColor(t.HeaderButton)
     end
@@ -483,10 +561,11 @@ function WindowModule.create(lib, config)
     overflowMenu.Name = "OverflowMenu"
     overflowMenu.BackgroundColor3 = Theme.current.DropdownHolder
     overflowMenu.BorderSizePixel = 0
-    overflowMenu.AnchorPoint = Vector2.new(0, 1)
-    overflowMenu.Position = UDim2.new(0, 12, 1, -Spec.FOOTER_H - 4)
+    overflowMenu.AnchorPoint = Vector2.new(1, 1)
+    overflowMenu.Position = UDim2.new(1, -12, 1, -Spec.FOOTER_H - 4)
     overflowMenu.AutomaticSize = Enum.AutomaticSize.Y
     overflowMenu.Size = UDim2.new(0, 180, 0, 0)
+    overflowMenu.ZIndex = 8
     overflowMenu.Parent = panel
     local menuCtx = Scope.attach(ctx, overflowMenu)
     local visibleIndex = 0
@@ -537,7 +616,8 @@ function WindowModule.create(lib, config)
     local height = size.Y.Scale * viewport.Y + size.Y.Offset
     targetScale = math.min(1, math.max(0.1, (viewport.X - 24) / math.max(width, 1)),
       math.max(0.1, (viewport.Y - 24) / math.max(height, 1)))
-    scale.Scale = targetScale
+    motion:to(scale,{Scale=targetScale},.1)
+    if window._minimized then panel.Visible = false end
   end
   lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"), fit)
   fit()
@@ -552,29 +632,20 @@ function WindowModule.create(lib, config)
   function window:Hide()
     if window._destroyed then return end
     window._minimized = true
-    panel.Visible = false
+    motion:to(scale,{Scale=targetScale*.94},.13,function()
+      if window._minimized then panel.Visible = false end
+    end)
     reopen.Visible = true
   end
   function window:Toggle()
-    if panel.Visible then
+    if not window._minimized then
       window:Hide()
     else
       window:Show()
     end
   end
 
-  -- Unico FooterButton padrao: `minimize` (removivel/trocavel).
-  -- Sem fechar/reload nativos: o script cria esses botoes via
-  -- AddFooterButton com o proprio callback, se quiser.
-  makeFooterButton({
-    Id = "minimize",
-    Title = "Minimize",
-    Icon = "exodus.minimize",
-    Callback = function()
-      window:Hide()
-    end,
-  })
-  window:_refreshFooter()
+  if panel.Visible then window:Show() else window:Hide() end
 
   lifetime:connect(reopen.Activated, function()
     window:Show()
@@ -662,7 +733,9 @@ function WindowModule.create(lib, config)
     navLabel.Size = UDim2.new(1, -40, 1, 0)
     navLabel.Parent = navButton
     local tab = TabModule.create(ctx, pages, navButton, tabConfig)
+    tab.Header = tabConfig.Header or tab.Title
     window._tabs[#window._tabs + 1] = tab
+    window:_headers()
     tab._paint = function()
       local t = Theme.current
       motion:to(navButton, { BackgroundColor3 = window._selectedTab == tab and t.HeaderButtonActive or t.PageButton })
@@ -688,17 +761,21 @@ function WindowModule.create(lib, config)
     end
     if not tab or not table.find(window._tabs, tab) or not tab.NavButton.Visible then return end
     if window._selectedTab == tab then return end
+    local previous = window._selectedTab
     window._selectedTab = tab
+    tab.Instance.Position = UDim2.fromOffset(0,8)
+    motion:to(tab.Instance,{Position=UDim2.fromOffset(0,0)},.17)
     for _, other in ipairs(window._tabs) do
       other.Instance.Visible = other == tab
-      if other._paint then other._paint() end
+      if other == previous or other == tab then other._paint() end
     end
   end
 
   function window:SetNavLimit(n)
     local number = tonumber(n)
     if number and number > 0 then
-      window._navLimit = math.floor(number)
+      window._navLimit = math.max(1,math.floor(number))
+      navLimitSize.MaxSize = Vector2.new(100000,window._navLimit*(Spec.NAV_BUTTON_H+6)+14)
     end
   end
 
@@ -714,6 +791,7 @@ function WindowModule.create(lib, config)
   end
 
   function window:SetFooterButtons(list)
+    minimize.Visible = false
     for _, footerButton in ipairs(window._footerButtons) do
       footerButton._destroyed = true
       pcall(function()
@@ -737,6 +815,7 @@ function WindowModule.create(lib, config)
   end
 
   function window:RemoveFooterButton(id)
+    if id == "minimize" then minimize.Visible = false end
     local footerButton = window._footerButtonsById[id]
     if footerButton then
       footerButton:Destroy()
