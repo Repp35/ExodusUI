@@ -1,48 +1,57 @@
 local ExodusUi = loadstring(game:HttpGet(
-	"https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"
+    "https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"
 ))()
 
--- Asset branco que pode receber a cor do tema
-ExodusUi:RegisterAsset("logo", "rbxassetid://123456789", { Recolorable = true })
-
 local Window = ExodusUi:CreateWindow({
-	Title = "Exodus",
-	Logo = "logo",
-	Font = Enum.Font.Gotham,
-	Theme = "Exodus",
-	NavLimit = 8,
+    Title = "Exodus",
+    SubTitle = "Preferências",
+    Font = "BuilderSans",
+    Animations = true,
+    AutoScale = true,
 })
 
-local Main = Window:AddTab({ Title = "Main", Icon = "exodus.home" })
-local Combat = Main:AddSection("Combat")
+local Main = Window:AddTab({ Title = "Geral", Icon = "exodus.home" })
+local Search = Main:AddSection("Busca")
+local Controls = Main:AddSection("Preferências")
 
-Combat:AddToggle("AutoFarm", {
-	Title = "Auto Farm",
-	Default = false,
-	Callback = function(on) print("AutoFarm:", on) end,
+Search:AddInput("Search", {
+    Title = "Filtrar",
+    Placeholder = "Título do componente…",
+    Callback = function(query) Controls:SetFilter(query) end,
+})
+Controls:AddCheckbox("Enabled", { Title = "Habilitado", Default = true })
+Controls:AddStepper("Amount", { Title = "Quantidade", Default = 4, Min = 0, Max = 20, Step = 2 })
+Controls:AddSlider("Volume", { Title = "Volume", Default = 60, Min = 0, Max = 100, Suffix = "%" })
+Controls:AddDropdown("Quality", {
+    Title = "Qualidade",
+    Values = { "Baixa", "Média", "Alta" },
+    Default = "Alta",
 })
 
-Combat:AddSlider("WalkSpeed", {
-	Title = "WalkSpeed",
-	Default = 16, Min = 16, Max = 100,
-	Callback = function(v) print("Speed:", v) end,
+local Advanced = Main:AddGroup({ Title = "Avançado", Collapsible = true, Collapsed = true })
+Advanced:AddKeybind("Shortcut", {
+    Title = "Atalho",
+    Default = Enum.KeyCode.F,
+    Mode = "Hold",
+    Callback = function(active) print("Ativo:", active) end,
 })
 
-Combat:AddDropdown("Target", {
-	Title = "Target",
-	Values = { "Nearest", "Lowest HP", "Random" },
-	Default = "Nearest",
-})
+local Settings = Window:AddTab({ Title = "Aparência", Icon = "exodus.settings" })
+local Appearance = Settings:AddSection("Visual")
+Appearance:AddColorpicker("Tint", { Title = "Cor", Default = Color3.fromRGB(143, 113, 247) })
 
-Combat:AddButton({
-	Title = "Reset",
-	Callback = function() print("Reset") end,
+local mini = Window:AddMini("Quick", {
+    Title = "UI",
+    Callback = function() Window:Toggle() end,
 })
+Appearance:AddButton({ Title = "Mostrar mini", Callback = function() mini:Show() end })
 
 Window:AddFooterButton({
-	Title = "Settings",
-	Icon = "exodus.settings",
-	Callback = function() Window:SelectTab(2) end,
+    Id = "settings",
+    Title = "Aparência",
+    Icon = "exodus.settings",
+    Callback = function() Settings:Select() end,
 })
 
-ExodusUi:Notify({ Title = "ExodusUi", Content = "Carregado." })
+ExodusUi.Options.Enabled:OnChanged(function(value) print("Habilitado:", value) end)
+ExodusUi:Notify({ Title = "Exodus", Content = "Preferências disponíveis.", Duration = 4 })

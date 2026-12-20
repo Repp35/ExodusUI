@@ -1,107 +1,146 @@
 # ExodusUi — Exemplos
 
-Exemplo mínimo completo em [`examples/basic.luau`](../examples/basic.luau).
+Exemplo completo em [`examples/basic.luau`](../examples/basic.luau). Demonstração de componentes em [`examples/showcase.luau`](../examples/showcase.luau).
 
 ## Window, Tabs e elementos
 
 ```lua
 local ExodusUi = loadstring(game:HttpGet("https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"))()
-local Window = ExodusUi:CreateWindow({ Title = "Meu Jogo", NavLimit = 8 })
-local Main = Window:AddTab({ Title = "Main", Icon = "exodus.home" })
-local Combat = Main:AddSection("Combat")
-
-local farm = Combat:AddToggle("AutoFarm", {
-    Title = "Auto Farm",
-    Default = false,
-    Callback = function(on) print("AutoFarm:", on) end,
+local Window = ExodusUi:CreateWindow({
+    Title = "Exodus",
+    SubTitle = "Preferências",
+    Font = "BuilderSans",
+    Animations = true,
+    AutoScale = true,
 })
-print(farm:GetValue())       -- false
-farm:SetValue(true)          -- liga e dispara o Callback
-farm:OnChanged(function(on) print("mudou:", on) end)
+local Main = Window:AddTab({ Title = "Geral", Icon = "exodus.home" })
+local Controls = Main:AddSection("Preferências")
+
+Controls:AddCheckbox("Enabled", { Title = "Habilitado", Default = true })
+Controls:AddStepper("Amount", { Title = "Quantidade", Default = 4, Min = 0, Max = 20, Step = 2 })
+Controls:AddSlider("Volume", { Title = "Volume", Default = 60, Min = 0, Max = 100, Suffix = "%" })
+Controls:AddDropdown("Quality", { Title = "Qualidade", Values = { "Baixa", "Média", "Alta" }, Default = "Alta" })
 ```
+
+`Animations = false` aplica os estados sem transições. `AutoScale` ajusta a escala da janela ao viewport.
 
 ## Options
 
 ```lua
--- Ler o estado atual de qualquer elemento, de qualquer lugar:
-local enabled = ExodusUi.Options.AutoFarm:GetValue()
--- Escrever estado (atualiza o elemento na tela e dispara OnChanged):
-ExodusUi.Options.AutoFarm:SetValue(true)
--- Reagir a mudança:
-ExodusUi.Options.AutoFarm:OnChanged(function(on)
-    print("AutoFarm agora:", on)
+local enabled = ExodusUi.Options.Enabled:GetValue()
+ExodusUi.Options.Enabled:OnChanged(function(value)
+    print("Habilitado:", value)
 end)
+ExodusUi.Options.Enabled:SetValue(false)
 ```
+
+Os controles numéricos armazenam o valor limitado ao intervalo e ajustado ao passo. `OnChanged` recebe o valor normalizado quando ele muda; `Input` confirma o texto ao perder o foco.
+
+## Filtro e grupos recolhíveis
+
+```lua
+local Search = Main:AddSection("Busca")
+Search:AddInput("Search", {
+    Title = "Filtrar",
+    Placeholder = "Título do componente…",
+    Callback = function(query) Controls:SetFilter(query) end,
+})
+
+local Advanced = Main:AddGroup({
+    Title = "Avançado",
+    Collapsible = true,
+    Collapsed = true,
+})
+Advanced:AddNumber("Limit", { Title = "Limite", Default = 10, Min = 1, Max = 100 })
+-- Advanced:SetCollapsed(false)
+-- Controls:SetFilter("")
+```
+
+O filtro busca títulos dos elementos diretos. Deixe o campo de busca em outra seção para mantê-lo visível.
+
+## Atalhos
+
+```lua
+local shortcut = Controls:AddKeybind("Shortcut", {
+    Title = "Atalho",
+    Default = Enum.KeyCode.F,
+    Mode = "Hold",
+    Callback = function(active) print("Ativo:", active) end,
+})
+shortcut:OnChanged(function(key) print("Tecla:", key.Name) end)
+```
+
+`Mode = "Hold"` acompanha pressionar e soltar; `"Toggle"` alterna o estado ao pressionar.
 
 ## FooterButtons
 
-Adicione botões com seus próprios callbacks:
+`minimize` é o único botão padrão. Botões de fechar e reload pertencem ao script:
 
 ```lua
 Window:AddFooterButton({
-    Id = "close", Title = "Close", Icon = "exodus.close",
+    Id = "close", Title = "Fechar", Icon = "exodus.close",
     Callback = function() Window:Destroy() end,
 })
 Window:AddFooterButton({
-    Id = "reload", Title = "Reload", Icon = "exodus.settings",
-    Callback = function()
-        -- reload do jogo aqui (recarregar o script do jogo, etc.)
-        print("Reload do jogo")
-    end,
+    Id = "reload", Title = "Recarregar", Icon = "exodus.settings",
+    Callback = function() print("Callback do script") end,
 })
--- Remover: Window:RemoveFooterButton("reload")
--- Trocar todos de uma vez: Window:SetFooterButtons({ {...}, {...} })
+-- Window:RemoveFooterButton("reload")
 ```
 
-Só o `minimize` tem comportamento padrão quando vem sem `Callback`. `close`/`reload` sem `Callback` não fazem nada.
-
-## Mini UI + reabrir o menu
+## Mini UI e reabrir o menu
 
 ```lua
-local mini = Window:AddMini("FarmMini", {
-    Title = "Farm",
-    Icon = "exodus.home",
+local mini = Window:AddMini("Quick", {
+    Title = "UI",
     Size = 48,
-    Callback = function() print("mini clicada") end,
+    Callback = function() Window:Toggle() end,
 })
-mini:Show()   -- minis começam ocultas
-mini:Hide()
-mini:Toggle()
-mini:SetLocked(true)
+Controls:AddButton({ Title = "Mostrar mini", Callback = function() mini:Show() end })
+-- mini:Hide()
+-- mini:SetLocked(true)
 ```
 
-Minimizar a janela (`MinimizeKey`, default `LeftControl`, ou o botão `minimize`) mostra o botão flutuante de reabrir o menu. Apertar a tecla de novo (ou clicar no botão) reabre.
+Minis começam ocultas. `Window:Hide()` e `minimize` exibem o botão de reabertura. Clique nele ou use `MinimizeKey` (padrão `LeftControl`) para reabrir.
 
-## Tema, logo e fonte
+## Tema, assets e fonte
 
 ```lua
 ExodusUi:CreateTheme("Roxo", { Accent = Color3.fromRGB(180, 120, 255) })
 ExodusUi:SetTheme("Roxo")
-
-ExodusUi:RegisterAsset("logo", "rbxassetid://123456789", { Recolorable = true })
-ExodusUi:SetLogo("logo")            -- default das janelas novas
-Window:SetLogo("logo")              -- troca em runtime
-Window:SetFont(Enum.Font.Gotham)    -- fonte inválida cai para Gotham
+Window:SetFont("SourceSans")
+ExodusUi:SetFont("BuilderSans") -- padrão das janelas novas
 ```
+
+Tema controla o visual; fonte e layout são configurados separadamente. Para usar uma imagem branca, registre seu ID válido com `RegisterAsset(nome, imagem, { Recolorable = true })`. Imagens coloridas usam `Recolorable = false`, o padrão.
 
 ## Config salva
 
 ```lua
-ExodusUi:SaveConfig("default")   -- salva Options em ExodusUi/default.json
-ExodusUi:LoadConfig("default")   -- carrega e aplica; sem arquivo, não faz nada
-ExodusUi:SetConfigFolder("MeuJogo")
+ExodusUi:SetConfigFolder("MeuProjeto")
+local saved = ExodusUi:SaveConfig("preferences")
+local count = ExodusUi:LoadConfig("preferences")
 ```
+
+A config reúne os valores de `Options`, incluindo cores e teclas. O ambiente precisa oferecer suporte a arquivos.
 
 ## Notify e Dialog
 
 ```lua
-ExodusUi:Notify({ Title = "Pronto", Content = "Carregado.", Duration = 5 })
+local notification = ExodusUi:Notify({
+    Title = "Exodus",
+    Content = "Preferências disponíveis.",
+    Duration = 5,
+    Animations = true,
+})
+-- notification.Close()
+
 local dialog = Window:Dialog({
     Title = "Confirmar",
-    Content = "Resetar as configurações?",
+    Content = "Aplicar os valores padrão?",
     Buttons = {
-        { Title = "Sim", Callback = function() print("reset") end },
-        { Title = "Não" },
+        { Title = "Aplicar", Callback = function() ExodusUi.Options.Amount:SetValue(4) end },
+        { Title = "Cancelar" },
     },
 })
 -- dialog:Close()
@@ -110,14 +149,13 @@ local dialog = Window:Dialog({
 ## Addon opcional (native)
 
 ```lua
--- O addon vive em src/addons/native.luau (carregue como ModuleScript):
 local Native = require(script.Parent.src.addons.native)
 local ability = Native.createAbilityButton(parent, {
-    Title = "Auto Click",
+    Title = "Ação",
     State = "off",
     Callback = function(on) print(on) end,
 })
 local lock = Native.createMouseLock({ Key = Enum.KeyCode.F })
 ```
 
-O addon não faz parte de `dist/main.luau`.
+O addon é carregado como ModuleScript e não faz parte de `dist/main.luau`.

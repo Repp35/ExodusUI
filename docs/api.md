@@ -17,7 +17,7 @@ ExodusUi:SetAsset(name, image, opts)      -- troca asset já registrado
 ExodusUi:GetAsset(name)           -- -> { Image, Recolorable }
 ExodusUi:SetLogo(image)           -- logo default de janelas novas
 ExodusUi:SetFont(font)            -- fonte default de janelas novas
-ExodusUi:Notify({ Title, Content, Duration = 5, Icon })
+ExodusUi:Notify({ Title, Content, Duration = 5, Icon, Animations = true })
 ExodusUi:SaveConfig(name)         -- salva Options em <Folder>/<name>.json
 ExodusUi:LoadConfig(name)         -- carrega e aplica; sem arquivo, não faz nada
 ExodusUi:SetConfigFolder(folder)  -- default "ExodusUi"
@@ -32,7 +32,7 @@ ExodusUi:CreateWindow({
     SubTitle = nil,
     Logo = nil,                   -- asset registrado ou rbxassetid://...
     Font = Enum.Font.Gotham,      -- default; inválido -> Gotham
-    Theme = "Exodus",             -- default; só 1 tema vem na v1
+    Theme = "Exodus",             -- tema padrão
     Size = UDim2.fromOffset(580, 460),
     TabWidth = 160,
     NavLimit = 8,                 -- botões visíveis na nav; resto rola
@@ -48,7 +48,7 @@ ExodusUi:CreateWindow({
 Window:AddTab({ Title, Icon, Description }) -- -> Tab (botão da nav + página)
 Window:SelectTab(tab | index)
 Window:SetNavLimit(n)
-Window:AddFooterButton({ Title, Icon, Callback }) -- -> FooterButton
+Window:AddFooterButton({ Id, Title, Icon, Callback }) -- -> FooterButton
 Window:SetFooterButtons({ {...}, {...} })         -- substitui todos os de baixo
 Window:RemoveFooterButton(id)
 Window:SetLogo(image)
@@ -76,6 +76,8 @@ Window:AddFooterButton({
 
 Apenas `minimize` possui callback padrão. Outros botões precisam de um `Callback`.
 
+Os handles de FooterButton oferecem `SetTitle(t)`, `SetIcon(icon)`, `SetVisible(b)`, `SetEnabled(b)` e `Destroy()`.
+
 ### Instância e estado
 
 Um novo load destrói a instância anterior, incluindo janelas, minis, notificações, conexões e `Options`. `Destroy()` também limpa o registro global.
@@ -86,19 +88,22 @@ Acesse elementos com estado por `ExodusUi.Options[Id]` ou pelo handle retornado 
 
 ```lua
 Tab:AddSection(title)             -- -> Section
-Tab:AddGroup({ Title, Collapsible = false, Collapsed = false })           -- -> Group (mesmos Add* da Section)
+Tab:AddGroup({ Title, Collapsible = false, Collapsed = false }) -- -> Group
 Tab:Select()
 Tab:SetTitle(t) / Tab:SetIcon(icon) / Tab:SetVisible(b)
 Tab:Destroy()
 
-Section:AddCheckbox(id,  { Title, Description, Default = false, Callback })
-Section:AddStepper(id,   { Title, Default = 0, Min, Max, Step = 1, Callback })
 Section:AddToggle(id, config)     -- e todos os Add* abaixo
 Section:AddRow()                  -- -> Row; elementos dentro ficam lado a lado
 Section:SetTitle(t) / Section:Destroy()
 Section:SetFilter(query)          -- filtra títulos dos elementos diretos; "" restaura
 Section:SetCollapsed(b) / Section:IsCollapsed() -- também em Group
+Group:SetFilter(query) / Row:SetFilter(query)
 ```
+
+`SetFilter(query)` busca trechos do título sem diferenciar maiúsculas e minúsculas, nos elementos diretos do container. Uma string vazia restaura a visibilidade registrada antes da filtragem.
+
+`Tab:AddGroup({ Collapsible = true })` permite recolher o conteúdo ao clicar no título. `Collapsed = true` define o estado inicial nesse modo; `SetCollapsed` permite controlar o conteúdo por script.
 
 ## Elementos
 
@@ -129,9 +134,9 @@ Section:AddAlert({ Title, Content, Type = "info" })        -- "info" | "warn" | 
 Section:AddDivider()
 ```
 
-Config salva também preserva `Color3` e teclas (`Enum.KeyCode`); arquivos antigos com valores simples continuam aceitos.
+Config salva valores simples, seleções múltiplas, cores (`Color3`) e teclas (`Enum.KeyCode`). Sem suporte a arquivos, `SaveConfig` retorna `false` e `LoadConfig` retorna `0`.
 
-Extras por tipo: `Dropdown:SetValues(values)`; `Keybind:GetState()`; `Colorpicker:SetTransparency(t)`; `Slider:SetRange(min, max)`.
+Extras por tipo: `Dropdown:SetValues(values)`; `Keybind:GetState()`; `Colorpicker:SetTransparency(t)` / `GetTransparency()`; `Slider:SetRange(min, max)`.
 
 ## Mini (floating, fora da janela principal)
 
@@ -139,7 +144,7 @@ Extras por tipo: `Dropdown:SetValues(values)`; `Keybind:GetState()`; `Colorpicke
 Window:AddMini(id, {
     Title, Icon,
     Size = 48,
-    Shape = "circle",             -- só "circle" na v1
+    Shape = "circle",             -- formato circular
     Transparency = 0,
     Movable = true,
     Locked = false,
@@ -147,7 +152,7 @@ Window:AddMini(id, {
 })
 Mini:Show() / Mini:Hide() / Mini:Toggle()
 Mini:SetPosition(udim2) / Mini:SetSize(n) / Mini:SetTransparency(n)
-Mini:SetLocked(b) / Mini:Destroy()
+Mini:SetLocked(b) / Mini:IsLocked() / Mini:Destroy()
 ```
 
 Minis começam ocultas. Use `Show()` ou `Toggle()` para exibi-las.
@@ -159,9 +164,10 @@ Minis começam ocultas. Use `Show()` ou `Toggle()` para exibi-las.
 ## Dialog / Notify
 
 ```lua
-ExodusUi:Notify({ Title, Content, Duration = 5, Icon })
+ExodusUi:Notify({ Title, Content, Duration = 5, Icon, Animations = true })
 Window:Dialog({ Title, Content, Buttons = { { Title, Callback } } })
 Dialog:Close()
+Notification.Close()              -- handle retornado por Notify
 ```
 
 ## Tema e assets
@@ -173,6 +179,10 @@ ExodusUi:CreateTheme("MeuTema", {
 })
 ```
 
-O tema padrão é `Exodus`. Chaves desconhecidas são ignoradas.
+O tema padrão é `Exodus`. Chaves desconhecidas e valores de tipo incompatível são ignorados. Tema controla apenas cores, transparência, blur, contornos e raios; estrutura, tamanho, fonte e lógica são independentes.
+
+`Background` define a cor do painel; `Surface`, as superfícies; `Accent`, os destaques dos controles. Tokens específicos, como `Panel` ou `SliderFill`, têm prioridade quando fornecidos junto dos tokens semânticos.
+
+Fontes aceitas: `Enum.Font`, `Font` e nomes `"Gotham"`, `"BuilderSans"`, `"Montserrat"` ou `"SourceSans"`. `CreateWindow({ Font })` define a fonte da janela, `Window:SetFont(font)` aplica a seus textos e controles, e `ExodusUi:SetFont(font)` define o padrão para janelas novas.
 
 Asset é registrado com `Recolorable` (default `false`). Só asset branco e marcado `Recolorable = true` recebe a cor do tema (`ImageColor3 = Theme.AccentLight`, azul-claro quase branco), aplicada no apply do tema. `Icon` aceita nome de asset registrado (`"exodus.home"`) ou `rbxassetid://...`. Assets embutidos: `exodus.logo`, `exodus.close`, `exodus.check`, `exodus.information`, `exodus.home`, `exodus.settings`, `exodus.chevron`, `exodus.minimize`.
