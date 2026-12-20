@@ -1,5 +1,14 @@
--- LocalScript em StarterPlayerScripts.
-local ExodusUi = require(game:GetService("ReplicatedStorage").ExodusUi.init).new()
+-- LocalScript em examples, com dist/main como ModuleScript, ou loadstring.
+local function loadLibrary()
+  if script and script.Parent and script.Parent.Parent and script.Parent.Parent:FindFirstChild("dist") then
+    return require(script.Parent.Parent.dist.main)
+  end
+  return loadstring(game:HttpGet(
+    "https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"
+  ))()
+end
+
+local ExodusUi = loadLibrary().new()
 
 local Window = ExodusUi:CreateWindow({
     Title = "Exodus",

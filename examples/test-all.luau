@@ -1,5 +1,16 @@
--- LocalScript em StarterPlayerScripts. Instale a biblioteca em ReplicatedStorage.ExodusUi.
-local ExodusUi = require(game:GetService("ReplicatedStorage").ExodusUi.init)
+-- LocalScript em examples, com dist/main como ModuleScript, ou loadstring.
+-- loadLibrary executa a library do zero: o Reiniciar usa ela para o
+-- reload de verdade (destroi a instancia e carrega outra).
+local function loadLibrary()
+  if script and script.Parent and script.Parent.Parent and script.Parent.Parent:FindFirstChild("dist") then
+    return require(script.Parent.Parent.dist.main)
+  end
+  return loadstring(game:HttpGet(
+    "https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"
+  ))()
+end
+
+local ExodusUi = loadLibrary()
 local runtime = ExodusUi.new()
 
 local profiles = {}
