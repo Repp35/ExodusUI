@@ -115,7 +115,7 @@ function WindowModule.create(lib, config)
   panel.ZIndex = Spec.LAYER.Panel
   panel.Parent = gui
   corner(panel, theme.RadiusTable.Panel or Spec.RADIUS.panel)
-  local panelStroke = stroke(panel)
+  local panelStroke = Motion.outline(panel, Motion.outerColor(theme.Panel), true)
   if config.Acrylic ~= false then
     Theme.blur(panel, lifetime)
   end
@@ -301,7 +301,7 @@ function WindowModule.create(lib, config)
   end
   applyLauncherContent()
   corner(reopen, launcherShape == "square" and (Spec.RADIUS.miniSquare or 12) or (theme.RadiusTable.Pill or 999))
-  local reopenStroke = stroke(reopen)
+  local reopenStroke = Motion.outline(reopen, Motion.outerColor(theme.FloatingButton), true)
   -- Pressao do launcher: so a escala (PressScale). A transparencia e
   -- do estado aberto/fechado, nao da pressao — senao a pressao brigava
   -- com o estado e o launcher ficava preso meio transparente.
@@ -429,7 +429,7 @@ function WindowModule.create(lib, config)
       local asset = object:GetAttribute("ExodusAsset")
       if asset then Assets.applyRecolor(object, asset) end
     end
-    panelStroke.Color = t.Outline
+    panelStroke.Color = Motion.outerColor(t.Panel)
     titleBar.BackgroundColor3 = t.TitleBar
     titleBarStroke.Color = t.TitleBarLine
     titleLabel.TextColor3 = Spec.textColor(titleLabel, t.Text)
@@ -440,7 +440,7 @@ function WindowModule.create(lib, config)
     nav.ScrollBarImageColor3 = t.Scrollbar
     reopen.BackgroundColor3 = t.FloatingButton
     reopen.TextColor3 = Spec.textColor(reopen, t.Text)
-    reopenStroke.Color = t.Outline
+    reopenStroke.Color = Motion.outerColor(t.FloatingButton)
     for _, paint in pairs(window._paints) do
       pcall(paint)
     end
@@ -878,10 +878,14 @@ function WindowModule.create(lib, config)
     window:Fit()
   end
   lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"), function() fit() clampPanelPosition(true) end)
-  local function presentFloating(open)
-    Motion.reveal(motion, launcher, true, nil, Motion.Curve.Enter, Motion.Duration.MiniReveal,
+  local function presentLauncher(open)
+    local duration = open and launcher.Visible and Motion.Duration.LauncherOpen or Motion.Duration.MiniReveal
+    Motion.reveal(motion, launcher, true, nil, Motion.Curve.Enter, duration,
       open and 0.5 or 1, open and Spec.LAUNCHER_OPEN_SCALE or 1)
     reopen.Interactable = true
+  end
+  local function presentFloating(open, launcherPrepared)
+    if not launcherPrepared then presentLauncher(open) end
     for _, mini in pairs(window.Minis) do
       if not mini.Instance.Visible then mini:_present() end
     end
@@ -901,13 +905,15 @@ function WindowModule.create(lib, config)
     end
     window._intro = initial and motion.Enabled and duration > 0
     panel.Interactable = not window._intro
+    local launcherPrepared = launcher.Visible
+    if launcherPrepared then presentLauncher(true) end
     motion:fade(panel, true, duration, {
       intro = window._intro, step = panelScale,
       easing = initial and Motion.Curve.Smooth or Motion.Curve.Enter,
       done = function()
         window._intro = false
         panel.Interactable = true
-        presentFloating(true)
+        presentFloating(true, launcherPrepared)
       end,
     })
   end

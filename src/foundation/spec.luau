@@ -74,6 +74,8 @@ Spec.LOCKED_BADGE_TRANSPARENCY = 0.5
 -- Tokens de expansao e contorno, usados por filho, grupo, secao, dropdown
 -- e reveal: um so lugar para mudar, sem caçar numero solto no codigo.
 Spec.OUTLINE_TRANSPARENCY = 0.46
+Spec.OUTER_OUTLINE_THICKNESS = 2
+Spec.OUTER_OUTLINE_TRANSPARENCY = 0.18
 Spec.OUTLINE_TRANSPARENCY_LOCKED = 0.75
 Spec.REVEAL_SCALE = 0.92
 Spec.CHEVRON_SIZE = 16

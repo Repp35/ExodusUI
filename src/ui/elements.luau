@@ -1022,18 +1022,20 @@ function Elements.addRate(ctx, parent, id, config)
   grid.SortOrder = Enum.SortOrder.LayoutOrder
   grid.CellPadding = UDim2.fromOffset(Spec.RATE_STAR_GAP, Spec.RATE_STAR_GAP)
   grid.Parent = row
-  local filled = Assets.resolveImage("exodus.catalog.star") or ""
-  local outline = Assets.resolveImage("exodus.catalog.star-outline") or ""
+  local filled = Assets.resolveImage("exodus.rating-fill") or ""
+  local outline = Assets.resolveImage("exodus.rating-outline") or ""
   local stars = {}
   local handle
   local function apply(value)
     local number = State.clampNumber(value, 0, max, 0)
     for index, star in ipairs(stars) do
       local active = index <= number
-      star.ImageColor3 = currentTheme().Text
+      ctx.motion:to(star, {
+        ImageColor3 = active and currentTheme().Accent or currentTheme().TextMuted,
+      }, Motion.Duration.Control, nil, Motion.Curve.Enter)
       ctx.motion:to(star:FindFirstChild("Fill"), {
         ImageColor3 = currentTheme().Accent, ImageTransparency = active and 0 or 1,
-      })
+      }, Motion.Duration.Control, nil, Motion.Curve.Enter)
     end
     return true, number
   end
@@ -1059,7 +1061,7 @@ function Elements.addRate(ctx, parent, id, config)
     fill.ScaleType = Enum.ScaleType.Fit
     fill.AnchorPoint = Vector2.new(0.5, 0.5)
     fill.Position = UDim2.fromScale(0.5, 0.5)
-    fill.Size = UDim2.fromScale(0.93, 0.93)
+    fill.Size = UDim2.fromScale(1, 1)
     fill.Parent = star
     star.Parent = row
     stars[index] = star

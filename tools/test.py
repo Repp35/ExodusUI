@@ -29,8 +29,8 @@ assert len(entries) == len(dict(entries)), "Duplicate asset ID"
 files = {file for _, file in entries}
 assert files == {p.name for p in catalog.glob("*.png")}, "Catalog and PNGs differ"
 for file in re.findall(r'Image = "([^"]+\.png)"', assets):
-    assert file == "ghost-logo.png" or file in files, file
-for path in [ROOT / "assets/ghost-logo.png", *catalog.glob("*.png")]:
+    assert (ROOT / "assets" / file).is_file() or file in files, file
+for path in [*(ROOT / "assets").glob("*.png"), *catalog.glob("*.png")]:
     assert path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), path
 bundle, _, _ = build.build()
 assert bundle == (ROOT / "dist/main.luau").read_text(), "Rebuild dist"

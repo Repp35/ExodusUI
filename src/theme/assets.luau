@@ -30,6 +30,8 @@ local registry = {
   ["exodus.adjust"] = { Image = "sliders-horizontal.png", Recolorable = true, Builtin = true },
   ["exodus.globe"] = { Image = "web.png", Recolorable = true, Builtin = true },
   ["exodus.overflow"] = { Image = "ellipsis.png", Recolorable = true, Builtin = true },
+  ["exodus.rating-outline"] = { Image = "rating-star-outline.png", Recolorable = true, Builtin = true, Local = true },
+  ["exodus.rating-fill"] = { Image = "rating-star-fill.png", Recolorable = true, Builtin = true, Local = true },
   ["exodus.resize"] = { Image = "move-diagonal-2.png", Recolorable = true, Builtin = true },
 }
 
@@ -302,6 +304,7 @@ function Assets.resolveImage(icon)
   if entry then
     if not entry.Builtin then return entry.Image end
     if icon == "exodus.logo" then return Icons.resolveLogo() end
+    if entry.Local then return Icons.resolveBuiltin(entry.Image) end
     return Icons.resolveCatalog(entry.Image)
   end
   local item = CATALOG_BY_ID[icon]

@@ -9,7 +9,7 @@ local Motion = {
   Duration = {
     Intro = 0.4, Surface = 0.2, Expand = 0.2, MiniReveal = 0.18,
     Control = 0.14, Feedback = 0.1, Press = 0.09, Release = 0.14,
-    OutlineIn = 0.20, OutlineOut = 0.32,
+    OutlineIn = 0.20, OutlineOut = 0.32, LauncherOpen = 0.055,
   },
   Curve = {
     Responsive = { Style = Enum.EasingStyle.Cubic, Direction = Enum.EasingDirection.Out },
@@ -246,7 +246,7 @@ function Motion.text(motion, label, value, restingTransparency)
   motion:to(label, { TextTransparency = restingTransparency }, Motion.Duration.Control, nil, Motion.Curve.Enter)
 end
 
-function Motion.outline(surface, color)
+function Motion.outline(surface, color, exterior)
   local edge = surface:FindFirstChildOfClass("UIStroke")
   if not edge then
     edge = Instance.new("UIStroke")
@@ -254,10 +254,24 @@ function Motion.outline(surface, color)
     edge.Thickness = 1
     edge.Parent = surface
   end
-  edge:SetAttribute("ExodusOutlineRest", Spec.OUTLINE_TRANSPARENCY)
+  if exterior then
+    edge.Thickness = Spec.OUTER_OUTLINE_THICKNESS
+    edge:SetAttribute("ExodusOuterOutline", true)
+  end
+  local rest = edge:GetAttribute("ExodusOuterOutline") and Spec.OUTER_OUTLINE_TRANSPARENCY or Spec.OUTLINE_TRANSPARENCY
+  edge:SetAttribute("ExodusOutlineRest", rest)
   edge.Color = color or Theme.current.Outline
-  edge.Transparency = Spec.OUTLINE_TRANSPARENCY
+  edge.Transparency = rest
   return edge
+end
+
+-- Um contorno externo precisa se destacar do preenchimento e do jogo.
+function Motion.outerColor(background)
+  local hue, saturation, brightness = background:ToHSV()
+  if brightness > 0.88 and saturation < 0.14 then
+    return Color3.fromHSV(hue, saturation, 0.45)
+  end
+  return Color3.fromHSV(hue, saturation * 0.60, brightness + (1 - brightness) * 0.65)
 end
 
 -- Mantém o matiz da própria superfície, sem misturar o contorno com branco.
@@ -364,10 +378,13 @@ function Motion.feedback(button, motion, theme)
     local level = pressed and 2 or ((hovered or focused) and 1 or 0)
     local entering = level > feedbackLevel
     feedbackLevel = level
-    local background = surface.BackgroundColor3 or theme.Outline
+    local background = surface:GetAttribute("ExodusOutlineSource") or surface.BackgroundColor3 or theme.Outline
+    local rest = edge:GetAttribute("ExodusOutlineRest") or Spec.OUTLINE_TRANSPARENCY
+    local outer = edge:GetAttribute("ExodusOuterOutline") == true
+    local base = outer and Motion.outerColor(background) or theme.Outline
     motion:to(edge, {
-      Color = level > 0 and feedbackColor(background, level == 2) or theme.Outline,
-      Transparency = level == 2 and 0.17 or (level == 1 and 0.28 or Spec.OUTLINE_TRANSPARENCY),
+      Color = level > 0 and feedbackColor(outer and base or background, level == 2) or base,
+      Transparency = level == 2 and (outer and 0.08 or 0.17) or (level == 1 and (outer and 0.12 or 0.28) or rest),
     }, entering and Motion.Duration.OutlineIn or Motion.Duration.OutlineOut, nil,
       entering and Motion.Curve.Enter or Motion.Curve.Smooth)
   end

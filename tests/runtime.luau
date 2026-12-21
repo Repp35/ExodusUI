@@ -982,6 +982,7 @@ assert(r4reopen:FindFirstChild("Letter").Text == "R", "launcher shows first lett
 -- Launcher permanece visivel com o hub aberto, menor e transparente.
 r4win:Show()
 assert(r4launcher.Visible and r4reopen:FindFirstChild("Letter").TextTransparency == 0.5, "launcher transparent when hub open")
+assert(r4reopen:FindFirstChildOfClass("UIStroke").Thickness == 2 and r4win.Instance:FindFirstChildOfClass("UIStroke").Thickness == 2, "outer borders are thicker")
 r4win:Hide()
 assert(r4launcher.Visible and r4reopen:FindFirstChild("Letter").TextTransparency == 0, "launcher back to normal when hub closed")
 r4reopen.Activated:Fire()

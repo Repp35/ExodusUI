@@ -39,6 +39,10 @@ function Icons.resolveLogo()
   return loadPng("ghost-logo.png", "ui_logo_ghost_1.png")
 end
 
+function Icons.resolveBuiltin(file)
+  return loadPng(file, "ui_builtin_1_" .. file)
+end
+
 function Icons.resolveCatalog(file)
   return loadPng("catalog/" .. file, "ui_catalog_1_" .. file)
 end

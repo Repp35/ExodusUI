@@ -66,7 +66,7 @@ function Mini.create(ctx, id, config)
   root.Visible = false
   root.ZIndex = Spec.LAYER.Mini
   local corner = Controls.corner(root, theme.RadiusTable.MiniPanel)
-  Motion.outline(root, theme.Outline)
+  Motion.outline(root, Motion.outerColor(theme.MiniPanel), true)
   root.Parent = ctx.gui
   local scope = Scope.attach(ctx, root)
   local life = scope.lifetime
@@ -161,7 +161,12 @@ function Mini.create(ctx, id, config)
     root:SetAttribute("NoOutline", invisible)
     local edgeTransparency = invisible and 1 or Spec.OUTLINE_TRANSPARENCY
     local rootEdge = root:FindFirstChildOfClass("UIStroke")
-    if rootEdge then rootEdge.Transparency = edgeTransparency end
+    local outlineSource = panel and theme.MiniPanel or tint
+    root:SetAttribute("ExodusOutlineSource", outlineSource)
+    if rootEdge then
+      rootEdge.Transparency = invisible and 1 or Spec.OUTER_OUTLINE_TRANSPARENCY
+      motion:to(rootEdge, {Color=Motion.outerColor(outlineSource)})
+    end
     local buttonEdge = button:FindFirstChildOfClass("UIStroke")
     if buttonEdge then buttonEdge.Transparency = edgeTransparency end
     if header then
