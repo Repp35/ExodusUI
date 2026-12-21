@@ -29,8 +29,8 @@ local function corner(parent, radius)
   return c
 end
 
-local function stroke(parent, color)
-  return Motion.outline(parent, color or Theme.current.Outline)
+local function stroke(parent)
+  return Motion.outline(parent)
 end
 
 function WindowModule.create(lib, config)
@@ -115,7 +115,7 @@ function WindowModule.create(lib, config)
   panel.ZIndex = Spec.LAYER.Panel
   panel.Parent = gui
   corner(panel, theme.RadiusTable.Panel or Spec.RADIUS.panel)
-  local panelStroke = Motion.outline(panel, Motion.outerColor(theme.Panel), true)
+  Motion.outline(panel, true)
   if config.Acrylic ~= false then
     Theme.blur(panel, lifetime)
   end
@@ -132,7 +132,7 @@ function WindowModule.create(lib, config)
   titleBar.Size = UDim2.new(1, -2 * topBarInset, 0, Spec.TITLE_H)
   titleBar.Parent = panel
   corner(titleBar, theme.RadiusTable.TitleBar or Spec.RADIUS.titleBar)
-  local titleBarStroke = stroke(titleBar, theme.TitleBarLine)
+  stroke(titleBar)
   local logoHolder = Instance.new("Frame")
   logoHolder.Name = "LogoHolder"
   logoHolder.BackgroundTransparency = 1
@@ -301,7 +301,7 @@ function WindowModule.create(lib, config)
   end
   applyLauncherContent()
   corner(reopen, launcherShape == "square" and (Spec.RADIUS.miniSquare or 12) or (theme.RadiusTable.Pill or 999))
-  local reopenStroke = Motion.outline(reopen, Motion.outerColor(theme.FloatingButton), true)
+  Motion.outline(reopen, true)
   -- Pressao do launcher: so a escala (PressScale). A transparencia e
   -- do estado aberto/fechado, nao da pressao — senao a pressao brigava
   -- com o estado e o launcher ficava preso meio transparente.
@@ -434,7 +434,6 @@ function WindowModule.create(lib, config)
         if obj:IsA("GuiObject") then capture("BackgroundColor3") end
         if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then capture("TextColor3") end
         if obj:IsA("ImageLabel") or obj:IsA("ImageButton") then capture("ImageColor3") end
-        if obj:IsA("UIStroke") then capture("Color") end
       end
     end
     local t = Theme.current
@@ -451,9 +450,8 @@ function WindowModule.create(lib, config)
       local asset = object:GetAttribute("ExodusAsset")
       if asset then Assets.applyRecolor(object, asset) end
     end
-    panelStroke.Color = Motion.outerColor(t.Panel)
+
     titleBar.BackgroundColor3 = t.TitleBar
-    titleBarStroke.Color = t.TitleBarLine
     titleLabel.TextColor3 = Spec.textColor(titleLabel, t.Text)
     if subtitleLabel then
       subtitleLabel.TextColor3 = Spec.textColor(subtitleLabel, t.TextMuted)
@@ -462,7 +460,7 @@ function WindowModule.create(lib, config)
     nav.ScrollBarImageColor3 = t.Scrollbar
     reopen.BackgroundColor3 = t.FloatingButton
     reopen.TextColor3 = Spec.textColor(reopen, t.Text)
-    reopenStroke.Color = Motion.outerColor(t.FloatingButton)
+
     for _, paint in pairs(window._paints) do
       pcall(paint)
     end
@@ -557,8 +555,7 @@ function WindowModule.create(lib, config)
     action.LayoutOrder = order
     action.Size = UDim2.fromOffset(Spec.HEADER_ACTION, Spec.HEADER_ACTION)
     action.Parent = actionsBar
-    local edge = stroke(action,theme.Outline)
-    edge.Transparency = Spec.OUTLINE_TRANSPARENCY
+    stroke(action)
     corner(action, theme.RadiusTable.HeaderButton)
     local holder = Instance.new("Frame")
     holder.BackgroundTransparency = 1
@@ -569,7 +566,6 @@ function WindowModule.create(lib, config)
     lifetime:connect(action.Activated, function() activateBar(action, motion, callback) end)
     window._paints[#window._paints+1] = function()
       action.BackgroundColor3 = theme.HeaderButton
-      edge.Color = theme.Outline
     end
     return action
   end
@@ -655,7 +651,7 @@ function WindowModule.create(lib, config)
     local buttonCtx = Scope.attach(ctx, button)
     local buttonLifetime = buttonCtx.lifetime
     corner(button, theme.RadiusTable.HeaderButton or Spec.RADIUS.headerButton)
-    local buttonStroke = stroke(button)
+    stroke(button)
     local padding = Instance.new("UIPadding")
     padding.Parent = button
     local footerButton = {}
@@ -731,7 +727,6 @@ function WindowModule.create(lib, config)
       button:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, t.RadiusTable.HeaderButton)
       button.BackgroundColor3 = t[token]
       button.TextColor3 = Spec.textColor(button, t.Text)
-      buttonStroke.Color = t.Outline
     end
     window._footerButtons[#window._footerButtons + 1] = footerButton
     window._footerButtonsById[id] = footerButton
@@ -1334,7 +1329,7 @@ function WindowModule.create(lib, config)
     navButton.Size = UDim2.new(1, 0, 0, Spec.NAV_BUTTON_H)
     navButton.Parent = nav
     corner(navButton, theme.RadiusTable.TitleBar or Spec.RADIUS.titleBar)
-    local navButtonStroke = stroke(navButton)
+    stroke(navButton)
     local navLabel = Instance.new("TextLabel")
     navLabel.Name = "Title"
     navLabel.BackgroundTransparency = 1
@@ -1362,7 +1357,7 @@ function WindowModule.create(lib, config)
       local t = Theme.current
       motion:to(navButton, { BackgroundColor3 = window._selectedTab == tab and t.HeaderButtonActive or t.PageButton })
       navLabel.TextColor3 = Spec.textColor(navLabel, window._selectedTab == tab and t.Name == "Light" and Color3.new(1,1,1) or t.Text)
-      navButtonStroke.Color = t.Outline
+
       local navCorner = navButton:FindFirstChildOfClass("UICorner")
       if navCorner then navCorner.CornerRadius = UDim.new(0, t.RadiusTable.TitleBar or Spec.RADIUS.titleBar) end
     end

@@ -103,9 +103,10 @@ function Instance.new(class)
           end
         end
       else
+        local old = self._props[key]
         self._props[key]=value
-        if self.ClassName=="NumberValue" and key=="Value" and self._signals.Value then
-          self._signals.Value:Fire()
+        if old ~= value and (key=="BackgroundColor3" or (self.ClassName=="NumberValue" and key=="Value")) and self._signals[key] then
+          self._signals[key]:Fire()
         end
       end
     end,
@@ -133,7 +134,14 @@ end
 function methods:FindFirstChildOfClass(class)
   for _,child in ipairs(self._children) do if child.ClassName==class then return child end end
 end
-function methods:SetAttribute(k,v) self._attributes[k]=v end
+function methods:SetAttribute(k,v)
+  local old = self._attributes[k]
+  self._attributes[k]=v
+  if old ~= v and self._signals["attribute:"..k] then self._signals["attribute:"..k]:Fire() end
+end
+function methods:GetAttributeChangedSignal(k)
+  return self:GetPropertyChangedSignal("attribute:"..k)
+end
 function methods:GetAttribute(k) return self._attributes[k] end
 function methods:GetPropertyChangedSignal(name)
   if not self._signals[name] then self._signals[name]=signal() end
@@ -563,31 +571,31 @@ assert(cardBorder.Transparency == restingCardBorder, "press on the switch leaves
 assert(card.BackgroundColor3 == cardColor and card.BackgroundTransparency == cardOpacity)
 clickArea.InputEnded:Fire(press)
 assert(border.Transparency == resting)
--- A cor de feedback acompanha a superfície real, sem tingir o fundo.
+-- O mesmo contorno adaptativo é usado em repouso, hover e clique.
+-- A interação altera somente a opacidade, sem saturar a superfície.
 local originalTrackColor = track.BackgroundColor3
 for _, tint in ipairs({Color3.fromRGB(140,45,50), Color3.fromRGB(45,125,65), Color3.fromRGB(65,45,140)}) do
   track.BackgroundColor3 = tint
-  clickArea.InputBegan:Fire(press)
   local h,s,v = tint:ToHSV()
   local edgeH,edgeS,edgeV = border.Color:ToHSV()
-  assert(math.abs(edgeH-h) < 1e-6 and edgeS > s and edgeV > v, "press preserves hue and lifts saturation and brightness")
-  assert(track.BackgroundColor3 == tint, "press leaves the surface color untouched")
+  assert(math.abs(edgeH-h) < 1e-6 and edgeS <= s and edgeV > v and edgeV - v <= 0.301,
+    "dark colors receive a limited lighter outline without saturation boost")
+  local base = border.Color:ToHex()
+  clickArea.InputBegan:Fire(press)
+  assert(border.Color:ToHex() == base and border.Transparency < resting and track.BackgroundColor3 == tint)
   clickArea.InputEnded:Fire(press)
-  assert(border.Color == demoUi:GetTheme().Outline and border.Transparency == resting, "press restores the resting outline")
+  assert(border.Color:ToHex() == base and border.Transparency == resting, "press restores resting opacity")
 end
 for _, tint in ipairs({Color3.fromRGB(245,215,120), Color3.fromRGB(135,240,170), Color3.fromRGB(240,170,230)}) do
   track.BackgroundColor3 = tint
-  clickArea.InputBegan:Fire(press)
   local h,s,v = tint:ToHSV()
   local edgeH,edgeS,edgeV = border.Color:ToHSV()
-  assert(math.abs(edgeH-h) < 1e-6 and edgeS > s and edgeV < v, "bright components get a darker same-hue outline")
-  clickArea.InputEnded:Fire(press)
+  assert(math.abs(edgeH-h) < 1e-6 and edgeS <= s + 1e-6 and edgeV < v and v - edgeV <= 0.301,
+    "bright components receive a limited darker outline")
 end
 track.BackgroundColor3 = Color3.fromRGB(255,255,255)
-clickArea.InputBegan:Fire(press)
 local _, neutralS, neutralV = border.Color:ToHSV()
-assert(neutralS == 0 and neutralV < 1, "white surfaces retain a visible neutral outline")
-clickArea.InputEnded:Fire(press)
+assert(neutralS == 0 and neutralV == 0.7, "white surfaces retain a modest neutral outline")
 track.BackgroundColor3 = originalTrackColor
 -- Clique no FUNDO do card: alterna o toggle e clareia o contorno do card.
 local background = control("AutoFarm", "Background")
@@ -972,7 +980,7 @@ local actionTween
 for tween in pairs(pendingTweens) do
   if tween._object == minimizeButton:FindFirstChildOfClass("UIStroke") then actionTween = tween end
 end
-assert(actionTween and actionTween._info[1] == 0.12 and actionTween._properties.Transparency == 0.17)
+assert(actionTween and actionTween._info[1] == 0.12 and actionTween._properties.Transparency == 0.24)
 assert(win.Instance.Visible, "hide completes with fade")
 win:Show()
 finishTweens()
@@ -1107,7 +1115,7 @@ assert(r4reopen:FindFirstChild("Letter").Text == "R", "launcher shows first lett
 -- Launcher permanece visivel com o hub aberto, menor e transparente.
 r4win:Show()
 assert(r4launcher.Visible and r4reopen:FindFirstChild("Letter").TextTransparency == 0.5, "launcher transparent when hub open")
-assert(r4reopen:FindFirstChildOfClass("UIStroke").Thickness == 2 and r4win.Instance:FindFirstChildOfClass("UIStroke").Thickness == 2, "outer borders are thicker")
+assert(r4reopen:FindFirstChildOfClass("UIStroke").Thickness == 1.4 and r4win.Instance:FindFirstChildOfClass("UIStroke").Thickness == 1.4, "outer borders are thicker")
 r4win:Hide()
 assert(r4launcher.Visible and r4reopen:FindFirstChild("Letter").TextTransparency == 0, "launcher back to normal when hub closed")
 r4reopen.Activated:Fire()
@@ -1119,6 +1127,15 @@ local r4section = r4tab:AddSection("Minis")
 -- Forma circulo: tamanho x tamanho, raio redondo.
 local circleMini = r4win:AddMini("Circle", { Title = "C", Shape = "circle", Size = 56 })
 assert(circleMini.Instance.Size.X.Offset == 56 and circleMini.Instance.Size.Y.Offset == 56, "circle mini is square")
+do
+  local outer = circleMini.Instance:FindFirstChildOfClass("UIStroke")
+  local inner = r4win.Instance:FindFirstChild("TitleBar"):FindFirstChildOfClass("UIStroke")
+  local menuEdge = r4win.Instance:FindFirstChildOfClass("UIStroke")
+  circleMini:SetColor(r4win.Instance.BackgroundColor3)
+  r4win.Instance:FindFirstChild("TitleBar").BackgroundColor3 = r4win.Instance.BackgroundColor3
+  assert(outer.Color:ToHex() == inner.Color:ToHex() and menuEdge.Color:ToHex() == inner.Color:ToHex())
+  assert(outer.Thickness == 1.4 and inner.Thickness == 1 and outer.Transparency == inner.Transparency)
+end
 -- Fade da mini: com tween adiado, Show/Hide nao aplicam na hora.
 deferTweens = true
 circleMini:Show()

@@ -95,9 +95,9 @@ function Navigation.attach(window, ctx)
           Navigation.scrollTo(ctx, tab.Instance, node)
           local edge = node:FindFirstChildOfClass("UIStroke")
           if edge then
-            local base = edge.Color
-            edge.Color = ctx.lib:GetTheme().Accent
-            ctx.motion:to(edge, { Color = base }, Motion.Duration.MiniReveal)
+            local base = edge.Transparency
+            edge.Transparency = Spec.OUTLINE_PRESS_TRANSPARENCY
+            ctx.motion:to(edge, { Transparency = base }, Motion.Duration.MiniReveal)
           end
         end)
       end

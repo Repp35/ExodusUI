@@ -31,8 +31,8 @@ local function corner(parent, radius)
   return c
 end
 
-local function stroke(parent, color)
-  return Motion.outline(parent, color or Theme.current.Outline)
+local function stroke(parent)
+  return Motion.outline(parent)
 end
 
 -- Card base de um elemento: titulo + descricao opcional.
@@ -99,7 +99,6 @@ local function makeCard(ctx, parent, config)
         -- o estado; o atributo "Locked" e setado por handle:SetLocked.
         -- Cartao combinado nao tem contorno proprio (o do wrapper
         -- cobre): nao mexer na transparencia dele aqui.
-        cardStroke.Color = t.Outline
         if not card:GetAttribute("CombinedCard") then
           cardStroke.Transparency = card:GetAttribute("Locked") == true and Spec.OUTLINE_TRANSPARENCY_LOCKED or Spec.OUTLINE_TRANSPARENCY
         end
@@ -237,7 +236,7 @@ local function newHandle(ctx, id, kind, initial, apply, root, titleLabel)
       -- dentro do cartao combinado nao tem contorno — o contorno do
       -- pai ja cobre. Antes o selo de cadeado desenhava um contorno
       -- em volta do filho bloqueado (print 01).
-      if not ctx.noCardOutline then Motion.outline(badge, Theme.current.Outline) end
+      if not ctx.noCardOutline then Motion.outline(badge) end
       local lockIcon = Instance.new("Frame")
       lockIcon.Name = "LockIcon"
       lockIcon.BackgroundTransparency = 1
@@ -257,7 +256,6 @@ local function newHandle(ctx, id, kind, initial, apply, root, titleLabel)
     root:SetAttribute("Locked", handle._locked)
     local function dimEdge(edge)
       if not edge then return end
-      edge.Color = currentTheme().Outline
       edge.Transparency = handle._locked and Spec.OUTLINE_TRANSPARENCY_LOCKED or Spec.OUTLINE_TRANSPARENCY
     end
     local combined = root:GetAttribute("CombinedCard") == true
@@ -364,7 +362,7 @@ function Elements.addToggle(ctx, parent, id, config)
   track.Size = UDim2.fromOffset(Spec.TOGGLE_TRACK_W, Spec.TOGGLE_TRACK_H)
   track.Parent = card
   corner(track, Spec.RADIUS.pill)
-  local trackStroke = stroke(track)
+  stroke(track)
   local thumb = Instance.new("Frame")
   thumb.Name = "Thumb"
   thumb.BackgroundColor3 = theme.ToggleThumb
@@ -411,7 +409,6 @@ function Elements.addToggle(ctx, parent, id, config)
     end
   end)
   ctx.paints[#ctx.paints + 1] = function()
-    trackStroke.Color = currentTheme().Outline
     thumb.BackgroundColor3 = currentTheme().ToggleThumb
   end
   return handle

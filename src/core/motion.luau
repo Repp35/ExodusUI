@@ -251,73 +251,27 @@ function Motion.text(motion, label, value, restingTransparency)
   motion:to(label, { TextTransparency = restingTransparency }, Motion.Duration.Control, nil, Motion.Curve.Enter)
 end
 
-function Motion.outline(surface, color, exterior)
+function Motion.outline(surface, exterior)
   local edge = surface:FindFirstChildOfClass("UIStroke")
   if not edge then
     edge = Instance.new("UIStroke")
     edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    edge.Thickness = 1
     edge.Parent = surface
+    local function refresh()
+      if edge.Parent ~= surface then return end
+      local background = surface:GetAttribute("ExodusOutlineSource") or surface.BackgroundColor3 or Theme.current.Surface
+      edge.Color = Theme.borderColor(background)
+    end
+    -- Segue inclusive mudanças de cor animadas e controles coloridos.
+    -- O próprio GuiObject possui essas conexões e as libera ao destruir.
+    surface:GetPropertyChangedSignal("BackgroundColor3"):Connect(refresh)
+    surface:GetAttributeChangedSignal("ExodusOutlineSource"):Connect(refresh)
+    refresh()
   end
-  if exterior then
-    edge.Thickness = Spec.OUTER_OUTLINE_THICKNESS
-    edge:SetAttribute("ExodusOuterOutline", true)
-  end
-  local rest = edge:GetAttribute("ExodusOuterOutline") and Spec.OUTER_OUTLINE_TRANSPARENCY or Spec.OUTLINE_TRANSPARENCY
-  edge:SetAttribute("ExodusOutlineRest", rest)
-  edge.Color = color or Theme.current.Outline
-  edge.Transparency = rest
+  if exterior then edge:SetAttribute("ExodusOuterOutline", true) end
+  edge.Thickness = edge:GetAttribute("ExodusOuterOutline") and Spec.OUTER_OUTLINE_THICKNESS or Spec.OUTLINE_THICKNESS
+  edge.Transparency = Spec.OUTLINE_TRANSPARENCY
   return edge
-end
-
--- Contraste pela luminância perceptual (sRGB), não pelo valor HSV:
--- amarelo e azul igualmente saturados têm luminosidades muito diferentes.
-local function linear(channel)
-  return channel <= 0.04045 and channel / 12.92 or ((channel + 0.055) / 1.055)^2.4
-end
-
-local function luminance(color)
-  return 0.2126 * linear(color.R) + 0.7152 * linear(color.G) + 0.0722 * linear(color.B)
-end
-
-local function contrastColor(background, ratio, boost)
-  local hue, saturation = background:ToHSV()
-  saturation += math.min(saturation * boost, (1 - saturation) * 0.3)
-  local light = luminance(background)
-  -- Escolhe o lado com maior espaço de contraste e mantém o matiz.
-  local target = light <= 0.179
-    and math.min(1, (light + 0.05) * ratio - 0.05)
-    or math.max(0, (light + 0.05) / ratio - 0.05)
-  local brightest = Color3.fromHSV(hue, saturation, 1)
-  local capacity = luminance(brightest)
-  if capacity < target then
-    if (capacity + 0.05) / (light + 0.05) >= math.max(1.35, ratio * 0.72) then
-      return brightest
-    end
-    -- Uma cor já no máximo de brilho pode precisar de menos saturação
-    -- para que o contorno realmente fique mais claro.
-    local low, high = 0, saturation
-    for _ = 1, 10 do
-      local mid = (low + high) / 2
-      if luminance(Color3.fromHSV(hue, mid, 1)) >= target then low = mid else high = mid end
-    end
-    return Color3.fromHSV(hue, low, 1)
-  end
-  local low, high = 0, 1
-  for _ = 1, 10 do
-    local mid = (low + high) / 2
-    if luminance(Color3.fromHSV(hue, saturation, mid)) < target then low = mid else high = mid end
-  end
-  return Color3.fromHSV(hue, saturation, (low + high) / 2)
-end
-
-function Motion.outerColor(background)
-  return contrastColor(background, 3.7, 0.12)
-end
-
-local function feedbackColor(background, pressed, outer)
-  local ratio = outer and (pressed and 4.5 or 4.1) or (pressed and 2.3 or 1.85)
-  return contrastColor(background, ratio, pressed and 0.18 or 0.12)
 end
 
 -- Ações que trocam a superfície precisam mostrar o contorno antes de agir.
@@ -325,7 +279,7 @@ function Motion.barAction(motion, button, done)
   local edge = button:FindFirstChildOfClass("UIStroke")
   if not edge then done() return end
   button:SetAttribute("ExodusActionPending", true)
-  motion:to(edge, { Color = feedbackColor(button.BackgroundColor3, true, false), Transparency = 0.17 },
+  motion:to(edge, { Transparency = Spec.OUTLINE_PRESS_TRANSPARENCY },
     Motion.Duration.BarAction, done, Motion.Curve.Enter)
 end
 
@@ -333,8 +287,7 @@ function Motion.resetBarAction(motion, button)
   button:SetAttribute("ExodusActionPending", nil)
   local edge = button:FindFirstChildOfClass("UIStroke")
   if edge then
-    motion:to(edge, {Color = Theme.current.Outline,
-      Transparency = edge:GetAttribute("ExodusOutlineRest") or Spec.OUTLINE_TRANSPARENCY},
+    motion:to(edge, {Transparency = Spec.OUTLINE_TRANSPARENCY},
       Motion.Duration.OutlineOut, nil, Motion.Curve.Smooth)
   end
 end
@@ -349,7 +302,7 @@ function Motion.feedback(button, motion, theme)
   -- volta de um componente. Quem precisa clarear outra superficie usa
   -- FeedbackSurface ("Parent"/"Card"); quem nao precisa usa "None".
   if not button:GetAttribute("FeedbackSurface") and (button.BackgroundTransparency or 1) < 1 then
-    Motion.outline(button, theme.Outline)
+    Motion.outline(button)
   end
   local hovered, focused, pressed = false, false, nil
   local feedbackLevel = 0
@@ -426,18 +379,14 @@ function Motion.feedback(button, motion, theme)
     -- em volta dele no hover/clique (o contorno ficaria em volta do
     -- texto, nao de um componente).
     if not target and (button.BackgroundTransparency or 1) == 1 then return end
-    local edge = surface:FindFirstChildOfClass("UIStroke") or Motion.outline(surface, theme.Outline)
+    local edge = surface:FindFirstChildOfClass("UIStroke") or Motion.outline(surface)
     if surface:GetAttribute("Blocked") and button.Name ~= "Expand" then return end
     local level = pressed and 2 or ((hovered or focused) and 1 or 0)
     local entering = level > feedbackLevel
     feedbackLevel = level
-    local background = surface:GetAttribute("ExodusOutlineSource") or surface.BackgroundColor3 or theme.Outline
-    local rest = edge:GetAttribute("ExodusOutlineRest") or Spec.OUTLINE_TRANSPARENCY
-    local outer = edge:GetAttribute("ExodusOuterOutline") == true
-    local base = outer and Motion.outerColor(background) or theme.Outline
     motion:to(edge, {
-      Color = level > 0 and feedbackColor(background, level == 2, outer) or base,
-      Transparency = level == 2 and (outer and 0.08 or 0.17) or (level == 1 and (outer and 0.12 or 0.28) or rest),
+      Transparency = level == 2 and Spec.OUTLINE_PRESS_TRANSPARENCY
+        or (level == 1 and Spec.OUTLINE_HOVER_TRANSPARENCY or Spec.OUTLINE_TRANSPARENCY),
     }, entering and Motion.Duration.OutlineIn or Motion.Duration.OutlineOut, nil,
       entering and Motion.Curve.Enter or Motion.Curve.Smooth)
   end

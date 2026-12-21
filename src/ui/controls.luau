@@ -60,7 +60,7 @@ function Controls.slider(parent, life, motion, spec)
   rail.Size = spec.Size
   rail.BackgroundColor3 = theme.SliderRail
   Controls.corner(rail, theme.RadiusTable.Pill)
-  local outline = Motion.outline(rail)
+  Motion.outline(rail)
   rail.Parent = parent
 
   local fill = Instance.new("Frame")
@@ -133,7 +133,6 @@ function Controls.slider(parent, life, motion, spec)
     rail.BackgroundColor3 = theme.SliderRail
     fill.BackgroundColor3 = theme.SliderFill
     thumb.BackgroundColor3 = theme.SliderThumb
-    outline.Color = theme.Outline
   end
   return slider
 end

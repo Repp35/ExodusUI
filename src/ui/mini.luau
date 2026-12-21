@@ -66,7 +66,7 @@ function Mini.create(ctx, id, config)
   root.Visible = false
   root.ZIndex = Spec.LAYER.Mini
   local corner = Controls.corner(root, theme.RadiusTable.MiniPanel)
-  Motion.outline(root, Motion.outerColor(theme.MiniPanel), true)
+  Motion.outline(root, true)
   root.Parent = ctx.gui
   local scope = Scope.attach(ctx, root)
   local life = scope.lifetime
@@ -103,12 +103,17 @@ function Mini.create(ctx, id, config)
   button.Position = panel and UDim2.new(0, Spec.MINI_BUTTON_SIDE_PAD, Spec.MINI_HEADER_H, Spec.MINI_BUTTON_TOP_PAD) or UDim2.fromOffset(0, 0)
   local buttonCorner = Controls.corner(button, theme.RadiusTable.Control)
   if panel then
-    Motion.outline(button, theme.Outline)
+    Motion.outline(button)
   else
     -- A raiz já cobre toda a superfície do botão.
     button:SetAttribute("FeedbackSurface", "Parent")
   end
   button.Parent = root
+  if not panel then
+    life:connect(button:GetPropertyChangedSignal("BackgroundColor3"), function()
+      root:SetAttribute("ExodusOutlineSource", button.BackgroundColor3)
+    end)
+  end
   local textSize = Instance.new("UITextSizeConstraint")
   textSize.MaxTextSize = panel and Spec.MINI_TEXT_MAX_PANEL or Spec.MINI_TEXT_MAX
   textSize.MinTextSize = Spec.MINI_TEXT_MIN
@@ -171,12 +176,10 @@ function Mini.create(ctx, id, config)
     button:SetAttribute("NoOutline", invisible)
     local edgeTransparency = invisible and 1 or Spec.OUTLINE_TRANSPARENCY
     local rootEdge = root:FindFirstChildOfClass("UIStroke")
-    local outlineSource = panel and theme.MiniPanel or tint
-    root:SetAttribute("ExodusOutlineSource", outlineSource)
+    if panel then root:SetAttribute("ExodusOutlineSource", theme.MiniPanel) end
     if rootEdge then
       rootEdge.Enabled = not invisible
-      rootEdge.Transparency = invisible and 1 or Spec.OUTER_OUTLINE_TRANSPARENCY
-      motion:to(rootEdge, {Color=Motion.outerColor(outlineSource)})
+      rootEdge.Transparency = invisible and 1 or Spec.OUTLINE_TRANSPARENCY
     end
     local buttonEdge = button:FindFirstChildOfClass("UIStroke")
     if buttonEdge then

@@ -138,11 +138,7 @@ function Overlay.notify(lifetime, config, font)
   local corner = Instance.new("UICorner")
   corner.CornerRadius = UDim.new(0, theme.RadiusTable.Notification or Spec.RADIUS.panel)
   corner.Parent = card
-  local stroke = Instance.new("UIStroke")
-  stroke.Color = Theme.borderColor(theme.Notification)
-  stroke.Thickness = 1
-  stroke.Transparency = Spec.OUTLINE_TRANSPARENCY
-  stroke.Parent = card
+  Motion.outline(card, true)
   local titleLabel = Instance.new("TextLabel")
   titleLabel.Name = "Title"
   titleLabel.BackgroundTransparency = 1
@@ -205,12 +201,10 @@ function Overlay.notify(lifetime, config, font)
     Motion.reveal(motion, card, false, function() lifetime:destroy() end)
   end
   Theme.blur(card,lifetime)
-  stroke.Color = Color3.new(1,1,1)
-  local gradient = Instance.new("UIGradient")
-  gradient.Color = ColorSequence.new(theme.Outline, Theme.borderColor(theme.Notification, true))
-  gradient.Rotation = 20
+  -- Os tipos continuam identificados pela cor do título, sem uma
+  -- segunda regra de contorno.
   local tint = ({success=theme.Success, warning=theme.Warning, error=theme.Error, info=theme.Accent})[config.Type]
-  if tint then stroke.Color = tint gradient:Destroy() else gradient.Parent = stroke end
+  if tint and not config.TitleColor and not config.TextColor then titleLabel.TextColor3 = tint end
   titleLabel.Size = UDim2.new(1, config.Icon and -(Spec.INSET + Spec.ICON + Spec.CARD_GAP + Spec.NOTIFY_TITLE_RIGHT) or -(Spec.INSET + Spec.NOTIFY_TITLE_RIGHT), 0, Spec.CARD_TITLE_H)
   titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
   local dismiss = Instance.new("TextButton")
@@ -335,7 +329,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   local corner = Instance.new("UICorner")
   corner.CornerRadius = UDim.new(0, theme.RadiusTable.Card or Spec.RADIUS.card)
   corner.Parent = box
-  Motion.outline(box, theme.Outline)
+  Motion.outline(box, true)
   local titleLabel = Instance.new("TextLabel")
   titleLabel.Name = "Title"
   titleLabel.BackgroundTransparency = 1
@@ -504,7 +498,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     local radius = Instance.new("UICorner")
     radius.CornerRadius = UDim.new(0, theme.RadiusTable.Control)
     radius.Parent = button
-    Motion.outline(button, theme.Outline)
+    Motion.outline(button)
     if hasIcon then
       local holder = Instance.new("Frame")
       holder.Name = "Icon"

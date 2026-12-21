@@ -22,8 +22,8 @@ local function corner(parent, radius)
   return c
 end
 
-local function stroke(parent, color)
-  return Motion.outline(parent, color or Theme.current.Outline)
+local function stroke(parent)
+  return Motion.outline(parent)
 end
 
 -- O espaço entre blocos faz parte da altura animada. Todos os tipos
@@ -157,7 +157,7 @@ local function makeAdder(ctx, parent)
     pair.Size = inRow and UDim2.new(0.5, -Spec.ROW_CARD_INSET, 0, 0) or UDim2.new(1, 0, 0, 0)
     pair.Parent = parent
     corner(pair, Theme.current.RadiusTable.Card or 10)
-    local edge = stroke(pair)
+    stroke(pair)
     local function slot(anchorX, offsetX)
       local frame = Instance.new("Frame")
       frame.Name = "Slot"
@@ -176,7 +176,6 @@ local function makeAdder(ctx, parent)
     local right = makeAdder(slotCtx, slot(0.5, Spec.CARD_GAP / 2))
     local pairScope = Scope.attach(ctx, pair)
     pairScope.paints[1] = function()
-      edge.Color = Theme.current.Outline
       pair.BackgroundColor3 = Theme.current.Element
     end
     local pairLayout = Instance.new("UIListLayout")
@@ -305,7 +304,6 @@ local function makeAdder(ctx, parent)
             wrapper.BackgroundColor3 = Theme.current.Element
             wrapper.BackgroundTransparency = Theme.current.TransparencyTable.Element
             if edge then
-              edge.Color = Theme.current.Outline
               edge.Transparency = locked and Spec.OUTLINE_TRANSPARENCY_LOCKED or Spec.OUTLINE_TRANSPARENCY
             end
             card.BackgroundTransparency = 1
@@ -452,10 +450,9 @@ function Tab.createGroup(ctx, parent, config)
   ctx = Scope.attach(ctx, group)
   Layout.stack(group, 0, Spec.GAP, Spec.GAP)
   corner(group, theme.RadiusTable.Card or 10)
-  local groupStroke = stroke(group)
+  stroke(group)
   ctx.paints[1] = function()
     group.BackgroundColor3 = Theme.current.Surface
-    groupStroke.Color = Theme.current.Outline
   end
   -- Titulo do Group colapsavel: fica num Header de EXPAND_HITBOX (40)
   -- de altura, com o chevron no mesmo controlador do filho

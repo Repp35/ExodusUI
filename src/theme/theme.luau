@@ -286,30 +286,23 @@ function Theme.listThemes()
   return names
 end
 
-function Theme.borderColor(background, outer, strength)
-  local outline = Theme.current.OutlineTable or Exodus.OutlineTable
-  local hue, saturation, value = background:ToHSV()
-  if saturation < 0.1 then
-    hue, saturation = outline.HueFallback, outline.SaturationFallback
+-- Contorno único: inverte a direção da luminância perceptual e limita
+-- a variação de cada canal a 30%. Não aumenta a saturação do matiz.
+function Theme.borderColor(background)
+  local function linear(channel)
+    return channel <= 0.04045 and channel / 12.92 or ((channel + 0.055) / 1.055)^2.4
   end
-  saturation = math.clamp(saturation * outline.SaturationScale, outline.SaturationMin, outline.SaturationMax)
-  local factor, minDifference = outline.LightFactor, outline.MinDifference
-  if outer then
-    factor, minDifference = outline.OuterLightFactor, outline.OuterMinDifference
-  end
-  if strength == 1 then
-    factor, minDifference = outline.HoverFactor, outline.HoverMinDifference
-  elseif strength and strength > 1 then
-    factor, minDifference = outline.PressFactor, outline.PressMinDifference
-  end
-  local dark = value / factor
-  local brightness
-  if value - dark >= minDifference then
-    brightness = dark
-  else
-    brightness = math.min(outline.MaxBrightness, math.max(value * factor, value + minDifference))
-  end
-  return Color3.fromHSV(hue, saturation, brightness)
+  local light = 0.2126 * linear(background.R) + 0.7152 * linear(background.G) + 0.0722 * linear(background.B)
+  -- Transição contínua perto do ponto de inversão, para que uma cor
+  -- animada de escura a clara não provoque um salto no contorno.
+  local blend = math.clamp((light - 0.14) / 0.08, 0, 1)
+  local target = 1 - blend * blend * (3 - 2 * blend)
+  local amount = 0.30
+  return Color3.new(
+    background.R + (target - background.R) * amount,
+    background.G + (target - background.G) * amount,
+    background.B + (target - background.B) * amount
+  )
 end
 
 local blurUnsupported = false

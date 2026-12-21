@@ -26,7 +26,7 @@ function Picker.open(ctx, handle, title)
     local motion = Motion.new(life, ctx.animations)
     local preview = field("Frame", "Preview", Spec.PICKER_PAD + Spec.PICKER_SV_SIZE + Spec.PICKER_GAP, Spec.PICKER_SV_Y, Spec.PICKER_SIDE_W, Spec.PICKER_PREVIEW_H)
     Controls.corner(preview, theme.RadiusTable.Control)
-    Motion.outline(preview, theme.Outline)
+    Motion.outline(preview)
     local hex = field("TextBox", "Hex", Spec.PICKER_PAD + Spec.PICKER_SV_SIZE + Spec.PICKER_GAP, Spec.PICKER_SV_Y + Spec.PICKER_PREVIEW_H + Spec.CARD_GAP, Spec.PICKER_SIDE_W, Spec.PICKER_HEX_H)
     Controls.field(hex)
     local function caption(name, x, y, width)
@@ -67,7 +67,7 @@ function Picker.open(ctx, handle, title)
       return ColorSequence.new(keys)
     end
     Controls.corner(sv, theme.RadiusTable.Control)
-    Motion.outline(sv, theme.Outline)
+    Motion.outline(sv)
     local function gradient(parent,rotation,colors,fade)
       local g = Instance.new("UIGradient")
       g.Rotation = rotation
@@ -120,7 +120,7 @@ function Picker.open(ctx, handle, title)
       mark.Size = UDim2.fromOffset(w,height)
       mark.AnchorPoint = Vector2.new(.5,.5)
       mark.BackgroundColor3 = theme.ColorCursor
-      mark.BorderColor3 = theme.Panel
+      mark.BorderSizePixel = 0
       mark.Parent = parent
       return mark
     end
