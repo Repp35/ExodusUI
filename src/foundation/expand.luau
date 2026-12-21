@@ -13,31 +13,23 @@ function Expand.setExpanded(motion, clip, show, chevron, initial)
   if chevron then
     motion:to(chevron, {Rotation = show and Spec.CHEVRON_ROTATION_OPEN or 0}, duration, nil, easing, direction)
   end
-  local wasAuto = clip.AutomaticSize == Enum.AutomaticSize.Y
-  local visible = clip.Visible
-  local current = 0
-  if visible and not initial then
-    current = wasAuto and Layout.height(clip) or clip.Size.Y.Offset
+  local body = clip:FindFirstChildOfClass("Frame")
+  if clip.AutomaticSize == Enum.AutomaticSize.Y then
+    clip.Size = UDim2.new(1, 0, 0, clip.Visible and Layout.height(body) or 0)
   end
   clip.AutomaticSize = Enum.AutomaticSize.None
-  clip.Size = UDim2.new(1, 0, 0, current)
   clip.Interactable = show
-  local body = clip:FindFirstChildOfClass("Frame")
-  local goal = {}
-  if clip:IsA("CanvasGroup") then
-    if not visible then clip.GroupTransparency = 1 end
-    goal.GroupTransparency = show and 0 or 1
-  end
-  if show then clip.Visible = true end
-  goal.Size = UDim2.new(1, 0, 0, show and not initial and Layout.height(body) or 0)
-  motion:to(clip, goal, duration, function()
-    if show then
-      clip.AutomaticSize = Enum.AutomaticSize.Y
-      clip.Size = UDim2.new(1, 0, 0, 0)
-    else
-      clip.Visible = false
-    end
-  end, easing, direction)
+  motion:fade(clip, show, duration, {
+    step = function(alpha)
+      clip.Size = UDim2.new(1, 0, 0, math.round(Layout.height(body) * alpha))
+    end,
+    done = function()
+      if show then
+        clip.AutomaticSize = Enum.AutomaticSize.Y
+        clip.Size = UDim2.new(1, 0, 0, 0)
+      end
+    end,
+  })
 end
 
 -- Botão do chevron com a hitbox padrão (EXPAND_HITBOX x EXPAND_HITBOX):

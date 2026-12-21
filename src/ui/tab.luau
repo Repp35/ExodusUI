@@ -29,7 +29,7 @@ end
 -- O espaço entre blocos faz parte da altura animada. Todos os tipos
 -- de filho recebem o mesmo recuo, inclusive quando há vários no cartão.
 local function makeContainer(ctx, parent, inset)
-  local clip = Instance.new(ctx.animations and "CanvasGroup" or "Frame")
+  local clip = Instance.new("Frame")
   clip.Name = "Container"
   clip.LayoutOrder = 1
   clip.BackgroundTransparency = 1

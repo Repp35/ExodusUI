@@ -57,7 +57,7 @@ function Mini.create(ctx, id, config)
   end
   if bound then value = bound.Value end
 
-  local root = Instance.new("CanvasGroup")
+  local root = Instance.new("Frame")
   root.Name = "Mini_" .. tostring(id)
   root.BackgroundColor3 = theme.MiniPanel
   root.BorderSizePixel = 0
@@ -70,10 +70,6 @@ function Mini.create(ctx, id, config)
   root.Parent = ctx.gui
   local scope = Scope.attach(ctx, root)
   local life = scope.lifetime
-  -- UMA instancia de Motion para a mini inteira: pressao e reveal
-  -- animam o mesmo GroupTransparency da raiz, e com duas instancias
-  -- nenhum cancelava o tween do outro — o fade era sobrescrito e a
-  -- mini ficava presa meio transparente (ou sem fade nenhum).
   local motion = Motion.new(life, ctx.animations)
   if config.Acrylic ~= false then Theme.blur(root, life) end
 
@@ -161,7 +157,7 @@ function Mini.create(ctx, id, config)
     -- segue clicavel e arrastavel. O contorno some junto (o reveal
     -- respeita NoOutline e nao o reexibe).
     root:SetAttribute("NoOutline", invisible)
-    local edgeTransparency = invisible and 1 or (shown and Spec.OUTLINE_TRANSPARENCY or 1)
+    local edgeTransparency = invisible and 1 or Spec.OUTLINE_TRANSPARENCY
     local rootEdge = root:FindFirstChildOfClass("UIStroke")
     if rootEdge then rootEdge.Transparency = edgeTransparency end
     local buttonEdge = button:FindFirstChildOfClass("UIStroke")

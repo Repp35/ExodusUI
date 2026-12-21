@@ -616,8 +616,9 @@ function Elements.addDropdown(ctx, parent, id, config)
   chevronHolder.Size = UDim2.fromOffset(Spec.CHEVRON_SIZE, Spec.CHEVRON_SIZE)
   chevronHolder.Parent = button
   Assets.createIcon(chevronHolder, "exodus.chevron")
-  local listSurface = Instance.new(ctx.animations and "CanvasGroup" or "Frame")
+  local listSurface = Instance.new("Frame")
   listSurface.Name = "Choices"
+  listSurface.ClipsDescendants = true
   listSurface.BackgroundTransparency = 1
   listSurface.BorderSizePixel = 0
   listSurface.Size = UDim2.new(1, -2 * Spec.DROPDOWN_SURFACE_INSET, 0, 0)
@@ -675,19 +676,16 @@ function Elements.addDropdown(ctx, parent, id, config)
     -- Altura da lista: n opcoes de 28 + (n-1) gaps de 6 + padding 8+8.
     local height = math.min(Spec.DROPDOWN_MAX_H, Layout.span(#currentValues + (config.Searchable and 1 or 0), Spec.CONTROL_H, Spec.CARD_GAP, Spec.DROPDOWN_LIST_PAD))
     local easing = Enum.EasingStyle.Sine
-    if opened then
-      if not listSurface.Visible and listSurface:IsA("CanvasGroup") then listSurface.GroupTransparency = 1 end
-      listSurface.Visible = true
-      list.Visible = true
-    end
+    if opened then list.Visible = true end
     list.Interactable = opened
     ctx.motion:to(chevronHolder, { Rotation = opened and Spec.CHEVRON_ROTATION_OPEN or 0 }, Motion.Duration.Expand, nil, easing, Enum.EasingDirection.InOut)
-    local properties = { Size = UDim2.new(1, -2*Spec.DROPDOWN_SURFACE_INSET, 0, opened and height + 2 * Spec.DROPDOWN_LIST_INSET or 0) }
-    if listSurface:IsA("CanvasGroup") then properties.GroupTransparency = opened and 0 or 1 end
-    ctx.motion:to(listSurface, properties, Motion.Duration.Expand, function()
-      listSurface.Visible = opened
-      list.Visible = opened
-    end, easing, Enum.EasingDirection.InOut)
+    ctx.motion:fade(listSurface, opened, Motion.Duration.Expand, {
+      step = function(alpha)
+        local h = math.round(alpha * (height + 2 * Spec.DROPDOWN_LIST_INSET))
+        listSurface.Size = UDim2.new(1, -2*Spec.DROPDOWN_SURFACE_INSET, 0, h)
+      end,
+      done = function() list.Visible = opened end,
+    })
   end
   local options = {}
   local query = ""

@@ -125,11 +125,11 @@ local function integration()
   local edge = dlg.Instance:FindFirstChildOfClass("UIStroke")
   deferTweens=true
   dlg:Close()
-  local fades = false
+  local original = edge.Transparency
   for tween in pairs(pendingTweens) do
-    if tween._object == edge and tween._properties.Transparency == 1 then fades=true end
+    if tween._object.Name=="Opacity" then tween._object.Value=0.5 end
   end
-  assert(fades,"dialog outline fades")
+  assert(edge.Transparency>original and edge.Transparency<1,"dialog outline fades")
   finishTweens()
   local other = lib:CreateWindow({Title="Second", Animations=true})
   lib:Destroy()
@@ -197,28 +197,37 @@ local function entranceAndComponents()
   local clicked = false
   click(find(page:AddButton("Confirmar", function() clicked=true end).Instance, "Button"))
   assert(clicked and #window:GetTabs()==2 and compact)
-  assert(panel.Visible and panel.GroupTransparency == 1 and edge.Transparency == 1)
+  local text = find(audio.Instance,"Title")
+  local star = find(rating.Instance,"Star")
+  assert(panel.Visible and panel.BackgroundTransparency == 1 and edge.Transparency == 1)
+  assert(text.TextTransparency==1 and star.ImageTransparency==1, "text and PNGs begin transparent")
   assert(not launcher.Visible and not mini.Instance.Visible and not panel.Interactable)
   frames:Fire(3)
-  assert(panel.GroupTransparency==1, "first rendered frame is transparent")
+  assert(panel.BackgroundTransparency==1, "first rendered frame is transparent")
   local previous = 1
-  for n=1,96 do
+  local resting = lib:GetTheme().TransparencyTable.Panel or 0.03
+  for n=1,24 do
     frames:Fire(1/60)
-    assert(panel.GroupTransparency <= previous and previous-panel.GroupTransparency < 0.02)
-    previous = panel.GroupTransparency
-    if n==48 then
-      assert(math.abs(previous-0.5)<0.001 and scale.Scale>initialScale)
+    assert(panel.BackgroundTransparency <= previous and previous-panel.BackgroundTransparency < 0.07)
+    previous = panel.BackgroundTransparency
+    if n==12 then
+      assert(math.abs(previous-(1+resting)/2)<0.001 and scale.Scale>initialScale)
       assert(edge.Transparency<1 and edge.Transparency>0.5)
+      assert(math.abs(text.TextTransparency-0.5)<0.001 and math.abs(star.ImageTransparency-0.5)<0.001)
       window:Fit()
       window:Show()
-      assert(panel.GroupTransparency==previous, "fit and show preserve the intro")
+      assert(panel.BackgroundTransparency==previous, "fit and show preserve the intro")
     end
   end
   frames:Fire(1/60)
-  assert(panel.GroupTransparency==0 and panel.Interactable and frames:Count()==0)
+  assert(panel.BackgroundTransparency==resting and panel.Interactable and frames:Count()==0)
   assert(launcher.Visible and mini.Instance.Visible and panel.ZIndex>launcher.ZIndex and panel.ZIndex>mini.Instance.ZIndex)
 
-  local star = find(rating.Instance, "Star")
+  assert(text.TextTransparency==0 and star.ImageTransparency==0, "native text and PNG opacity restored")
+  assert(panel.DescendantAdded:Count()==0, "fade releases its listener")
+  for _,node in ipairs(window.Gui:GetDescendants()) do
+    assert(not node:IsA("CanvasGroup"),"native rendering for "..node.Name)
+  end
   local image = star.Image
   local border = rating.Instance:FindFirstChildOfClass("UIStroke")
   for _, theme in ipairs({"Light","Dark","Exodus"}) do
@@ -259,21 +268,36 @@ local function entranceAndComponents()
   audio:SetExpanded(false)
   local collapse
   for tween in pairs(pendingTweens) do
-    if tween._object==clip then collapse=tween end
+    if tween._object.Name=="Opacity" then collapse=tween end
   end
-  assert(clip.Visible and clip.Size.Y.Offset==natural and collapse and collapse._properties.Size.Y.Offset==0)
-  assert(collapse._properties.GroupTransparency==1 and collapse._info[3]==Enum.EasingDirection.InOut)
-  clip.Size=UDim2.new(1,0,0,natural/2)
-  clip.GroupTransparency=0.5
+  assert(clip.Visible and clip.Size.Y.Offset==natural and collapse and collapse._properties.Value==0)
+  assert(collapse._info[1]==0.2 and collapse._info[3]==Enum.EasingDirection.InOut)
+  local before = child.Instance.BackgroundTransparency
+  collapse._object.Value=0.5
+  assert(math.abs(child.Instance.BackgroundTransparency-(1+before)/2)<0.001)
   audio:SetExpanded(true)
-  assert(clip.Visible and clip.Size.Y.Offset==natural/2 and clip.GroupTransparency==0.5)
+  assert(clip.Visible and clip.Size.Y.Offset==natural/2)
   finishTweens()
-  assert(clip.Visible and clip.GroupTransparency==0 and clip.AutomaticSize==Enum.AutomaticSize.Y)
+  assert(clip.Visible and child.Instance.BackgroundTransparency==before and clip.AutomaticSize==Enum.AutomaticSize.Y)
   audio:SetExpanded(false)
   assert(clip.Visible)
   finishTweens()
-  assert(not clip.Visible and clip.Size.Y.Offset==0 and clip.GroupTransparency==1)
+  assert(not clip.Visible and clip.Size.Y.Offset==0 and child.Instance.BackgroundTransparency==before)
   assert(measureEnd(audio,always)==rhythm)
+  audio:SetExpanded(true)
+  finishTweens()
+  audio:SetExpanded(false)
+  window:Hide()
+  for tween in pairs(pendingTweens) do
+    if tween._object.Name=="Opacity" then tween._object.Value=0.5 end
+  end
+  local nested = find(child.Instance,"Title")
+  assert(math.abs(nested.TextTransparency-0.75)<0.001, "parent and child opacity compose")
+  window:Show()
+  audio:SetExpanded(true)
+  finishTweens()
+  assert(nested.TextTransparency==0 and panel.BackgroundTransparency==resting and panel.Visible)
+  assert(star.ImageTransparency==0 and find(star,"Fill").ImageTransparency==0)
   deferTweens=false
 
   local stars = page:AddRate("Muitas", {Max=20,Description="Nota"})
@@ -307,16 +331,22 @@ local function entranceAndComponents()
   end})
   assert(custom and not building.Instance.Visible)
   assert(coroutine.resume(table.remove(waiting,1)))
-  assert(building.Instance.Visible and building.Instance.GroupTransparency==1)
+  assert(building.Instance.Visible and building.Instance.BackgroundTransparency==1)
   task.delay=realDelay
   building:Destroy()
   local paused = lib:CreateWindow()
   frames:Fire(1/60)
   frames:Fire(5)
-  assert(paused.Instance.GroupTransparency>0.99, "stall cannot skip the fade")
+  assert(paused.Instance.BackgroundTransparency>0.95, "stall cannot skip the fade")
   paused:Hide()
   frames:Fire(1)
   assert(not paused.Instance.Visible and frames:Count()==0)
+  local slowed = lib:CreateWindow({IntroDuration=0.8})
+  frames:Fire(1/30)
+  for _=1,12 do frames:Fire(1/30) end
+  assert(math.abs(slowed.Instance.BackgroundTransparency-(1+resting)/2)<0.001)
+  for _=1,13 do frames:Fire(1/30) end
+  assert(slowed.Instance.Interactable and frames:Count()==0)
   local closed = lib:CreateWindow({IntroDuration=2})
   closed:Destroy()
   assert(closed._destroyed and frames:Count()==0)

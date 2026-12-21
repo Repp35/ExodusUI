@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 INIT = ROOT / "init.luau"
 DIST = ROOT / "dist" / "main.luau"
-VERSION = "1.3.0"
+VERSION = re.search(r'ExodusUi\.Version = "([^"]+)"', INIT.read_text(encoding="utf-8"))[1]
 
 REQUIRE_RE = re.compile(
     r"""^(?P<indent>[ \t]*)local\s+(?P<var>[A-Za-z_][A-Za-z0-9_]*)\s*=\s*"""

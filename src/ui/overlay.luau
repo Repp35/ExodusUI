@@ -126,7 +126,7 @@ function Overlay.notify(lifetime, config, font)
   local title = config.Title or "ExodusUi"
   local content = config.Content or ""
   local duration = tonumber(config.Duration) or 5
-  local card = Instance.new(config.Animations == false and "Frame" or "CanvasGroup")
+  local card = Instance.new("Frame")
   card.Name = "Notification"
   card.BackgroundColor3 = theme.Notification
   card.BackgroundTransparency = theme.TransparencyTable.Notification or 0.2
@@ -300,10 +300,12 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   outside.Size = UDim2.fromScale(1,1)
   outside.Selectable = false
   outside.Parent = holder
-  local box = Instance.new(animations == false and "Frame" or "CanvasGroup")
+  local box = Instance.new("Frame")
   box.Active = true
   box.ZIndex = 2
   box.Name = "Dialog"
+  box.Visible = false
+  box.ClipsDescendants = true
   box.BackgroundColor3 = theme.Dialog
   box.BackgroundTransparency = theme.TransparencyTable.Dialog or 0.02
   box.BorderSizePixel = 0
@@ -313,12 +315,6 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   box.Parent = holder
   local motion = Motion.new(lifetime, animations)
   lifetime:connect(box.DescendantAdded, function(object) Motion.feedback(object, motion, theme) end)
-  if box:IsA("CanvasGroup") then
-    box.GroupTransparency = 1
-    -- Entrada usa Sine (como a janela): o Quart faz 80% do fade no
-    -- primeiro frame e o dialog parecia aparecer seco.
-    motion:to(box, { GroupTransparency = 0 }, Motion.Duration.Surface, nil, Enum.EasingStyle.Sine)
-  end
   local scale = Instance.new("UIScale")
   scale.Parent = box
   local closing = false
@@ -387,8 +383,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     destroyed = true
     closing = true
     box.Interactable = false
-    Motion.edges(motion, box, false, Motion.Duration.Surface)
-    if box:IsA("CanvasGroup") then motion:to(box, { GroupTransparency = 1 }, Motion.Duration.Surface) end
+    motion:fade(box, false, Motion.Duration.Surface)
     motion:to(scale, { Scale = scale.Scale * Spec.ENTER_SCALE }, Motion.Duration.Surface)
     motion:to(holder, { BackgroundTransparency = 1 }, Motion.Duration.Surface, function() lifetime:destroy() end)
   end
@@ -544,7 +539,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
       dialog:Close()
     end)
   end
-  Motion.edges(motion, box, true, Motion.Duration.Surface, Enum.EasingStyle.Sine, true)
+  motion:fade(box, true, Motion.Duration.Surface)
   return dialog
 end
 

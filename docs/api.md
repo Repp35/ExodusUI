@@ -5,7 +5,7 @@
 ## Library (`ExodusUi`)
 
 ```lua
-ExodusUi.Version                  -- "1.5.0"
+ExodusUi.Version                  -- "1.5.1"
 ExodusUi.Options                  -- { [Id] = elementHandle }
 
 ExodusUi:CreateWindow(config)     -- -> Window
@@ -71,7 +71,7 @@ ExodusUi:CreateWindow({
     NavLimit = 8,                 -- botões visíveis na nav; resto rola
     FooterLimit = 4,              -- botões de baixo visíveis; resto vai pra "..."
     Animations = true,            -- false aplica o estado final sem tween
-    IntroDuration = 1.6,          -- duração da entrada em segundos
+    IntroDuration = 0.4,          -- duração da entrada em segundos
     AutoScale = true,             -- ajusta a janela ao viewport; false mantém escala 1
     Acrylic = true,               -- blur atrás (desliga se o executor não suporta)
     MinimizeKey = Enum.KeyCode.LeftControl,

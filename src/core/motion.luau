@@ -2,8 +2,10 @@
 local Theme = require(script.Parent.Parent.theme.theme)
 local Spec = require(script.Parent.Parent.foundation.spec)
 
+local Fade = require(script.Parent.fade)
+
 local Motion = {
-  Duration = { Intro = 1.6, Expand = 0.48, Feedback = 0.24, Control = 0.26, Surface = 0.32, MiniReveal = 0.5 },
+  Duration = { Intro = 0.4, Expand = 0.2, Feedback = 0.1, Control = 0.14, Surface = 0.2, MiniReveal = 0.18 },
 }
 
 function Motion.new(lifetime, enabled)
@@ -59,8 +61,71 @@ function Motion.new(lifetime, enabled)
     group[record] = true
     tween:Play()
   end
+  local fades = {}
+  local function release(root, layer)
+    fades[root] = nil
+    if layer.stop then layer.stop() end
+    layer.clock:Destroy()
+    layer:release()
+  end
+
+  function motion:fade(root, show, duration, options)
+    if lifetime._destroyed then return end
+    options = options or {}
+    local layer = fades[root]
+    local target = show and (options.opacity or 1) or 0
+    local start = options.start or (root.Visible and 1 or 0)
+    if show then root.Visible = true end
+    root:SetAttribute("ExodusHiding", not show)
+    if not layer and (target == 1 or target == 0) and (not motion.Enabled or duration == 0 or start == target) then
+      if options.step then options.step(target) end
+      root.Visible = show
+      if options.done then options.done() end
+      return
+    end
+    if not layer then
+      layer = Fade.new(root, start)
+      fades[root] = layer
+      layer.clock = Instance.new("NumberValue")
+      layer.clock.Name = "Opacity"
+      layer.clock.Value = start
+      layer.clock:GetPropertyChangedSignal("Value"):Connect(function()
+        if fades[root] == layer then
+          layer:draw(layer.clock.Value)
+          if layer.step then layer.step(layer.alpha) end
+        end
+      end)
+    elseif layer.stop then
+      layer.stop()
+      layer.stop = nil
+      layer.clock.Value = layer.alpha
+    end
+    layer.step = options.step
+    if layer.step then layer.step(layer.alpha) end
+    local function finish()
+      if fades[root] ~= layer then return end
+      if layer.step then layer.step(target) end
+      if not show then root.Visible = false end
+      if target > 0 and target < 1 then
+        layer:draw(target)
+      else
+        release(root, layer)
+      end
+      if options.done then options.done() end
+    end
+    if options.intro then
+      layer.stop = Motion.intro(lifetime, duration, function(value)
+        layer:draw(value)
+        if layer.step then layer.step(value) end
+      end, finish)
+      if layer.stop then return end
+    end
+    motion:to(layer.clock, {Value=target}, duration, finish,
+      options.easing or Enum.EasingStyle.Sine, options.direction or Enum.EasingDirection.InOut)
+  end
   lifetime:onDestroy(function()
     for object in pairs(active) do cancel(object) end
+    for root, layer in pairs(fades) do release(root, layer) end
   end)
   return motion
 end
@@ -89,25 +154,7 @@ function Motion.intro(lifetime, duration, draw, finish)
   if connection then return stop end
 end
 
-function Motion.edges(motion, root, show, duration, easing, startHidden)
-  root:SetAttribute("ExodusHiding", not show)
-  if root:GetAttribute("NoOutline") then return end
-  for _, edge in ipairs(root:GetDescendants()) do
-    if not edge:IsA("UIStroke") then continue end
-    local parent = edge.Parent
-    if parent:GetAttribute("CombinedCard") or parent:GetAttribute("NoOutline") then continue end
-    local rest = edge:GetAttribute("ExodusOutlineRest")
-    if not rest then
-      rest = edge.Transparency == 1 and Spec.OUTLINE_TRANSPARENCY or edge.Transparency
-      edge:SetAttribute("ExodusOutlineRest", rest)
-    end
-    if parent:GetAttribute("Locked") then rest = Spec.OUTLINE_TRANSPARENCY_LOCKED end
-    if startHidden then edge.Transparency = 1 end
-    motion:to(edge, { Transparency = show and rest or 1 }, duration, nil, easing)
-  end
-end
-
-function Motion.reveal(motion, container, show, onComplete, easing, duration)
+function Motion.reveal(motion, container, show, onComplete, easing, duration, opacity, size)
   -- Entrada usa Sine, saida usa Quart (padrao quando o chamador nao
   -- passa easing): o Quart faz 80% do fade no primeiro frame e a
   -- entrada parecia seca, sem animacao (foi o mesmo motivo da entrada
@@ -121,17 +168,11 @@ function Motion.reveal(motion, container, show, onComplete, easing, duration)
     scale.Parent = container
   end
   duration = duration or Motion.Duration.Surface
-  if container:IsA("CanvasGroup") then
-    if not container.Visible then container.GroupTransparency = 1 end
-    motion:to(container, { GroupTransparency = show and 0 or 1 }, duration, nil, easing)
-  end
-  Motion.edges(motion, container, show, duration, easing, not container.Visible)
-  if show then container.Visible = true end
   container.Interactable = show
-  motion:to(scale, { Scale = show and 1 or Spec.REVEAL_SCALE }, duration, function()
-    container.Visible = show
-    if onComplete then onComplete() end
-  end, easing)
+  motion:to(scale, {Scale = show and (size or 1) or Spec.REVEAL_SCALE}, duration, nil, easing)
+  motion:fade(container, show, duration, {
+    done=onComplete, easing=easing, direction=Enum.EasingDirection.Out, opacity=opacity,
+  })
 end
 
 -- Animacao de pressao so de escala (6.2): ao clicar, o objeto diminui

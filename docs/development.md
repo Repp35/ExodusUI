@@ -17,7 +17,7 @@
 
 `Layout.bind` distribui o título, a descrição, a seta e os controles conforme a largura disponível. A medida usa coordenadas locais, antes da escala da janela. `Layout.column` divide o espaço das linhas descontando os intervalos. Em pares, o contorno pertence ao cartão externo.
 
-Vincule eventos com `Lifetime:connect` e registre a limpeza com `Lifetime:onDestroy`. Use `Motion:to` para animar uma propriedade e `Motion.reveal` para uma superfície. Em transições com escala própria, sincronize os contornos com `Motion.edges`.
+Vincule eventos com `Lifetime:connect` e registre a limpeza com `Lifetime:onDestroy`. Use `motion:to` para animar uma propriedade. `motion:fade` aplica a opacidade diretamente a textos, imagens, fundos e contornos. O parâmetro `step` permite sincronizar a altura ou a escala com o fade. As durações ficam em `Motion.Duration`.
 
 ## Testes locais
 

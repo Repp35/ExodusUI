@@ -97,7 +97,7 @@ function WindowModule.create(lib, config)
     Motion.feedback(object, motion, theme)
   end)
 
-  local panel = Instance.new(config.Animations == false and "Frame" or "CanvasGroup")
+  local panel = Instance.new("Frame")
   panel.Name = "Panel"
   panel.BackgroundColor3 = theme.Panel
   panel.BackgroundTransparency = theme.TransparencyTable.Panel or 0.03
@@ -111,6 +111,7 @@ function WindowModule.create(lib, config)
   panel.Visible = false
   -- Camada do painel (6.11): acima das minis independentes.
   panel.Active = true
+  panel.ClipsDescendants = true
   panel.ZIndex = Spec.LAYER.Panel
   panel.Parent = gui
   corner(panel, theme.RadiusTable.Panel or Spec.RADIUS.panel)
@@ -193,8 +194,9 @@ function WindowModule.create(lib, config)
   navPadding.Parent = nav
 
   -- Pages (direita)
-  local pages = Instance.new(config.Animations == false and "Frame" or "CanvasGroup")
+  local pages = Instance.new("Frame")
   pages.Name = "Pages"
+  pages.ClipsDescendants = true
   pages.BackgroundTransparency = 1
   pages.Position = UDim2.fromOffset(tabWidth, contentTop)
   pages.Size = UDim2.new(1, -tabWidth, 1, -contentTop - Spec.FOOTER_H)
@@ -244,7 +246,7 @@ function WindowModule.create(lib, config)
   if launcherShape ~= "square" and launcherShape ~= "pill" and launcherShape ~= "circle" then launcherShape = "square" end
   local launcherW = launcherShape == "pill" and Spec.LAUNCHER_PILL_W or Spec.LAUNCHER_SIZE
   local launcherH = Spec.LAUNCHER_SIZE
-  local launcher = Instance.new(config.Animations == false and "Frame" or "CanvasGroup")
+  local launcher = Instance.new("Frame")
   launcher.Name = "Launcher"
   launcher.BackgroundTransparency = 1
   launcher.BorderSizePixel = 0
@@ -407,16 +409,6 @@ function WindowModule.create(lib, config)
     end
   end
   applyLogo()
-
-  -- Estado do launcher: aberto = menor (escala 0.9) e transparente
-  -- (GroupTransparency 0.5); fechado = tamanho e opacidade normais.
-  -- A escala usa o "Reveal" (a pressao usa o PressScale, separado);
-  -- a transparencia e do estado, nao da pressao.
-  local function launcherOpen(open, easing)
-    local revealScale = launcher:FindFirstChild("Reveal")
-    if revealScale then motion:to(revealScale, { Scale = open and Spec.LAUNCHER_OPEN_SCALE or 1 }, Motion.Duration.Surface, nil, easing) end
-    if launcher:IsA("CanvasGroup") then motion:to(launcher, { GroupTransparency = open and 0.5 or 0 }, Motion.Duration.Surface, nil, easing) end
-  end
 
   local function applyTheme(previous)
     local changes = {}
@@ -767,7 +759,7 @@ function WindowModule.create(lib, config)
       closeOverflowMenu()
       return
     end
-    overflowMenu = Instance.new(config.Animations == false and "Frame" or "CanvasGroup")
+    overflowMenu = Instance.new("Frame")
     overflowMenu.Name = "OverflowMenu"
     overflowMenu.BackgroundColor3 = Theme.current.DropdownHolder
     overflowMenu.BorderSizePixel = 0
@@ -891,65 +883,36 @@ function WindowModule.create(lib, config)
   end
   lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"), function() fit() clampPanelPosition(true) end)
   local function presentFloating(open)
-    if not launcher.Visible then
-      Motion.reveal(motion, launcher, true, function()
-        launcherOpen(not window._minimized, Enum.EasingStyle.Sine)
-      end, Enum.EasingStyle.Sine, Motion.Duration.MiniReveal)
-    else
-      launcherOpen(open, Enum.EasingStyle.Sine)
-    end
+    Motion.reveal(motion, launcher, true, nil, Enum.EasingStyle.Sine, Motion.Duration.MiniReveal,
+      open and 0.5 or 1, open and Spec.LAUNCHER_OPEN_SCALE or 1)
     reopen.Interactable = true
     for _, mini in pairs(window.Minis) do
       if not mini.Instance.Visible then mini:_present() end
     end
   end
 
-  local function stopIntro()
-    if window._intro then
-      window._intro()
-      window._intro = nil
-    end
+  local function panelScale(alpha)
+    scale.Scale = targetScale * (Spec.ENTER_SCALE + (1 - Spec.ENTER_SCALE) * alpha)
   end
-
   local function showPanel(initial)
     if window._destroyed or window._closing or window._intro then return end
     window._mountPending = false
     window._minimized = false
-    local hidden = not panel.Visible
     local duration = initial and State.clampNumber(config.IntroDuration, 0, nil, Motion.Duration.Intro) or Motion.Duration.Surface
-    local easing = Enum.EasingStyle.Sine
-    if hidden then
+    if not panel.Visible then
       fit()
-      scale.Scale = targetScale * Spec.ENTER_SCALE
-      if panel:IsA("CanvasGroup") then panel.GroupTransparency = 1 end
-      panelStroke.Transparency = 1
+      panelScale(0)
     end
-    if initial and motion.Enabled and duration > 0 then
-      panel.Interactable = false
-      -- O grupo compõe os descendentes. Só o contorno externo precisa
-      -- acompanhar a transparência diretamente.
-      local function draw(progress)
-        panel.GroupTransparency = 1 - progress
-        panelStroke.Transparency = 1 - progress * (1 - Spec.OUTLINE_TRANSPARENCY)
-        scale.Scale = targetScale * (Spec.ENTER_SCALE + (1 - Spec.ENTER_SCALE) * progress)
-      end
-      draw(0)
-      window._intro = Motion.intro(lifetime, duration, draw, function()
-        window._intro = nil
+    window._intro = initial and motion.Enabled and duration > 0
+    panel.Interactable = not window._intro
+    motion:fade(panel, true, duration, {
+      intro = window._intro, step = panelScale,
+      done = function()
+        window._intro = false
         panel.Interactable = true
         presentFloating(true)
-      end)
-      if window._intro then
-        panel.Visible = true
-        return
-      end
-    end
-    panel.Interactable = true
-    Motion.edges(motion, panel, true, duration, easing, hidden)
-    panel.Visible = true
-    if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 0 }, duration, nil, easing, Enum.EasingDirection.InOut) end
-    motion:to(scale, { Scale = targetScale }, duration, nil, easing, Enum.EasingDirection.InOut)
-    presentFloating(true)
+      end,
+    })
   end
 
   function window:Show()
@@ -957,22 +920,18 @@ function WindowModule.create(lib, config)
   end
   function window:Hide()
     if window._destroyed or window._closing then return end
-    stopIntro()
+    window._intro = false
     window._mountPending = false
     window._minimized = true
     panel.Interactable = false
     if panel.Visible then
-      if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 1 }, Motion.Duration.Surface) end
-      Motion.edges(motion, panel, false, Motion.Duration.Surface)
-      motion:to(scale, { Scale = targetScale * Spec.ENTER_SCALE }, Motion.Duration.Surface, function()
-        if window._minimized then panel.Visible = false end
-      end)
+      motion:fade(panel, false, Motion.Duration.Surface, {step=panelScale})
     end
     presentFloating(false)
   end
   function window:Close()
     if window._destroyed or window._closing then return end
-    stopIntro()
+    window._intro = false
     window._closing = true
     window._mountPending = false
     panel.Interactable = false
@@ -982,9 +941,7 @@ function WindowModule.create(lib, config)
     Overlay.closeDialogs(lifetime)
     if panel.Visible and launcher.Visible then Motion.reveal(motion, launcher, false, nil, nil, duration) end
     if panel.Visible then
-      if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 1 }, duration) end
-      Motion.edges(motion, panel, false, duration)
-      motion:to(scale, { Scale = targetScale * Spec.ENTER_SCALE }, duration, destroyNow)
+      motion:fade(panel, false, duration, {step=panelScale, done=destroyNow})
     elseif launcher.Visible then
       Motion.reveal(motion, launcher, false, destroyNow, nil, duration)
     else
@@ -1388,11 +1345,10 @@ function WindowModule.create(lib, config)
     if window._selectedTab == tab then return end
     local previous = window._selectedTab
     window._selectedTab = tab
-    tab.Instance.Position = UDim2.fromOffset(0, Spec.PAGE_SLIDE)
-    motion:to(tab.Instance, { Position = UDim2.fromOffset(0, 0) }, Motion.Duration.Surface)
-    if pages:IsA("CanvasGroup") then
-      pages.GroupTransparency = 0.75
-      motion:to(pages, { GroupTransparency = 0 }, Motion.Duration.Surface)
+    if panel.Visible and not window._intro then
+      tab.Instance.Position = UDim2.fromOffset(0, Spec.PAGE_SLIDE)
+      motion:to(tab.Instance, { Position = UDim2.fromOffset(0, 0) }, Motion.Duration.Surface)
+      motion:fade(tab.Instance, true, Motion.Duration.Surface, {start=0.25})
     end
     for _, other in ipairs(window._tabs) do
       other.Instance.Visible = other == tab
@@ -1723,7 +1679,6 @@ function WindowModule.create(lib, config)
       if type(dialogConfig.Build) == "function" then
         local ok, err = pcall(dialogConfig.Build, dialog)
         if not ok then dialog:Close(true) error(err,0) end
-        Motion.edges(motion, dialog.Instance, true, Motion.Duration.Surface, Enum.EasingStyle.Sine, true)
       end
       -- O corpo comeca rolado em 0: se algo rolar o ScrollingFrame
       -- durante a montagem, o primeiro componente (o slider do topo)

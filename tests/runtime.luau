@@ -61,6 +61,7 @@ Instance = {}
 function Instance.new(class)
   if class == "UIBlur" then error("Unsupported") end
   local object = {_type="Instance",_props={ClassName=class,Name=class,Visible=true,Position=UDim2.new(),
+    TextTransparency=0,ImageTransparency=0,TextStrokeTransparency=1,Transparency=0,ScrollBarImageTransparency=0,
     Font=Enum.Font.Gotham,ZIndex=1,AbsoluteSize={X=580,Y=460},AbsolutePosition={X=0,Y=0}},
     _children={},_attributes={},_signals={}}
   setmetatable(object, {
@@ -85,7 +86,12 @@ function Instance.new(class)
             ancestor=ancestor.Parent
           end
         end
-      else self._props[key]=value end
+      else
+        self._props[key]=value
+        if self.ClassName=="NumberValue" and key=="Value" and self._signals.Value then
+          self._signals.Value:Fire()
+        end
+      end
     end,
   })
   table.insert(all,object)
@@ -410,6 +416,9 @@ demo(demoUi)
 local win = demoUi._windows[1]
 local opts = demoUi.Options
 assert(win.Instance.Visible and win.Gui:FindFirstChild("Launcher").Visible, "test-all mounts the full panel")
+for _,node in ipairs(win.Gui:GetDescendants()) do
+  assert(not node:IsA("CanvasGroup"), "test-all renders without offscreen layers")
+end
 local function find(parent,name,text)
   for _,obj in ipairs(parent:GetDescendants()) do
     if obj.Name == name and (not text or obj.Text == text) then return obj end
@@ -845,10 +854,10 @@ local entering = demoUi:CreateWindow({ Title = "Entrada" })
 local enteringPanel = entering.Instance
 local enteringScale = enteringPanel:FindFirstChild("UIScale")
 assert(enteringPanel.Visible, "entrance shows the panel")
-assert(enteringPanel.GroupTransparency == 1, "entrance starts transparent")
+assert(enteringPanel.BackgroundTransparency == 1, "entrance starts transparent")
 local startScale = enteringScale.Scale
 finishTweens()
-assert(enteringPanel.GroupTransparency == 0, "entrance ends opaque")
+assert(enteringPanel.BackgroundTransparency < 1, "entrance ends opaque")
 assert(enteringScale.Scale > startScale, "entrance ends at full size")
 -- Saida: Destroy() some com fade antes de desmontar.
 deferTweens = true
@@ -858,7 +867,7 @@ assert(enteringPanel.Visible, "exit keeps the panel until the fade ends")
 assert(not entering._destroyed, "exit destroys only after the fade")
 finishTweens()
 assert(entering._destroyed, "exit destroys after the fade")
-assert(enteringLauncher.GroupTransparency == 1, "exit fades the mini out with the window")
+assert(not enteringLauncher.Parent, "exit releases the launcher with the window")
 deferTweens = false
 -- Fechar e nativo da topbar; Reiniciar vem do botao que o test-all
 -- criou via AddFooterButton, com Dialog. Cancelar preserva a janela
@@ -894,9 +903,9 @@ assert(r4reopen:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 12, "la
 assert(r4reopen:FindFirstChild("Letter").Text == "R", "launcher shows first letter of the title")
 -- Launcher permanece visivel com o hub aberto, menor e transparente.
 r4win:Show()
-assert(r4launcher.Visible and r4launcher.GroupTransparency == 0.5, "launcher transparent when hub open")
+assert(r4launcher.Visible and r4reopen:FindFirstChild("Letter").TextTransparency == 0.5, "launcher transparent when hub open")
 r4win:Hide()
-assert(r4launcher.Visible and r4launcher.GroupTransparency == 0, "launcher back to normal when hub closed")
+assert(r4launcher.Visible and r4reopen:FindFirstChild("Letter").TextTransparency == 0, "launcher back to normal when hub closed")
 r4reopen.Activated:Fire()
 assert(r4win.Instance.Visible, "launcher toggles hub open")
 r4reopen.Activated:Fire()
@@ -909,11 +918,11 @@ assert(circleMini.Instance.Size.X.Offset == 56 and circleMini.Instance.Size.Y.Of
 -- Fade da mini: com tween adiado, Show/Hide nao aplicam na hora.
 deferTweens = true
 circleMini:Show()
-assert(circleMini.Instance.Visible and circleMini.Instance.GroupTransparency == 1, "mini fade in starts transparent")
+assert(circleMini.Instance.Visible and circleMini.Button.BackgroundTransparency == 1, "mini fade in starts transparent")
 finishTweens()
-assert(circleMini.Instance.GroupTransparency == 0, "mini fade in completes")
+assert(circleMini.Button.BackgroundTransparency == 0, "mini fade in completes")
 circleMini:Hide()
-assert(circleMini.Instance.Visible and circleMini.Instance.GroupTransparency == 0, "mini fade out starts opaque")
+assert(circleMini.Instance.Visible and circleMini.Button.BackgroundTransparency == 0, "mini fade out starts opaque")
 finishTweens()
 assert(not circleMini.Instance.Visible, "mini fade out completes hidden")
 deferTweens = false
