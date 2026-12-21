@@ -2,6 +2,7 @@
 local Spec = require(script.Parent.Parent.foundation.spec)
 local Motion = require(script.Parent.Parent.core.motion)
 local Theme = require(script.Parent.Parent.theme.theme)
+local Pointer = require(script.Parent.Parent.core.pointer)
 
 local Controls = {}
 
@@ -26,29 +27,8 @@ function Controls.field(box)
   Motion.outline(box)
 end
 
-function Controls.drag(life, area, start, changed, finish)
-  local input = game:GetService("UserInputService")
-  local pointer
-  local function release(event)
-    if pointer and (not event or event == pointer) then
-      pointer = nil
-      if finish then finish() end
-    end
-  end
-  life:connect(area.InputBegan, function(event)
-    local kind = event.UserInputType
-    if pointer or (kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch) then return end
-    if start(event) ~= false then pointer = event end
-  end)
-  life:connect(input.InputChanged, function(event)
-    if pointer and (event == pointer or (pointer.UserInputType == Enum.UserInputType.MouseButton1
-      and event.UserInputType == Enum.UserInputType.MouseMovement)) then
-      changed(event)
-    end
-  end)
-  life:connect(input.InputEnded, release)
-  life:connect(input.WindowFocusReleased, function() release() end)
-  return function() release() end
+function Controls.drag(life, area, start, changed, finish, stopOutside)
+  return Pointer.drag(life, area, start, changed, finish, stopOutside)
 end
 
 function Controls.slider(parent, life, motion, spec)
@@ -107,7 +87,7 @@ function Controls.slider(parent, life, motion, spec)
   Controls.drag(life, hit, function(event)
     if not update(event) then return false end
     dragging = true
-  end, update, function() dragging = false end)
+  end, update, function() dragging = false end, true)
   life:connect(hit.InputBegan, function(event)
     if spec.Enabled and not spec.Enabled() then return end
     local key = event.KeyCode

@@ -63,7 +63,8 @@ function Fade.new(root, alpha)
     added:Disconnect()
     for _, channel in ipairs(self.items) do
       channel.layers[self] = nil
-      render(channel)
+      -- Remover um fator já neutro não requer outra passagem de pintura.
+      if self.alpha ~= 1 then render(channel) end
       if not next(channel.layers) then
         local properties = channels[channel.node]
         properties[channel.key] = nil

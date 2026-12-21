@@ -133,6 +133,10 @@ Spec.LAYER.ExpandArrow = 5
 Spec.DRAG_START_SQ = 36
 -- Janela: margem até a borda da tela no fit e no resize (24px).
 Spec.WINDOW_EDGE_MARGIN = 24
+Spec.MOBILE_CONTENT_SCALE = 1.2
+Spec.MOBILE_EDGE_RESIZE = 12
+Spec.MOBILE_EDGE_CORNER = 20
+Spec.MOBILE_RESIZE_GRIP = 24
 -- Deslize da página na troca de aba (8px para baixo, até 0).
 Spec.PAGE_SLIDE = 8
 -- Título/descrição da página: altura = tamanho + 4.
@@ -330,6 +334,7 @@ Spec.DIALOG_CONTENT_LINE_H = 16
 Spec.DIALOG_ACTIONS_H = 38
 Spec.DIALOG_ACTIONS_BOTTOM = 12
 Spec.DIALOG_ACTIONS_GAP = 8
+Spec.DIALOG_ACTIONS_EDGE = 4
 Spec.DIALOG_BUTTON_ICON_W = 36
 Spec.DIALOG_BUTTON_W = 110
 Spec.DIALOG_BUTTON_H = 32

@@ -1,5 +1,6 @@
 --!optimize 2
 local Motion = require(script.Parent.Parent.core.motion)
+local Pointer = require(script.Parent.Parent.core.pointer)
 local Scope = require(script.Parent.Parent.core.scope)
 local Spec = require(script.Parent.Parent.foundation.spec)
 local State = require(script.Parent.Parent.foundation.state)
@@ -440,18 +441,20 @@ function Mini.create(ctx, id, config)
   end
   function mini:IsLocked() return locked end
 
-  life:connect(button.InputBegan, function(event)
-    local kind = event.UserInputType
-    if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch and event.KeyCode ~= Enum.KeyCode.ButtonA then return end
+  local function press(event)
     moved = false
     if not enabled or not canInteract() or held then return end
     held = event
     miniPress()
     if type(config.OnPress) == "function" then pcall(config.OnPress, event) end
+  end
+  Pointer.watch(button, press, release)
+  life:connect(button.InputBegan, function(event)
+    if event.KeyCode == Enum.KeyCode.ButtonA then press(event) end
   end)
   life:connect(input.InputEnded, function(event) if event == held then release() end end)
   life:connect(input.WindowFocusReleased, release)
-  life:connect(button.Activated, function()
+  Pointer.activate(life, button, function()
     if not enabled or not canInteract() or moved then moved = false return end
     if stateful then
       if choices then

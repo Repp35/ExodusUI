@@ -1,6 +1,7 @@
 --!optimize 2
 -- Janela, navegação, configuração e ciclo de vida.
 
+local Pointer = require(script.Parent.Parent.core.pointer)
 local Shortcuts = require(script.Parent.Parent.core.shortcuts)
 local Navigation = require(script.Parent.navigation)
 local Profiles = require(script.Parent.Parent.core.profiles)
@@ -307,14 +308,14 @@ function WindowModule.create(lib, config)
   -- do estado aberto/fechado, nao da pressao — senao a pressao brigava
   -- com o estado e o launcher ficava preso meio transparente.
   local launcherPress, launcherRelease = Motion.pressScale(motion, launcher, Spec.LAUNCHER_PRESS_SCALE)
+  Pointer.watch(reopen, launcherPress, launcherRelease)
   lifetime:connect(reopen.InputBegan, function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
-      or input.KeyCode == Enum.KeyCode.ButtonA then
-      launcherPress()
-    end
+    if input.KeyCode == Enum.KeyCode.ButtonA then launcherPress() end
   end)
-  lifetime:connect(reopen.InputEnded, function() launcherRelease() end)
-  lifetime:connect(reopen.Activated, function() launcherRelease() end)
+  lifetime:connect(reopen.InputEnded, function(input)
+    if input.KeyCode == Enum.KeyCode.ButtonA then launcherRelease() end
+  end)
+  Pointer.activate(lifetime, reopen, function() launcherRelease() end)
 
   local window = {}
   window.Title = config.Title
@@ -564,7 +565,7 @@ function WindowModule.create(lib, config)
     holder.Position = UDim2.fromOffset((Spec.HEADER_ACTION - Spec.ICON) / 2, (Spec.HEADER_ACTION - Spec.ICON) / 2)
     holder.Parent = action
     Assets.createIcon(holder,image)
-    lifetime:connect(action.Activated, function() activateBar(action, motion, callback) end)
+    Pointer.activate(lifetime, action, function() activateBar(action, motion, callback) end)
     window._paints[#window._paints+1] = function()
       action.BackgroundColor3 = theme.HeaderButton
     end
@@ -715,7 +716,7 @@ function WindowModule.create(lib, config)
     buttonLifetime:onDestroy(function()
       if pendingBarAction and pendingBarAction.button == button then pendingBarAction = nil end
     end)
-    buttonLifetime:connect(button.Activated, function()
+    Pointer.activate(buttonLifetime, button, function()
       if footerButton._enabled and type(footerButton.Callback) == "function" then
         activateBar(button, buttonCtx.motion, function()
           if footerButton._enabled and not footerButton._destroyed then pcall(footerButton.Callback) end
@@ -773,7 +774,7 @@ function WindowModule.create(lib, config)
     overflowMenu = nil
     Motion.reveal(motion, menu, false, function() menu:Destroy() end)
   end
-  lifetime:connect(overflowButton.Activated, function()
+  Pointer.activate(lifetime, overflowButton, function()
     if overflowMenu then
       closeOverflowMenu()
       return
@@ -824,7 +825,7 @@ function WindowModule.create(lib, config)
         itemPadding.Parent = item
         corner(item, theme.RadiusTable.Control)
         stroke(item)
-        menuCtx.lifetime:connect(item.Activated, function()
+        Pointer.activate(menuCtx.lifetime, item, function()
           closeOverflowMenu()
           if footerButton._enabled and type(footerButton.Callback) == "function" then
             pcall(footerButton.Callback)
@@ -839,27 +840,39 @@ function WindowModule.create(lib, config)
 
   local scale = Instance.new("UIScale")
   scale.Parent = panel
-  local targetScale = 1
-  -- Tamanho atual do painel: o de config, ou o do redimensionamento
-  -- manual (seção 8). O fit usa ele, nao o `size` original, senao a
-  -- janela redimensionada voltava a escala do tamanho antigo.
+  local targetScale, zoom = 1, 1
+  local baseFit, minZoom, maxZoom = 1, 0.35, 2.5
+  local inputService = game:GetService("UserInputService")
+  local mobileFactor = inputService.TouchEnabled and not inputService.KeyboardEnabled and not inputService.MouseEnabled
+    and Spec.MOBILE_CONTENT_SCALE or 1
   local manualSize = nil
+  local logicalWidth, logicalHeight
   local function fit()
     if window._closing then return end
     local viewport = gui.AbsoluteSize
     if viewport.X <= 0 or viewport.Y <= 0 then return end
     local base = manualSize or size
-    local width = base.X.Scale * viewport.X + base.X.Offset
-    local height = base.Y.Scale * viewport.Y + base.Y.Offset
-    local widthForNav = math.max(Spec.TAB_WIDTH_MIN, math.min(tabWidth, math.floor(width * 0.34)))
+    local width = math.max(1, base.X.Scale * viewport.X + base.X.Offset)
+    local height = math.max(1, base.Y.Scale * viewport.Y + base.Y.Offset)
+    -- Mantém a área externa; no toque, mais espaço físico para cada
+    -- unidade de conteúdo, com o layout recalculado só quando necessário.
+    logicalWidth, logicalHeight = width / mobileFactor, height / mobileFactor
+    local fittedSize = UDim2.new(base.X.Scale / mobileFactor, base.X.Offset / mobileFactor,
+      base.Y.Scale / mobileFactor, base.Y.Offset / mobileFactor)
+    if panel.Size ~= fittedSize then panel.Size = fittedSize end
+    local widthForNav = math.max(Spec.TAB_WIDTH_MIN, math.min(tabWidth, math.floor(logicalWidth * 0.34)))
     nav.Size = UDim2.new(0,widthForNav,1,-contentTop-Spec.FOOTER_H)
     rail.Size = UDim2.new(0,widthForNav-2*Spec.RAIL_INSET,1,-contentTop-Spec.FOOTER_H-2*Spec.RAIL_INSET)
     pages.Position = UDim2.fromOffset(widthForNav,contentTop)
     pages.Size = UDim2.new(1,-widthForNav,1,-contentTop-Spec.FOOTER_H)
-    if config.AutoScale == false then return end
-    targetScale = math.min(1, math.max(0.1, (viewport.X - Spec.WINDOW_EDGE_MARGIN) / math.max(width, 1)),
-      math.max(0.1, (viewport.Y - Spec.WINDOW_EDGE_MARGIN) / math.max(height, 1)))
-    if not window._minimized and panel.Visible and not window._intro and not window._closing then motion:to(scale, { Scale = targetScale }) end
+    local limit = math.max(0.1, math.min((viewport.X - Spec.WINDOW_EDGE_MARGIN) / width,
+      (viewport.Y - Spec.WINDOW_EDGE_MARGIN) / height))
+    baseFit = config.AutoScale == false and 1 or math.min(1, limit)
+    maxZoom = math.max(1, math.min(2.5, limit / baseFit))
+    minZoom = 0.35
+    zoom = math.clamp(zoom, minZoom, maxZoom)
+    targetScale = baseFit * mobileFactor * zoom
+    motion:to(scale, {Scale=targetScale}, 0)
   end
   fit()
   -- Mantem a janela utilizavel na area disponivel (seção 8): pelo
@@ -888,9 +901,9 @@ function WindowModule.create(lib, config)
         centerY = math.clamp(centerY, halfH, viewport.Y - halfH)
       end
     else
-      local minCenterX = w / 2 - (w - Spec.DRAG_MIN_VISIBLE_X)
-      centerX = math.clamp(centerX, minCenterX, viewport.X - minCenterX)
-      centerY = math.clamp(centerY, h / 2, viewport.Y - Spec.DRAG_MIN_VISIBLE_Y + h / 2)
+      local minCenterX = math.min(Spec.DRAG_MIN_VISIBLE_X, w, viewport.X) - w / 2
+      centerX = math.clamp(centerX, math.min(minCenterX, viewport.X/2), math.max(viewport.X-minCenterX, viewport.X/2))
+      centerY = math.clamp(centerY, h / 2, math.max(h/2, viewport.Y - math.min(Spec.DRAG_MIN_VISIBLE_Y, h) + h / 2))
     end
     local goal = UDim2.new(0.5, centerX - viewport.X * 0.5, 0.5, centerY - viewport.Y * 0.5)
     if settle then Motion.returnToBounds(motion, panel, goal) else motion:to(panel, {Position = goal}, 0) end
@@ -904,7 +917,11 @@ function WindowModule.create(lib, config)
     config.AllowOffscreen = value
     window:Fit()
   end
-  lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"), function() fit() clampPanelPosition(true) end)
+  lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"), function()
+    Pointer.cancelInside(panel)
+    fit()
+    clampPanelPosition(true)
+  end)
   local function presentLauncher(open, startup)
     local duration = startup and Motion.Duration.FloatingIntro
       or (open and launcher.Visible and Motion.Duration.LauncherOpen or Motion.Duration.MiniReveal)
@@ -919,9 +936,6 @@ function WindowModule.create(lib, config)
     end
   end
 
-  local function panelScale(alpha)
-    scale.Scale = targetScale * (Spec.ENTER_SCALE + (1 - Spec.ENTER_SCALE) * alpha)
-  end
   local openedOnce = false
   local function showPanel()
     if window._destroyed or window._closing or window._intro then return end
@@ -933,7 +947,6 @@ function WindowModule.create(lib, config)
     local duration = initial and State.clampNumber(config.IntroDuration, 0, nil, Motion.Duration.Intro) or Motion.Duration.Surface
     if not panel.Visible then
       fit()
-      panelScale(0)
     end
     window._intro = initial and motion.Enabled and duration > 0
     window._introMount = mounting and window._intro
@@ -941,7 +954,7 @@ function WindowModule.create(lib, config)
     local launcherPrepared = launcher.Visible
     if launcherPrepared then presentLauncher(true) end
     motion:fade(panel, true, duration, {
-      frame = true, step = panelScale,
+      frame = true,
       easing = initial and Motion.Curve.Smooth or Motion.Curve.Enter,
       done = function()
         window._intro = false
@@ -964,9 +977,10 @@ function WindowModule.create(lib, config)
     window._introMount = false
     window._mountPending = false
     window._minimized = true
+    Pointer.cancelInside(panel)
     panel.Interactable = false
     if panel.Visible then
-      motion:fade(panel, false, Motion.Duration.PanelExit, {frame=true, step=panelScale})
+      motion:fade(panel, false, Motion.Duration.PanelExit, {frame=true})
     end
     presentFloating(false, nil, startup)
   end
@@ -977,6 +991,8 @@ function WindowModule.create(lib, config)
     window._introMount = false
     window._closing = true
     window._mountPending = false
+    Pointer.cancelInside(panel)
+    Pointer.cancelInside(launcher)
     panel.Interactable = false
     launcher.Interactable = false
     for _, mini in pairs(window.Minis) do mini:Hide() end
@@ -986,7 +1002,7 @@ function WindowModule.create(lib, config)
       Motion.reveal(motion, launcher, false, nil, nil, Motion.Duration.MiniReveal, nil, nil, true)
     end
     if panel.Visible then
-      motion:fade(panel, false, duration, {frame=true, step=panelScale, done=destroyNow})
+      motion:fade(panel, false, duration, {frame=true, done=destroyNow})
     elseif launcher.Visible then
       Motion.reveal(motion, launcher, false, destroyNow, nil, duration, nil, nil, true)
     else
@@ -1048,7 +1064,7 @@ function WindowModule.create(lib, config)
     local position = Layout.bounds(launcher.Position, gui.AbsoluteSize, launcherW, launcherH, launcher.AnchorPoint)
     if position then Motion.returnToBounds(motion, launcher, position) end
   end)
-  lifetime:connect(reopen.Activated, function()
+  Pointer.activate(lifetime, reopen, function()
     if not launcherDragged and not Overlay.busy() then window:Toggle() end
     launcherDragged = false
   end)
@@ -1058,53 +1074,37 @@ function WindowModule.create(lib, config)
     return game:GetService("UserInputService")
   end)
   if okUis and uis then
-    local dragging = false
     local dragStart, startPosition
-    lifetime:connect(titleBar.InputBegan, function(input)
-      if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        -- Clique num botão do header (Info/Config/Reiniciar/Minimizar/
-        -- Fechar) NÃO arrasta: o input chega no titleBar também, então
-        -- verifica se há um botão de ação naquela posição. Sem a API
-        -- (ambiente sem GetGuiObjectsAtPosition), arrasta como antes.
-        local overAction = false
-        local okObjects, objects = pcall(function()
-          return gui:GetGuiObjectsAtPosition(input.Position.X, input.Position.Y)
-        end)
-        if okObjects and type(objects) == "table" then
-          for _, object in ipairs(objects) do
-            local node = object
-            while node do
-              if node == actionsBar then overAction = true break end
-              node = node.Parent
-            end
-            if overAction then break end
+    Controls.drag(lifetime, titleBar, function(input)
+      if Overlay.busy() then return false end
+      -- Clique num botão do header (Info/Config/Reiniciar/Minimizar/
+      -- Fechar) NÃO arrasta: o input chega no titleBar também, então
+      -- verifica se há um botão de ação naquela posição. Sem a API
+      -- (ambiente sem GetGuiObjectsAtPosition), arrasta como antes.
+      local overAction = false
+      local okObjects, objects = pcall(function()
+        return gui:GetGuiObjectsAtPosition(input.Position.X, input.Position.Y)
+      end)
+      if okObjects and type(objects) == "table" then
+        for _, object in ipairs(objects) do
+          local node = object
+          while node do
+            if node == actionsBar then overAction = true break end
+            node = node.Parent
           end
+          if overAction then break end
         end
-        if overAction then return end
-        dragging = true
-        dragStart = input.Position
-        startPosition = panel.Position
-        motion:to(panel, {Position=startPosition}, 0)
       end
-    end)
-    lifetime:connect(uis.InputChanged, function(input)
-      if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-        local delta = input.Position - dragStart
-        panel.Position = UDim2.new(
-          startPosition.X.Scale,
-          startPosition.X.Offset + delta.X,
-          startPosition.Y.Scale,
-          startPosition.Y.Offset + delta.Y
-        )
-        clampPanelPosition()
-      end
-    end)
-    lifetime:connect(uis.InputEnded, function(input)
-      if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-        if dragging then clampPanelPosition(true) end
-        dragging = false
-      end
-    end)
+      if overAction then return false end
+      dragStart = input.Position
+      startPosition = panel.Position
+      motion:to(panel, {Position=startPosition}, 0)
+    end, function(input)
+      local delta = input.Position - dragStart
+      panel.Position = UDim2.new(startPosition.X.Scale, startPosition.X.Offset + delta.X,
+        startPosition.Y.Scale, startPosition.Y.Offset + delta.Y)
+      clampPanelPosition()
+    end, function() clampPanelPosition(true) end)
     -- Borda: arrastar e redimensionar (qualquer lado/canto).
     -- Modelo: a faixa externa (EDGE_RESIZE, 8px) redimensiona e a faixa
     -- logo dentro (EDGE_MOVE, 12px) move a janela. O topo ja move pela
@@ -1126,92 +1126,45 @@ function WindowModule.create(lib, config)
       panel.Position = UDim2.new(0.5, center.X - viewport.X * 0.5, 0.5, center.Y - viewport.Y * 0.5)
     end
     -- axisX: -1 borda esquerda, 0, 1 borda direita; axisY: -1 topo, 0, 1 baixo.
-    -- Ligacao manual (igual a title bar), nao Controls.drag: o drag
-    -- casa por UserInputType, nao por identidade do evento, entao o
-    -- toque funciona tanto no Roblox (InputObject reutilizado) quanto
-    -- no mock de teste (cada Fire cria um evento novo).
     local function edgeResize(handle, axisX, axisY)
-      local startCursor, startCenter, startSize
-      local resizing = false
-      lifetime:connect(handle.InputBegan, function(event)
-        if Overlay.busy() then return end
-        local kind = event.UserInputType
-        if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then return end
-        resizing = true
-        startCursor = event.Position
-        startCenter = panelCenter()
+      local startCursor, startCenter, startWidth, startHeight, startZoom
+      Controls.drag(lifetime, handle, function(event)
+        if Overlay.busy() or not logicalWidth then return false end
+        startCursor, startCenter, startZoom = event.Position, panelCenter(), zoom
+        startWidth, startHeight = logicalWidth * targetScale, logicalHeight * targetScale
         motion:to(panel, {Position=panel.Position}, 0)
-        local viewport = gui.AbsoluteSize
-        startSize = Vector2.new(panel.Size.X.Scale*viewport.X + panel.Size.X.Offset, panel.Size.Y.Scale*viewport.Y + panel.Size.Y.Offset)
-      end)
-      lifetime:connect(uis.InputChanged, function(event)
-        if not resizing then return end
-        if event.UserInputType ~= Enum.UserInputType.MouseMovement and event.UserInputType ~= Enum.UserInputType.Touch then return end
-        local viewport = gui.AbsoluteSize
-        if viewport.X <= 0 or viewport.Y <= 0 then return end
-        local dx = event.Position.X - startCursor.X
-        local dy = event.Position.Y - startCursor.Y
-        local newW, newH = startSize.X, startSize.Y
-        local newCenter = startCenter
-        local maxW = math.max(Spec.WINDOW_MIN_W, viewport.X - Spec.WINDOW_EDGE_MARGIN)
-        local maxH = math.max(Spec.WINDOW_MIN_H, viewport.Y - Spec.WINDOW_EDGE_MARGIN)
-        if axisX == 1 then
-          -- Borda direita segue o cursor; esquerda fixa.
-          newW = math.clamp(startSize.X + dx, Spec.WINDOW_MIN_W, maxW)
-          newCenter = Vector2.new((startCenter.X - startSize.X / 2) + newW / 2, newCenter.Y)
-        elseif axisX == -1 then
-          -- Borda esquerda segue o cursor; direita fixa.
-          newW = math.clamp(startSize.X - dx, Spec.WINDOW_MIN_W, maxW)
-          newCenter = Vector2.new((startCenter.X + startSize.X / 2) - newW / 2, newCenter.Y)
-        end
-        if axisY == 1 then
-          -- Borda de baixo segue o cursor; topo fixo.
-          newH = math.clamp(startSize.Y + dy, Spec.WINDOW_MIN_H, maxH)
-          newCenter = Vector2.new(newCenter.X, (startCenter.Y - startSize.Y / 2) + newH / 2)
-        elseif axisY == -1 then
-          -- Borda de cima segue o cursor; baixo fixo.
-          newH = math.clamp(startSize.Y - dy, Spec.WINDOW_MIN_H, maxH)
-          newCenter = Vector2.new(newCenter.X, (startCenter.Y + startSize.Y / 2) - newH / 2)
-        end
-        manualSize = UDim2.fromOffset(newW, newH)
-        panel.Size = manualSize
-        setPanelCenter(newCenter)
-        fit()
+      end, function(event)
+        local dx = (event.Position.X - startCursor.X) * axisX
+        local dy = (event.Position.Y - startCursor.Y) * axisY
+        -- Projeção no eixo da diagonal: a escala é proporcional à
+        -- dimensão que o usuário realmente vê, não ao tamanho lógico.
+        local w = axisX ~= 0 and startWidth or 0
+        local h = axisY ~= 0 and startHeight or 0
+        local factor = 1 + (dx * w + dy * h) / math.max(1, w*w + h*h)
+        local nextZoom = math.clamp(startZoom * factor, minZoom, maxZoom)
+        if nextZoom == zoom then return end
+        zoom = nextZoom
+        targetScale = baseFit * mobileFactor * zoom
+        scale.Scale = targetScale
+        local ratio = zoom / startZoom
+        setPanelCenter(Vector2.new(startCenter.X + axisX * startWidth * (ratio - 1) / 2,
+          startCenter.Y + axisY * startHeight * (ratio - 1) / 2))
         clampPanelPosition()
-      end)
-      lifetime:connect(uis.InputEnded, function(event)
-        if event.UserInputType == Enum.UserInputType.MouseButton1 or event.UserInputType == Enum.UserInputType.Touch then
-          if resizing then clampPanelPosition(true) end
-          resizing = false
-        end
-      end)
+      end, function() clampPanelPosition(true) end)
     end
     local function edgeMove(handle)
       local startCursor, startCenter
-      local moving = false
-      lifetime:connect(handle.InputBegan, function(event)
-        if Overlay.busy() then return end
-        local kind = event.UserInputType
-        if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then return end
-        moving = true
+      Controls.drag(lifetime, handle, function(event)
+        if Overlay.busy() then return false end
         startCursor = event.Position
         startCenter = panelCenter()
         motion:to(panel, {Position=panel.Position}, 0)
-      end)
-      lifetime:connect(uis.InputChanged, function(event)
-        if not moving then return end
-        if event.UserInputType ~= Enum.UserInputType.MouseMovement and event.UserInputType ~= Enum.UserInputType.Touch then return end
+      end, function(event)
         local dx = event.Position.X - startCursor.X
         local dy = event.Position.Y - startCursor.Y
         setPanelCenter(Vector2.new(startCenter.X + dx, startCenter.Y + dy))
         clampPanelPosition()
-      end)
-      lifetime:connect(uis.InputEnded, function(event)
-        if event.UserInputType == Enum.UserInputType.MouseButton1 or event.UserInputType == Enum.UserInputType.Touch then
-          if moving then clampPanelPosition(true) end
-          moving = false
-        end
-      end)
+      end, function() clampPanelPosition(true) end)
     end
     -- Redimensionar pela borda (seção 8): a faixa externa da borda
     -- (EDGE_RESIZE) redimensiona em qualquer lado/canto; a faixa logo
@@ -1220,6 +1173,7 @@ function WindowModule.create(lib, config)
     -- mais hold de 0.45s: a zona e por posicao, nao por tempo.
     -- Respeita mínimo/máximo; o conteúdo se adapta (nav/páginas/
     -- footer usam UDim2 relativo ao painel) e o fit recalcula a escala.
+    local edgeResizeWidth = mobileFactor > 1 and Spec.MOBILE_EDGE_RESIZE or Spec.EDGE_RESIZE
     if config.Resizable ~= false then
       -- Frame (não TextButton): um botão aqui, com ZIndex alto, viraria
       -- o "botão do topo" em qualquer clique (o input chega em todos os
@@ -1233,7 +1187,8 @@ function WindowModule.create(lib, config)
       grip.BorderSizePixel = 0
       grip.AnchorPoint = Vector2.new(1, 1)
       grip.Position = UDim2.new(1, -Spec.RESIZE_GRIP_OFFSET, 1, -Spec.RESIZE_GRIP_OFFSET)
-      grip.Size = UDim2.fromOffset(Spec.RESIZE_GRIP, Spec.RESIZE_GRIP)
+      local gripSize = mobileFactor > 1 and Spec.MOBILE_RESIZE_GRIP or Spec.RESIZE_GRIP
+      grip.Size = UDim2.fromOffset(gripSize, gripSize)
       -- Um acima das faixas de borda: o grip (visível) ganha
       -- o input onde ele se sobrepoe as faixas de baixo/direita, entao
       -- arrastar o grip sempre redimensiona os dois eixos (canto BR),
@@ -1260,7 +1215,7 @@ function WindowModule.create(lib, config)
         edgeResize(handle, axisX, axisY)
         return handle
       end
-      local er, ec = Spec.EDGE_RESIZE, Spec.EDGE_CORNER
+      local er, ec = edgeResizeWidth, mobileFactor > 1 and Spec.MOBILE_EDGE_CORNER or Spec.EDGE_CORNER
       resizeHandle("ResizeLeft", Vector2.new(0, 0), UDim2.new(0, 0, 0, ec), UDim2.new(0, er, 1, -2 * ec), -1, 0)
       resizeHandle("ResizeRight", Vector2.new(1, 0), UDim2.new(1, 0, 0, ec), UDim2.new(0, er, 1, -2 * ec), 1, 0)
       resizeHandle("ResizeTop", Vector2.new(0, 0), UDim2.new(0, ec, 0, 0), UDim2.new(1, -2 * ec, 0, er), 0, -1)
@@ -1288,9 +1243,9 @@ function WindowModule.create(lib, config)
       edgeMove(handle)
       return handle
     end
-    moveBand("MoveLeft", Vector2.new(0, 0), UDim2.new(0, Spec.EDGE_RESIZE, 0, 0), UDim2.new(0, Spec.EDGE_MOVE, 1, 0))
-    moveBand("MoveRight", Vector2.new(1, 0), UDim2.new(1, -Spec.EDGE_RESIZE, 0, 0), UDim2.new(0, Spec.EDGE_MOVE, 1, 0))
-    moveBand("MoveBottom", Vector2.new(0, 1), UDim2.new(0, 0, 1, -Spec.EDGE_RESIZE), UDim2.new(1, 0, 0, Spec.EDGE_MOVE))
+    moveBand("MoveLeft", Vector2.new(0, 0), UDim2.new(0, edgeResizeWidth, 0, 0), UDim2.new(0, Spec.EDGE_MOVE, 1, 0))
+    moveBand("MoveRight", Vector2.new(1, 0), UDim2.new(1, -edgeResizeWidth, 0, 0), UDim2.new(0, Spec.EDGE_MOVE, 1, 0))
+    moveBand("MoveBottom", Vector2.new(0, 1), UDim2.new(0, 0, 1, -edgeResizeWidth), UDim2.new(1, 0, 0, Spec.EDGE_MOVE))
     window:BindAction("Exodus.Minimize",minimizeKey,function() window:Toggle() end)
   end
 
@@ -1379,7 +1334,7 @@ function WindowModule.create(lib, config)
     local navCtx = Scope.attach(ctx, navButton)
     window._paints[tab._paint] = tab._paint
     navCtx.lifetime:onDestroy(function() window._paints[tab._paint] = nil end)
-    navCtx.lifetime:connect(navButton.Activated, function()
+    Pointer.activate(navCtx.lifetime, navButton, function()
       window:SelectTab(tab)
     end)
     if not window._selectedTab then
@@ -1514,14 +1469,15 @@ function WindowModule.create(lib, config)
     titleLabel.Position = UDim2.fromOffset(Spec.INSET + Spec.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, Spec.TITLEBAR_TITLE_Y_SUB)
   end
 
-  -- Redimensiona a janela em runtime (mesmo caminho do grip manual:
-  -- o fit recalcula a escala e o conteúdo se adapta).
+  -- SetSize troca explicitamente o tamanho lógico; o gesto nas bordas
+  -- só altera a escala da janela inteira.
   function window:SetSize(size)
     if typeof(size) ~= "UDim2" then
       warn("[ExodusUi] SetSize precisa de um UDim2.")
       return
     end
     manualSize = size
+    zoom = 1
     panel.Size = size
     window:Fit()
   end

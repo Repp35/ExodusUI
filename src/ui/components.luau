@@ -1,5 +1,6 @@
 --!optimize 2
 local Spec = require(script.Parent.Parent.foundation.spec)
+local Pointer = require(script.Parent.Parent.core.pointer)
 local Motion = require(script.Parent.Parent.core.motion)
 local Components = {}
 
@@ -97,7 +98,7 @@ function Components.Radio(api, config)
     local corner = Instance.new("UICorner")
     corner.CornerRadius = UDim.new(0,Spec.RADIUS.control)
     corner.Parent = btn
-    api.Lifetime:connect(btn.Activated,function()
+    Pointer.activate(api.Lifetime, btn, function()
       if api.Handle._enabled then api.Handle:SetValue(value) end
     end)
     buttons[i] = btn

@@ -264,7 +264,7 @@ local function entranceAndComponents()
     assert(panel.BackgroundTransparency <= previous and previous-panel.BackgroundTransparency < 0.07)
     previous = panel.BackgroundTransparency
     if n==12 then
-      assert(math.abs(previous-(1+resting)/2)<0.001 and scale.Scale>initialScale)
+      assert(math.abs(previous-(1+resting)/2)<0.001 and scale.Scale==initialScale)
       assert(edge.Transparency<1 and edge.Transparency>0.5)
       assert(math.abs(text.TextTransparency-0.5)<0.001 and math.abs(star.ImageTransparency-0.5)<0.001)
       window:Fit()
@@ -395,7 +395,7 @@ local function entranceAndComponents()
   local paused = lib:CreateWindow({Visible=true})
   frames:Fire(1/60)
   frames:Fire(5)
-  assert(paused.Instance.BackgroundTransparency>0.95, "stall cannot skip the fade")
+  assert(paused.Instance.BackgroundTransparency>0.90, "stall cannot skip the fade")
   paused:Hide()
   frames:Fire(1)
   assert(paused.Instance.Visible, "exit retains the panel until its fade finishes")
@@ -451,3 +451,61 @@ local function entranceAndComponents()
 end
 entranceAndComponents()
 print("First frame, fade, outline, automatic layout and child reversal checks passed")
+
+local function exclusiveTouchAndMobile()
+  local lib = loadLibrary()
+  local desktop = lib:CreateWindow({Visible=true, Animations=false})
+  local desktopScale = desktop.Instance:FindFirstChildOfClass("UIScale").Scale
+  local width = desktop.Instance.Size.X.Offset * desktopScale
+  local height = desktop.Instance.Size.Y.Offset * desktopScale
+  desktop:Destroy()
+  input.TouchEnabled, input.KeyboardEnabled, input.MouseEnabled = true, false, false
+  local window = lib:CreateWindow({Visible=true, Animations=false})
+  local scale = window.Instance:FindFirstChildOfClass("UIScale").Scale
+  assert(math.abs(scale/desktopScale-1.2)<1e-6, "mobile content uses 120% scale")
+  assert(math.abs(window.Instance.Size.X.Offset*scale-width)<1e-6 and math.abs(window.Instance.Size.Y.Offset*scale-height)<1e-6,
+    "mobile preserves the external default dimensions")
+  local tab = window:AddTab("Touch")
+  local slider = tab:AddSlider("Slider",{Min=0,Max=100,Default=0})
+  local toggle = tab:AddToggle("Toggle",{Default=false})
+  local hit = find(slider.Instance,"SliderHit")
+  local switch = find(toggle.Instance,"Click")
+  local scroll = tab.Instance
+  hit.AbsolutePosition=Vector2.new(100,100)
+  hit.AbsoluteSize=Vector2.new(200,30)
+  switch.AbsolutePosition=Vector2.new(100,150)
+  switch.AbsoluteSize=Vector2.new(100,30)
+  local finger={UserInputType=Enum.UserInputType.Touch,Position=Vector2.new(150,110)}
+  beginPointer(hit,finger)
+  assert(not scroll.ScrollingEnabled and slider.Value==25,"slider locks scroll")
+  local other={UserInputType=Enum.UserInputType.Touch,Position=Vector2.new(130,160)}
+  beginPointer(switch,other)
+  switch.Activated:Fire(other)
+  input.InputEnded:Fire(other)
+  assert(not toggle.Value and not scroll.ScrollingEnabled,"second touch cannot click or unlock scroll")
+  finger.Position=Vector2.new(350,110)
+  input.InputChanged:Fire(finger)
+  finger.Position=Vector2.new(200,110)
+  input.InputChanged:Fire(finger)
+  assert(slider.Value==25 and not scroll.ScrollingEnabled,"leaving the slider cancels its drag until release")
+  input.InputEnded:Fire(finger)
+  assert(scroll.ScrollingEnabled,"scroll restored")
+  beginPointer(switch,other)
+  assert(not scroll.ScrollingEnabled,"toggle locks scrolling too")
+  input.InputEnded:Fire(other)
+  switch.Activated:Fire(other)
+  assert(toggle.Value and scroll.ScrollingEnabled,"direct tap activates and restores scroll")
+  switch.Activated:Fire(other)
+  assert(toggle.Value,"one physical click runs only once")
+  beginPointer(switch,other)
+  input.WindowFocusReleased:Fire()
+  assert(scroll.ScrollingEnabled, "focus loss releases scroll")
+  scroll.ScrollingEnabled=false
+  beginPointer(switch,other)
+  input.InputEnded:Fire(other)
+  assert(not scroll.ScrollingEnabled, "a deliberately disabled scroll stays disabled")
+  lib:Destroy(true)
+  input.TouchEnabled, input.KeyboardEnabled, input.MouseEnabled = nil,nil,nil
+end
+exclusiveTouchAndMobile()
+print("Exclusive touch, scroll, mobile scale and proportional resize checks passed")

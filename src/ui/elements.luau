@@ -5,6 +5,7 @@
 -- OnChanged, SetTitle, SetVisible, SetEnabled, Destroy.
 -- Erro de uso da warn e ignora a chamada, nunca quebra a janela.
 
+local Pointer = require(script.Parent.Parent.core.pointer)
 local Shortcuts = require(script.Parent.Parent.core.shortcuts)
 local Layout = require(script.Parent.Parent.foundation.layout)
 local Theme = require(script.Parent.Parent.theme.theme)
@@ -332,10 +333,10 @@ end
 
 local function connectClick(ctx, button, fn)
   if ctx.lifetime then
-    ctx.lifetime:connect(button.Activated, fn)
+    Pointer.activate(ctx.lifetime, button, fn)
   else
     pcall(function()
-      button.Activated:Connect(fn)
+      Pointer.activate(nil, button, fn)
     end)
   end
 end

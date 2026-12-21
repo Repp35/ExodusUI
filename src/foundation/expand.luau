@@ -1,5 +1,6 @@
 --!optimize 2
 local Layout = require(script.Parent.layout)
+local Pointer = require(script.Parent.Parent.core.pointer)
 local Motion = require(script.Parent.Parent.core.motion)
 local Spec = require(script.Parent.Parent.foundation.spec)
 local Assets = require(script.Parent.Parent.theme.assets)
@@ -81,7 +82,7 @@ function Expand.createController(opts)
     Expand.setExpanded(opts.motion, opts.container, show, icon, force)
   end
   function controller:IsExpanded() return expanded end
-  opts.lifetime:connect(button.Activated, function() controller:SetExpanded(not expanded) end)
+  Pointer.activate(opts.lifetime, button, function() controller:SetExpanded(not expanded) end)
   -- Estado inicial, sem o guarda: o chevron já nasce girado e, se
   -- fechado, o container é escondido na criação. O filho já nasce
   -- escondido, então aplicar de novo não muda nada para ele.

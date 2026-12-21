@@ -78,7 +78,7 @@ function Instance.new(class)
   if class == "UIBlur" then error("Unsupported") end
   local object = {_type="Instance",_props={ClassName=class,Name=class,Visible=true,Position=UDim2.new(),
     TextTransparency=0,ImageTransparency=0,TextStrokeTransparency=1,Transparency=0,ScrollBarImageTransparency=0,
-    Font=Enum.Font.Gotham,ZIndex=1,AbsoluteSize={X=580,Y=460},AbsolutePosition={X=0,Y=0}},
+    Font=Enum.Font.Gotham,ZIndex=1,ScrollingEnabled=true,AbsoluteSize={X=580,Y=460},AbsolutePosition={X=0,Y=0}},
     _children={},_attributes={},_signals={}}
   setmetatable(object, {
     __index=function(self,key)
@@ -221,6 +221,11 @@ function Color3.new(...)
 end
 local root=Instance.new("Folder")
 local input={InputBegan=signal(),InputEnded=signal(),InputChanged=signal(),WindowFocusReleased=signal(),GetFocusedTextBox=function() return nil end}
+local function beginPointer(area,event)
+  input.InputBegan:Fire(event,false)
+  area.InputBegan:Fire(event)
+end
+
 local deferTweens = false
 local pendingTweens = {}
 local services={CoreGui=root,UserInputService=input,GuiService={},Players={LocalPlayer=nil},
@@ -335,7 +340,7 @@ assert(mini:GetState() == true)
 mini.Button.Activated:Fire()
 assert(mini:GetState() == false)
 local dragPointer={UserInputType=Enum.UserInputType.Touch,Position={X=100,Y=100}}
-mini.Button.InputBegan:Fire(dragPointer)
+beginPointer(mini.Button,dragPointer)
 dragPointer.Position={X=120,Y=120}
 input.InputChanged:Fire(dragPointer)
 assert(mini:IsDragging(),"mini IsDragging during drag")
@@ -567,13 +572,14 @@ local cardBorder = card.Parent:FindFirstChildOfClass("UIStroke")
 local cardColor, cardOpacity = card.BackgroundColor3, card.BackgroundTransparency
 local restingCardBorder = cardBorder.Transparency
 assert(clickArea.Parent == track and border and not clickArea:FindFirstChildOfClass("UIStroke"))
-local press = {UserInputType=Enum.UserInputType.MouseButton1}
+local press = {UserInputType=Enum.UserInputType.MouseButton1,Position=Vector2.new(10,10)}
 local resting = border.Transparency
-clickArea.InputBegan:Fire(press)
+beginPointer(clickArea,press)
 assert(border.Transparency < resting, "press highlights the switch")
 assert(cardBorder.Transparency == restingCardBorder, "press on the switch leaves the card border alone")
 assert(card.BackgroundColor3 == cardColor and card.BackgroundTransparency == cardOpacity)
-clickArea.InputEnded:Fire(press)
+input.InputEnded:Fire(press)
+  clickArea.InputEnded:Fire(press)
 assert(border.Transparency == resting)
 -- O mesmo contorno adaptativo é usado em repouso, hover e clique.
 -- A interação altera somente a opacidade, sem saturar a superfície.
@@ -585,8 +591,9 @@ for _, tint in ipairs({Color3.fromRGB(140,45,50), Color3.fromRGB(45,125,65), Col
   assert(math.abs(edgeH-h) < 1e-6 and edgeS <= s and edgeV > v and edgeV - v <= 0.301,
     "dark colors receive a limited lighter outline without saturation boost")
   local base = border.Color:ToHex()
-  clickArea.InputBegan:Fire(press)
+  beginPointer(clickArea,press)
   assert(border.Color:ToHex() == base and border.Transparency < resting and track.BackgroundColor3 == tint)
+  input.InputEnded:Fire(press)
   clickArea.InputEnded:Fire(press)
   assert(border.Color:ToHex() == base and border.Transparency == resting, "press restores resting opacity")
 end
@@ -604,10 +611,11 @@ track.BackgroundColor3 = originalTrackColor
 -- Clique no FUNDO do card: alterna o toggle e clareia o contorno do card.
 local background = control("AutoFarm", "Background")
 assert(background and background.Parent == card, "toggle has a full-card background click area")
-background.InputBegan:Fire(press)
+beginPointer(background,press)
 assert(cardBorder.Transparency < restingCardBorder, "press on the card background brightens the card border")
 assert(border.Transparency == resting, "press on the background leaves the switch border alone")
-background.InputEnded:Fire(press)
+input.InputEnded:Fire(press)
+  background.InputEnded:Fire(press)
 assert(cardBorder.Transparency == restingCardBorder)
 click(background)
 assert(opts.AutoFarm.Value and control("AutoFarm", "Thumb").Position.X.Scale == 1)
@@ -638,7 +646,7 @@ edit(control("PlayerName","Input"),"Alex")
 edit(control("Delay","Number"),"2.5")
 assert(opts.PlayerName.Value=="Alex" and opts.Delay.Value==2.5)
 local drag={UserInputType=Enum.UserInputType.Touch,Position={X=290,Y=0}}
-control("WalkSpeed","SliderHit").InputBegan:Fire(drag)
+beginPointer(control("WalkSpeed","SliderHit"),drag)
 assert(opts.WalkSpeed.Value==50)
 input.InputEnded:Fire(drag)
 local rail = control("WalkSpeed", "Rail")
@@ -671,6 +679,7 @@ assert(not control("Target","Options").Visible,"dropdown closes on Escape")
 click(control("Target","Dropdown"))
 assert(control("Target","Options").Visible)
 input.InputBegan:Fire({UserInputType=Enum.UserInputType.MouseButton1,Position={X=700,Y=500}},false)
+input.InputEnded:Fire({UserInputType=Enum.UserInputType.MouseButton1})
 assert(not control("Target","Options").Visible,"dropdown closes on outside click")
 click(control("Modes","Dropdown"))
 click(find(opts.Modes.Instance,"Option","Evento"))
@@ -688,7 +697,7 @@ for _,exit in ipairs({"Cancelar","Backdrop","Escape","Aplicar"}) do
     local touch={UserInputType=Enum.UserInputType.Touch,Position={X=290,Y=230}}
     local area = find(box,name)
     local target = area:FindFirstChild("SliderHit") or area
-    target.InputBegan:Fire(touch)
+    beginPointer(target,touch)
     input.InputEnded:Fire(touch)
   end
   edit(find(box,"Hex"),"invalid")
@@ -696,7 +705,7 @@ for _,exit in ipairs({"Cancelar","Backdrop","Escape","Aplicar"}) do
   assert(box.Parent and opts.Tint.Value==initial)
   edit(find(box,"Hex"),"#F02040")
   local touch={UserInputType=Enum.UserInputType.Touch,Position={X=290,Y=0}}
-  find(find(box,"Alpha"),"SliderHit").InputBegan:Fire(touch)
+  beginPointer(find(find(box,"Alpha"),"SliderHit"),touch)
   input.InputEnded:Fire(touch)
   if exit=="Backdrop" then click(find(root,"Backdrop"))
   elseif exit=="Escape" then input.InputBegan:Fire({KeyCode=Enum.KeyCode.Escape},false)
@@ -821,12 +830,14 @@ local topCardBorder = topCard:FindFirstChildOfClass("UIStroke")
 local topResting = topTrackBorder.Transparency
 local topCardResting = topCardBorder.Transparency
 local realClick = {UserInputType = Enum.UserInputType.MouseButton1, Position = {X = 100, Y = 100}}
-topClick.InputBegan:Fire(realClick)
+beginPointer(topClick,realClick)
 topBackground.InputBegan:Fire(realClick)
 assert(topTrackBorder.Transparency < topResting, "real switch press brightens the track")
 assert(topCardBorder.Transparency == topCardResting, "real switch press leaves the card border alone")
-topClick.InputEnded:Fire(realClick)
-topBackground.InputEnded:Fire(realClick)
+input.InputEnded:Fire(realClick)
+  topClick.InputEnded:Fire(realClick)
+input.InputEnded:Fire(realClick)
+  topBackground.InputEnded:Fire(realClick)
 assert(topTrackBorder.Transparency == topResting, "switch border rests after release")
 topWin:Destroy()
 click(control("LockedFeature", "Click"))
@@ -852,12 +863,12 @@ opts["Mini.Manual.Visible"]:SetValue(true)
 local manual = find(root, "Mini_Manual")
 local action = find(manual, "ActionButton")
 local pointer = {UserInputType=Enum.UserInputType.Touch, Position={X=120,Y=120}}
-action.InputBegan:Fire(pointer)
+beginPointer(action,pointer)
 assert(opts.Status.Value == "Pressionado")
 input.InputEnded:Fire(pointer)
 assert(opts.Status.Value == "Solto")
 local header = find(manual, "DragHeader")
-header.InputBegan:Fire(pointer)
+beginPointer(header,pointer)
 pointer.Position = {X=140,Y=150}
 input.InputChanged:Fire(pointer)
 input.InputEnded:Fire(pointer)
@@ -870,14 +881,14 @@ assert(manual:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 12)
 assert(manual.Size.X.Offset == 252 and action.BackgroundTransparency == 0.75)
 opts["Mini.Manual.Locked"]:SetValue(true)
 local position = manual.Position
-header.InputBegan:Fire(pointer)
+beginPointer(header,pointer)
 pointer.Position = {X=180,Y=180}
 input.InputChanged:Fire(pointer)
 input.InputEnded:Fire(pointer)
 assert(manual.Position == position)
 opts["Mini.Manual.Locked"]:SetValue(false)
 local mouse = {UserInputType=Enum.UserInputType.MouseButton1, Position={X=0,Y=0}}
-header.InputBegan:Fire(mouse)
+beginPointer(header,mouse)
 input.InputChanged:Fire({UserInputType=Enum.UserInputType.MouseMovement, Position={X=12,Y=20}})
 input.InputEnded:Fire(mouse)
 assert(manual.Position ~= position, "mouse can drag after unlocking")
@@ -983,8 +994,8 @@ do
   local reopen = find(launcher,"Reopen")
   local logo = find(reopen,"Icon")
   assert(logo and logo.Parent.Size.X.Offset == 34 and logo.Parent.Size.Y.Offset == 34, "launcher logo is larger")
-  local pointer = {UserInputType=Enum.UserInputType.MouseButton1}
-  reopen.InputBegan:Fire(pointer)
+  local pointer = {UserInputType=Enum.UserInputType.MouseButton1,Position=Vector2.new(10,10)}
+  beginPointer(reopen,pointer)
   local function scaleTween()
     for tween in pairs(pendingTweens) do
       if tween._object == scale then return tween end
@@ -992,6 +1003,7 @@ do
   end
   local down = scaleTween()
   assert(down and down._properties.Scale < 1 and down._info[1] == 0.09 and down._info[2] == Enum.EasingStyle.Sine)
+  input.InputEnded:Fire(pointer)
   reopen.InputEnded:Fire(pointer)
   local up = scaleTween()
   assert(up and up ~= down and not pendingTweens[down] and up._properties.Scale == 1 and up._info[1] == 0.14)
@@ -1044,7 +1056,7 @@ do
   local reopen = launcher:FindFirstChild("Reopen")
   local function dragPastLeft(target, surface)
     local gesture = {UserInputType=Enum.UserInputType.Touch, Position=Vector2.new(10,10)}
-    surface.InputBegan:Fire(gesture)
+    beginPointer(surface,gesture)
     gesture.Position = Vector2.new(-100,10)
     input.InputChanged:Fire(gesture)
     assert(target.Position.X.Offset == -32, "drag can cross the edge with 16 px reachable")
@@ -1056,8 +1068,9 @@ do
     end
     assert(returnTween and returnTween._info[1] == 0.32 and returnTween._info[2] == Enum.EasingStyle.Back
       and returnTween._info[3] == Enum.EasingDirection.Out)
-    -- Grabbing again during the return stops the animation under the pointer.
-    surface.InputBegan:Fire(gesture)
+    -- Grabbing again during the return starts on the visible part.
+    gesture.Position = Vector2.new(10,10)
+    beginPointer(surface,gesture)
     assert(not pendingTweens[returnTween], "re-grab cancels spring")
     input.InputEnded:Fire(gesture)
     finishTweens()
@@ -1071,7 +1084,7 @@ do
   local titleBar = panel:FindFirstChild("TitleBar")
   titleBar:FindFirstChild("HeaderActions").Visible = false
   local gesture = {UserInputType=Enum.UserInputType.Touch, Position=Vector2.new(100,100)}
-  titleBar.InputBegan:Fire(gesture)
+  beginPointer(titleBar,gesture)
   gesture.Position = Vector2.new(-200,100)
   input.InputChanged:Fire(gesture)
   local outside = panel.Position.X.Offset
@@ -1097,7 +1110,7 @@ assert(enteringPanel.BackgroundTransparency == 1, "entrance starts transparent")
 local startScale = enteringScale.Scale
 finishTweens()
 assert(enteringPanel.BackgroundTransparency < 1, "entrance ends opaque")
-assert(enteringScale.Scale > startScale, "entrance ends at full size")
+assert(enteringScale.Scale == startScale, "entrance keeps internal layout at its fitted scale")
 -- Saida: Destroy() some com fade antes de desmontar.
 deferTweens = true
 local enteringLauncher = entering.Gui:FindFirstChild("Launcher")
@@ -1234,10 +1247,16 @@ local dlg = r4win:Dialog({
 })
 local actions = dlg.Instance:FindFirstChild("Actions")
 local totalWidth = 0
-for _, child in ipairs(actions:GetChildren()) do
+for _, child in ipairs(actions:FindFirstChild("ActionContent"):GetChildren()) do
   if child:IsA("TextButton") then totalWidth += child.Size.X.Offset + 8 end
 end
 assert(totalWidth - 8 <= 440 - 24, "icon dialog buttons fit")
+local actionContent=actions:FindFirstChild("ActionContent")
+assert(actionContent.Position.X.Offset>=4 and actionContent.Size.X.Offset+2*actionContent.Position.X.Offset==actions.CanvasSize.X.Offset)
+assert(not actions.ScrollingEnabled)
+for _=1,4 do dlg:AddButton({Title="More"}) end
+assert(actions.ScrollingEnabled and actionContent.Position.X.Offset>=4 and
+  actionContent.Size.X.Offset+2*actionContent.Position.X.Offset==actions.CanvasSize.X.Offset, "overflow preserves both outline margins")
 dlg:Close(true)
 -- Filho: EXPERIMENTO (Spec.CHILD_OUTLINE) — o filho tem contorno
 -- proprio, igual a um componente solto; o contorno do pai continua.
@@ -1348,7 +1367,7 @@ local r5panel = r5win.Instance
 local r5titleBar = r5panel:FindFirstChild("TitleBar")
 local r5actions = r5titleBar:FindFirstChild("HeaderActions")
 local function fireTitleDrag(from, to)
-  r5titleBar.InputBegan:Fire({ UserInputType = Enum.UserInputType.MouseButton1, Position = from })
+  beginPointer(r5titleBar,{ UserInputType = Enum.UserInputType.MouseButton1, Position = from })
   input.InputChanged:Fire({ UserInputType = Enum.UserInputType.MouseMovement, Position = to })
   input.InputEnded:Fire({ UserInputType = Enum.UserInputType.MouseButton1 })
 end
@@ -1375,7 +1394,7 @@ local grip = r5win._resizeGrip
 assert(grip and grip.Name == "ResizeGrip", "window has a resize grip")
 assert(grip:FindFirstChildOfClass("ImageLabel"), "resize grip has a visible handle")
 local function gripPress(pos)
-  grip.InputBegan:Fire({ UserInputType = Enum.UserInputType.MouseButton1, Position = pos })
+  beginPointer(grip,{ UserInputType = Enum.UserInputType.MouseButton1, Position = pos })
 end
 local function gripMove(pos)
   input.InputChanged:Fire({ UserInputType = Enum.UserInputType.MouseMovement, Position = pos })
@@ -1383,45 +1402,33 @@ end
 local function gripRelease()
   input.InputEnded:Fire({ UserInputType = Enum.UserInputType.MouseButton1 })
 end
--- Arrastar o grip redimensiona na hora (sem hold): a borda segue o
--- cursor e a borda oposta fica fixa. O máximo é viewport - 24.
-gripPress(Vector2.new(570, 450))
-gripMove(Vector2.new(600, 480))
--- Delta (+30,+30) a partir do início (570,450): 610x490, travado no
--- máximo (580-24=556, 460-24=436).
-assert(r5panel.Size.X.Offset == 556 and r5panel.Size.Y.Offset == 436, "drag on the grip resizes immediately (clamped to viewport - 24)")
-gripMove(Vector2.new(500, 400))
--- Delta (-70,-50) a partir do início (570,450): 510x410.
-assert(r5panel.Size.X.Offset == 510 and r5panel.Size.Y.Offset == 410, "drag on the grip resizes the window")
+-- A escala inteira muda proporcionalmente, sem alterar o tamanho lógico.
+local originalSize = r5panel.Size
+local r5scale = r5panel:FindFirstChildOfClass("UIScale")
+local originalScale = r5scale.Scale
+gripPress(Vector2.new(570,450))
+gripMove(Vector2.new(500,400))
+assert(r5scale.Scale < originalScale and r5panel.Size == originalSize, "drag uniformly scales all content")
+gripMove(Vector2.new(570,450))
+assert(math.abs(r5scale.Scale-originalScale)<1e-6, "returning to the same point restores the original scale")
 gripRelease()
--- Mínimo: arrastar muito para cima/esquerda trava em 320x280.
-gripPress(Vector2.new(570, 450))
-gripMove(Vector2.new(0, 0))
-assert(r5panel.Size.X.Offset == 320 and r5panel.Size.Y.Offset == 280, "resize respects the minimum size")
-gripRelease()
--- Borda: os 7 handles de resize e as 3 faixas de mover existem.
-for _, name in ipairs({ "ResizeLeft", "ResizeRight", "ResizeTop", "ResizeBottom", "ResizeTL", "ResizeTR", "ResizeBL" }) do
-  assert(r5panel:FindFirstChild(name), "edge resize handle exists: " .. name)
-end
-for _, name in ipairs({ "MoveLeft", "MoveRight", "MoveBottom" }) do
-  assert(r5panel:FindFirstChild(name), "edge move band exists: " .. name)
-end
--- Arrastar a borda direita redimensiona só a largura (a esquerda fica).
-local edgeBeforeW = r5panel.Size.X.Offset
-local edgeBeforeH = r5panel.Size.Y.Offset
+for _, name in ipairs({"ResizeLeft","ResizeRight","ResizeTop","ResizeBottom","ResizeTL","ResizeTR","ResizeBL",
+  "MoveLeft","MoveRight","MoveBottom"}) do assert(r5panel:FindFirstChild(name)) end
 local rightEdge = r5panel:FindFirstChild("ResizeRight")
-rightEdge.InputBegan:Fire({ UserInputType = Enum.UserInputType.MouseButton1, Position = Vector2.new(448, 230) })
-input.InputChanged:Fire({ UserInputType = Enum.UserInputType.MouseMovement, Position = Vector2.new(500, 230) })
-assert(r5panel.Size.X.Offset == edgeBeforeW + 52 and r5panel.Size.Y.Offset == edgeBeforeH, "drag on the right edge resizes only the width")
-input.InputEnded:Fire({ UserInputType = Enum.UserInputType.MouseButton1 })
--- Arrastar a faixa de mover da esquerda move a janela sem mudar o tamanho.
+local before = r5scale.Scale
+beginPointer(rightEdge,{UserInputType=Enum.UserInputType.MouseButton1,Position=Vector2.new(448,230)})
+gripMove(Vector2.new(448-before*580*0.01,230))
+assert(math.abs(r5scale.Scale-before*0.99)<1e-6, "1% edge movement changes the displayed scale by 1%")
+gripRelease()
+r5panel.Position = UDim2.fromScale(0.5,0.5)
 local moveBeforePos = r5panel.Position
 local moveLeft = r5panel:FindFirstChild("MoveLeft")
-moveLeft.InputBegan:Fire({ UserInputType = Enum.UserInputType.MouseButton1, Position = Vector2.new(140, 230) })
-input.InputChanged:Fire({ UserInputType = Enum.UserInputType.MouseMovement, Position = Vector2.new(180, 260) })
-assert(r5panel.Position.X.Offset == moveBeforePos.X.Offset + 40 and r5panel.Position.Y.Offset == moveBeforePos.Y.Offset + 30, "drag on the move band moves the window")
-assert(r5panel.Size.X.Offset == edgeBeforeW + 52 and r5panel.Size.Y.Offset == edgeBeforeH, "move band does not resize")
-input.InputEnded:Fire({ UserInputType = Enum.UserInputType.MouseButton1 })
+local beforeMoveScale = r5scale.Scale
+beginPointer(moveLeft,{UserInputType=Enum.UserInputType.MouseButton1,Position=Vector2.new(140,230)})
+gripMove(Vector2.new(180,260))
+assert(r5panel.Position.X.Offset == moveBeforePos.X.Offset+40 and r5panel.Position.Y.Offset == moveBeforePos.Y.Offset+30)
+assert(r5scale.Scale==beforeMoveScale, "move band does not resize")
+gripRelease()
 -- Resizable = false: sem grip e sem handles de resize, mas com mover.
 local noRsz = r5:CreateWindow({ Title = "NoRsz", Resizable = false })
 local noRszPanel = noRsz.Instance
@@ -1793,20 +1800,40 @@ local touchBar = touchPanel:FindFirstChild("TitleBar")
 local touchActions = touchBar:FindFirstChild("HeaderActions")
 touchActions.Visible = false
 local touchStart = touchPanel.Position
-touchBar.InputBegan:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(100, 100) })
-input.InputChanged:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(200, 150) })
-input.InputEnded:Fire({ UserInputType = Enum.UserInputType.Touch })
-assert(touchPanel.Position.X.Offset == touchStart.X.Offset + 100
-  and touchPanel.Position.Y.Offset == touchStart.Y.Offset + 50, "touch drags the title bar")
-touchActions.Visible = true
-local touchGrip = touchWin._resizeGrip
--- Toque no grip redimensiona na hora (sem hold), igual ao mouse.
-touchGrip.InputBegan:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(570, 450) })
-input.InputChanged:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(600, 480) })
-assert(touchPanel.Size.X.Offset == 556 and touchPanel.Size.Y.Offset == 436, "touch drag on the grip resizes immediately (clamped to viewport - 24)")
-input.InputChanged:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(500, 400) })
-assert(touchPanel.Size.X.Offset == 510 and touchPanel.Size.Y.Offset == 410, "touch drag on the grip resizes the window")
-input.InputEnded:Fire({ UserInputType = Enum.UserInputType.Touch })
+local finger = {UserInputType=Enum.UserInputType.Touch,Position=Vector2.new(100,100)}
+beginPointer(touchBar,finger)
+finger.Position=Vector2.new(200,150)
+input.InputChanged:Fire(finger)
+input.InputEnded:Fire(finger)
+assert(touchPanel.Position.X.Offset == touchStart.X.Offset+100 and touchPanel.Position.Y.Offset == touchStart.Y.Offset+50)
+touchActions.Visible=true
+local touchGrip=touchWin._resizeGrip
+local touchScale=touchPanel:FindFirstChildOfClass("UIScale")
+local atRest=touchScale.Scale
+-- Um gesto iniciado fora não ganha a borda ao atravessá-la.
+local outside={UserInputType=Enum.UserInputType.Touch,Position=Vector2.new(700,500)}
+input.InputBegan:Fire(outside,false)
+outside.Position=Vector2.new(570,450)
+touchGrip.InputBegan:Fire(outside)
+input.InputChanged:Fire(outside)
+assert(touchScale.Scale==atRest,"outside touch cannot claim resize")
+input.InputEnded:Fire(outside)
+finger.Position=Vector2.new(570,450)
+beginPointer(touchGrip,finger)
+finger.Position=Vector2.new(500,400)
+input.InputChanged:Fire(finger)
+assert(touchScale.Scale<atRest,"direct touch scales")
+local heldScale=touchScale.Scale
+local second={UserInputType=Enum.UserInputType.Touch,Position=Vector2.new(100,100)}
+beginPointer(touchPanel:FindFirstChild("ResizeTL"),second)
+second.Position=Vector2.new(300,300)
+input.InputChanged:Fire(second)
+input.InputEnded:Fire(second)
+assert(touchScale.Scale==heldScale,"second finger cannot resize or end the first touch")
+finger.Position=Vector2.new(570,450)
+input.InputChanged:Fire(finger)
+assert(math.abs(touchScale.Scale-atRest)<1e-6,"the original touch retains control")
+input.InputEnded:Fire(finger)
 touchWin:Destroy()
 -- Fechar durante animações: destruir no meio da entrada e reiniciar
 -- no meio da entrada terminam destruindo a janela.
@@ -1869,13 +1896,13 @@ local lockMini = r5win:AddMini("LockT", { Title = "L", Locked = true })
 lockMini:Show()
 local lockPos = lockMini.Instance.Position
 local dragPointer = { UserInputType = Enum.UserInputType.MouseButton1, Position = { X = 100, Y = 100 } }
-lockMini.Button.InputBegan:Fire(dragPointer)
+beginPointer(lockMini.Button,dragPointer)
 dragPointer.Position = { X = 150, Y = 150 }
 input.InputChanged:Fire(dragPointer)
 input.InputEnded:Fire(dragPointer)
 assert(lockMini.Instance.Position == lockPos, "locked mini does not move")
 lockMini:SetLocked(false)
-lockMini.Button.InputBegan:Fire(dragPointer)
+beginPointer(lockMini.Button,dragPointer)
 dragPointer.Position = { X = 170, Y = 170 }
 input.InputChanged:Fire(dragPointer)
 input.InputEnded:Fire(dragPointer)

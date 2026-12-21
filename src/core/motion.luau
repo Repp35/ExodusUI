@@ -3,6 +3,7 @@ local Theme = require(script.Parent.Parent.theme.theme)
 local Spec = require(script.Parent.Parent.foundation.spec)
 
 local Fade = require(script.Parent.fade)
+local Pointer = require(script.Parent.pointer)
 
 local Motion = {
   TextPulse = 0.12,
@@ -186,7 +187,7 @@ function Motion.frames(lifetime, duration, draw, finish)
   end
   connection = lifetime:connect(run.RenderStepped, function(dt)
     if first then first = false return end
-    elapsed = math.min(duration, elapsed + math.clamp(dt, 0, 1/24))
+    elapsed = math.min(duration, elapsed + math.clamp(dt, 0, 1/15))
     draw(0.5 - 0.5 * math.cos(math.pi * elapsed / duration))
     if elapsed >= duration then
       stop()
@@ -312,6 +313,7 @@ function Motion.resetBarAction(motion, button)
 end
 
 function Motion.feedback(button, motion, theme)
+  if button:IsA("ScrollingFrame") then Pointer.scroll(button) return end
   local textBox = button:IsA("TextBox")
   if not (button:IsA("GuiButton") or textBox) or button:GetAttribute("Feedback") then return end
   button:SetAttribute("Feedback", true)
@@ -359,6 +361,7 @@ function Motion.feedback(button, motion, theme)
     local ancestor = button
     while ancestor and ancestor.ClassName ~= "ScreenGui" do ancestor = ancestor.Parent end
     if not ancestor then return true end
+    if ancestor.Parent and ancestor.Parent:IsA("BasePlayerGui") then ancestor = ancestor.Parent end
     local ok, objects = pcall(function() return ancestor:GetGuiObjectsAtPosition(position.X, position.Y) end)
     if not ok or type(objects) ~= "table" then return true end
     for _, object in ipairs(objects) do
@@ -417,15 +420,18 @@ function Motion.feedback(button, motion, theme)
   button.SelectionLost:Connect(function() focused = false pressed = nil highlight() end)
   button.MouseEnter:Connect(function() hovered = true highlight(mousePosition()) end)
   button.MouseLeave:Connect(function() hovered = false pressed = nil highlight() end)
+  Pointer.watch(button, function(input)
+    pressed = input
+    highlight()
+  end, function()
+    pressed = nil
+    highlight()
+  end)
   button.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
-      or input.KeyCode == Enum.KeyCode.ButtonA then
-      pressed = input
-      highlight(input.Position)
-    end
+    if input.KeyCode == Enum.KeyCode.ButtonA then pressed = input highlight(input.Position) end
   end)
   button.InputEnded:Connect(function(input)
-    if pressed == input then pressed = nil highlight() end
+    if pressed == input and input.KeyCode == Enum.KeyCode.ButtonA then pressed = nil highlight() end
   end)
 end
 

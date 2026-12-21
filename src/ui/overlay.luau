@@ -2,6 +2,7 @@
 -- Overlay da ExodusUi: Notify (toast) + Dialog (modal).
 -- Overlays compartilham o Gui da library; cada popup tem lifetime proprio.
 
+local Pointer = require(script.Parent.Parent.core.pointer)
 local Theme = require(script.Parent.Parent.theme.theme)
 local Env = require(script.Parent.Parent.core.env)
 local Assets = require(script.Parent.Parent.theme.assets)
@@ -218,7 +219,7 @@ function Overlay.notify(lifetime, config, font)
   -- Mantém o botão sem contorno.
   dismiss:SetAttribute("FeedbackSurface", "None")
   Motion.feedback(dismiss,motion,theme)
-  lifetime:connect(dismiss.Activated,close)
+  Pointer.activate(lifetime, dismiss, close)
   if duration and duration > 0 then
     local line = Instance.new("Frame")
     line.Name = "Duration"
@@ -245,7 +246,7 @@ function Overlay.notify(lifetime, config, font)
     action.BackgroundTransparency = 1
     action.Size = UDim2.new(1,-Spec.NOTIFY_DISMISS_X,1,0)
     action.Parent = card
-    lifetime:connect(action.Activated, function()
+    Pointer.activate(lifetime, action, function()
       if destroyed then return end
       close()
       config.Callback()
@@ -385,7 +386,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     motion:to(holder, { BackgroundTransparency = 1 }, Motion.Duration.Surface, function() lifetime:destroy() end,
       Motion.Curve.Smooth)
   end
-  lifetime:connect(outside.Activated,function() dialog:Close() end)
+  Pointer.activate(lifetime, outside, function() dialog:Close() end)
   lifetime:connect(input.InputBegan,function(key)
     if dialog == activeDialog and (key.KeyCode == Enum.KeyCode.Escape or key.KeyCode == Enum.KeyCode.ButtonB) then dialog:Close() end
   end)
@@ -427,41 +428,40 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   actions.BackgroundTransparency = 1
   actions.BorderSizePixel = 0
   actions.ScrollingDirection = Enum.ScrollingDirection.X
-  actions.AutomaticCanvasSize = Enum.AutomaticSize.X
   actions.CanvasSize = UDim2.new()
-  actions.ScrollBarThickness = Spec.SCROLLBAR
+  actions.ScrollBarThickness = 0
   actions.ScrollBarImageColor3 = theme.Scrollbar
-  -- Faixa de acoes com 12px de margem embaixo (6.7) e botoes
-  -- centralizados na vertical: antes a faixa terminava a 8px do fundo e
-  -- os botoes ficavam colados no topo dela.
-  actions.Position = UDim2.new(0, Spec.INSET, 1, -(Spec.DIALOG_ACTIONS_H + Spec.DIALOG_ACTIONS_BOTTOM))
-  actions.Size = UDim2.new(1, -2 * Spec.INSET, 0, Spec.DIALOG_ACTIONS_H)
   actions.Parent = box
+  -- O viewport tem respiro além da borda dos botões; o canvas inclui
+  -- esse respiro até na última posição de rolagem.
+  local edge = Spec.DIALOG_ACTIONS_EDGE
+  local viewportWidth = width - 2 * (Spec.INSET - edge)
+  local available = viewportWidth - 2 * edge
+  local row = Instance.new("Frame")
+  row.Name = "ActionContent"
+  row.BackgroundTransparency = 1
+  row.BorderSizePixel = 0
+  row.Position = UDim2.fromOffset(edge, 0)
+  row.Parent = actions
   local list = Instance.new("UIListLayout")
   list.FillDirection = Enum.FillDirection.Horizontal
   list.SortOrder = Enum.SortOrder.LayoutOrder
   list.VerticalAlignment = Enum.VerticalAlignment.Center
   list.Padding = UDim.new(0, Spec.DIALOG_ACTIONS_GAP)
-  list.Parent = actions
-  -- Largura do botao do rodape: so icone fica quadrado e pequeno
-  -- (36); com texto fica como hoje (110). O total decide o
-  -- alinhamento da faixa de acoes.
-  local function dialogButtonWidth(buttonConfig)
-    local iconOnly = type(buttonConfig.Icon) == "string" and buttonConfig.Icon ~= ""
-      and (type(buttonConfig.Title) ~= "string" or buttonConfig.Title == "")
-    return iconOnly and Spec.DIALOG_BUTTON_ICON_W or Spec.DIALOG_BUTTON_W
-  end
-  local function totalButtonsWidth(list)
-    local total = 0
-    for index, item in ipairs(list) do
-      total += dialogButtonWidth(item) + (index > 1 and Spec.DIALOG_ACTIONS_GAP or 0)
-    end
-    return total
+  list.Parent = row
+  local count, totalWidth = 0, 0
+  local function updateActions()
+    local overflow = totalWidth > available
+    local height = Spec.DIALOG_ACTIONS_H + (overflow and Spec.SCROLLBAR or 0)
+    actions.Position = UDim2.new(0, Spec.INSET - edge, 1, -(height + Spec.DIALOG_ACTIONS_BOTTOM))
+    actions.Size = UDim2.new(1, -2 * (Spec.INSET - edge), 0, height)
+    actions.CanvasSize = UDim2.fromOffset(math.max(viewportWidth, totalWidth + 2 * edge), 0)
+    Pointer.setScrolling(actions, overflow)
+    actions.ScrollBarThickness = overflow and Spec.SCROLLBAR or 0
+    row.Size = UDim2.fromOffset(math.max(available, totalWidth), Spec.DIALOG_ACTIONS_H)
+    list.HorizontalAlignment = overflow and Enum.HorizontalAlignment.Left or Enum.HorizontalAlignment.Right
   end
   if #buttons == 0 then buttons = { { Title = "OK" } } end
-  if totalButtonsWidth(buttons) <= width - 2 * Spec.INSET then list.HorizontalAlignment = Enum.HorizontalAlignment.Right end
-  local count = 0
-  local totalWidth = 0
   function dialog:SetText(text)
     Motion.text(motion, contentLabel, text or "", theme.TransparencyTable.BodyText)
     contentLabel.Visible = contentLabel.Text ~= ""
@@ -519,11 +519,11 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
         textPadding.Parent = button
       end
     end
-    button.Parent = actions
+    button.Parent = row
+    updateActions()
     if buttonConfig.TextColor then Spec.setTextColor(button, buttonConfig.TextColor) end
     if count == 1 and (previous or input.GamepadEnabled) then service.SelectedObject = button end
-    if totalWidth > width - 2 * Spec.INSET then list.HorizontalAlignment = Enum.HorizontalAlignment.Left end
-    lifetime:connect(button.Activated, function()
+    Pointer.activate(lifetime, button, function()
       if activeDialog ~= dialog or destroyed then return end
       if buttonConfig.Validate and not buttonConfig.Validate() then return end
       if not buttonConfig.KeepOpen then dialog:Close() end
