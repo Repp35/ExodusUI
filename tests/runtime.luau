@@ -34,10 +34,26 @@ Enum = setmetatable({}, { __index = function(self, category)
 end })
 Color3 = {}
 function Color3.new(r,g,b)
-  return { _type = "Color3", R=r, G=g, B=b, ToHSV = function() return 0.7,0.3,0.4 end }
+  return { _type = "Color3", R=r, G=g, B=b, ToHSV = function(self)
+    local maximum, minimum = math.max(self.R,self.G,self.B), math.min(self.R,self.G,self.B)
+    local delta = maximum - minimum
+    local hue = 0
+    if delta > 0 then
+      if maximum == self.R then hue = (self.G - self.B) / delta
+      elseif maximum == self.G then hue = (self.B - self.R) / delta + 2
+      else hue = (self.R - self.G) / delta + 4 end
+    end
+    return (hue / 6) % 1, maximum == 0 and 0 or delta / maximum, maximum
+  end }
 end
 function Color3.fromRGB(r,g,b) return Color3.new(r/255,g/255,b/255) end
-function Color3.fromHSV(h,s,v) return Color3.new(v,s,h) end
+function Color3.fromHSV(h,s,v)
+  local function channel(n)
+    local k = (n + h * 6) % 6
+    return v * (1 - s * math.max(0, math.min(k, 4 - k, 1)))
+  end
+  return Color3.new(channel(5),channel(3),channel(1))
+end
 UDim = { new = function(s,o) return {Scale=s,Offset=o} end }
 UDim2 = { new = function(xs,xo,ys,yo)
   return {_type="UDim2",X=UDim.new(xs or 0,xo or 0),Y=UDim.new(ys or 0,yo or 0)}
@@ -521,6 +537,24 @@ assert(cardBorder.Transparency == restingCardBorder, "press on the switch leaves
 assert(card.BackgroundColor3 == cardColor and card.BackgroundTransparency == cardOpacity)
 clickArea.InputEnded:Fire(press)
 assert(border.Transparency == resting)
+-- A cor de feedback acompanha a superfície real, sem tingir o fundo.
+local originalTrackColor = track.BackgroundColor3
+for _, tint in ipairs({Color3.fromRGB(140,45,50), Color3.fromRGB(45,125,65), Color3.fromRGB(65,45,140)}) do
+  track.BackgroundColor3 = tint
+  clickArea.InputBegan:Fire(press)
+  local h,s,v = tint:ToHSV()
+  local edgeH,edgeS,edgeV = border.Color:ToHSV()
+  assert(math.abs(edgeH-h) < 1e-6 and edgeS > s and edgeV > v, "press preserves hue and lifts saturation and brightness")
+  assert(track.BackgroundColor3 == tint, "press leaves the surface color untouched")
+  clickArea.InputEnded:Fire(press)
+  assert(border.Color == demoUi:GetTheme().Outline and border.Transparency == resting, "press restores the resting outline")
+end
+track.BackgroundColor3 = Color3.fromRGB(255,255,255)
+clickArea.InputBegan:Fire(press)
+local _, neutralS, neutralV = border.Color:ToHSV()
+assert(neutralS == 0 and neutralV < 1, "white surfaces retain a visible neutral outline")
+clickArea.InputEnded:Fire(press)
+track.BackgroundColor3 = originalTrackColor
 -- Clique no FUNDO do card: alterna o toggle e clareia o contorno do card.
 local background = control("AutoFarm", "Background")
 assert(background and background.Parent == card, "toggle has a full-card background click area")

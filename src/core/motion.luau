@@ -5,7 +5,7 @@ local Spec = require(script.Parent.Parent.foundation.spec)
 local Fade = require(script.Parent.fade)
 
 local Motion = {
-  Duration = { Intro = 0.4, Expand = 0.2, Feedback = 0.1, Control = 0.14, Surface = 0.2, MiniReveal = 0.18 },
+  Duration = { Intro = 0.4, Expand = 0.2, Feedback = 0.1, OutlineIn = 0.20, OutlineOut = 0.32, Control = 0.14, Surface = 0.2, MiniReveal = 0.18 },
 }
 
 function Motion.new(lifetime, enabled)
@@ -222,6 +222,19 @@ function Motion.outline(surface, color)
   return edge
 end
 
+-- Mantém o matiz da própria superfície, sem misturar o contorno com branco.
+local function feedbackColor(background, pressed)
+  local hue, saturation, brightness = background:ToHSV()
+  saturation += math.min(saturation * (pressed and 0.18 or 0.10), (1 - saturation) * 0.24)
+  if brightness > 0.94 and saturation < 0.12 then
+    -- Branco/quase branco não pode clarear de forma visível: ganha contraste neutro.
+    brightness *= pressed and 0.78 or 0.85
+  else
+    brightness += (1 - brightness) * (pressed and 0.40 or 0.24)
+  end
+  return Color3.fromHSV(hue, saturation, brightness)
+end
+
 function Motion.feedback(button, motion, theme)
   local textBox = button:IsA("TextBox")
   if not (button:IsA("GuiButton") or textBox) or button:GetAttribute("Feedback") then return end
@@ -235,6 +248,7 @@ function Motion.feedback(button, motion, theme)
     Motion.outline(button, theme.Outline)
   end
   local hovered, focused, pressed = false, false, nil
+  local feedbackLevel = 0
   -- Todo botao tem animacao de clique (escala 0.97 ao pressionar):
   -- os sem contorno ("None": estrela, seta, "x") ganham so a escala,
   -- sem contorno; os transparentes com superficie (area de clique do
@@ -309,21 +323,15 @@ function Motion.feedback(button, motion, theme)
     if not target and (button.BackgroundTransparency or 1) == 1 then return end
     local edge = surface:FindFirstChildOfClass("UIStroke") or Motion.outline(surface, theme.Outline)
     if surface:GetAttribute("Blocked") and button.Name ~= "Expand" then return end
-    local strength = pressed and 0.30 or ((hovered or focused) and 0.17 or 0)
-    local outline = theme.Outline
-    local background = surface.BackgroundColor3 or outline
-    local base = Color3.new(
-      outline.R * 0.85 + background.R * 0.15,
-      outline.G * 0.85 + background.G * 0.15,
-      outline.B * 0.85 + background.B * 0.15
-    )
-    local function lift(channel)
-      return channel + (1 - channel) * strength
-    end
+    local level = pressed and 2 or ((hovered or focused) and 1 or 0)
+    local entering = level > feedbackLevel
+    feedbackLevel = level
+    local background = surface.BackgroundColor3 or theme.Outline
     motion:to(edge, {
-      Color = Color3.new(lift(base.R), lift(base.G), lift(base.B)),
-      Transparency = pressed and 0.13 or ((hovered or focused) and 0.28 or Spec.OUTLINE_TRANSPARENCY),
-    }, Motion.Duration.Feedback)
+      Color = level > 0 and feedbackColor(background, level == 2) or theme.Outline,
+      Transparency = level == 2 and 0.17 or (level == 1 and 0.28 or Spec.OUTLINE_TRANSPARENCY),
+    }, entering and Motion.Duration.OutlineIn or Motion.Duration.OutlineOut, nil,
+      Enum.EasingStyle.Sine, entering and Enum.EasingDirection.Out or Enum.EasingDirection.InOut)
   end
   if textBox then
     button.Focused:Connect(function() focused = true highlight() end)
