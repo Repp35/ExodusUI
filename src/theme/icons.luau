@@ -7,7 +7,9 @@
 -- HttpGet e salva na pasta "ExodusUi" do executor (mesmo mecanismo que
 -- a v1 usava para PNGs). Sem HttpGet/writefile/getcustomasset (ex.: no
 -- Studio), o logo cai para o fantasma vetorial (`exodus.emblem`).
--- Nenhum PNG fica embutido em base64 aqui.
+-- O mesmo mecanismo baixa os PNGs do catálogo (`assets/catalog/`,
+-- GitHub raw) quando uma entrada nao tem rbxassetid registrado — ver
+-- `Icons.resolveCatalog`. Nenhum PNG fica embutido em base64 aqui.
 
 local Theme = require(script.Parent.theme)
 local Env = require(script.Parent.Parent.core.env)
@@ -18,6 +20,10 @@ local Icons = {}
 local LOGO_URL = "https://raw.githubusercontent.com/Repp35/ExodusUi/main/assets/ghost-logo.png"
 local LOGO_VERSION = "1"
 local logoCache
+
+local CATALOG_URL = "https://raw.githubusercontent.com/Repp35/ExodusUi/main/assets/catalog/"
+local CATALOG_VERSION = "1"
+local catalogCache = {}
 
 -- Salva bytes (PNG) na pasta do executor e devolve o caminho do
 -- getcustomasset. So escreve uma vez: se o arquivo ja existe,
@@ -62,6 +68,37 @@ function Icons.resolveLogo()
     path = writeAsset("ExodusUi", "ui_logo_ghost_" .. LOGO_VERSION .. ".png", png)
   end
   logoCache = path or false
+  return path
+end
+
+-- Baixa um PNG do catálogo do GitHub raw e salva na pasta do executor.
+-- `file` é o nome do arquivo da entrada do catálogo (ex.: "lock.png").
+-- Devolve o caminho do getcustomasset, ou nil se não der (sem HttpGet,
+-- sem executor, sem rede, ou arquivo ainda não no repo). O resultado
+-- fica em cache por arquivo (baixa uma vez só, reutiliza): nil = não
+-- tentado, false = falhou, string = caminho. O warn sai uma vez por
+-- arquivo que falhar, para o desenvolvedor ver que o PNG não baixou.
+function Icons.resolveCatalog(file)
+  if type(file) ~= "string" or file == "" then
+    return nil
+  end
+  local cached = catalogCache[file]
+  if cached ~= nil then
+    return cached or nil
+  end
+  local safe = string.gsub(file, "[^%w%.%-_]", "_")
+  local png
+  local ok = pcall(function()
+    png = game:HttpGet(CATALOG_URL .. file)
+  end)
+  local path
+  if ok and type(png) == "string" and png ~= "" then
+    path = writeAsset("ExodusUi", "ui_catalog_" .. CATALOG_VERSION .. "_" .. safe, png)
+  end
+  if not path then
+    warn("[ExodusUi] Não baixou o asset do catálogo '" .. file .. "' (sem rede, sem executor, ou arquivo ainda não no repo).")
+  end
+  catalogCache[file] = path or false
   return path
 end
 

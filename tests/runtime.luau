@@ -1216,6 +1216,49 @@ assert(type(catalog) == "table" and #catalog == 149, "catalog has 149 entries")
 assert(catalog[1].Id == "exodus.catalog.alert", "catalog first entry")
 catalog[1].Id = "x"
 assert(api:GetCatalog()[1].Id == "exodus.catalog.alert", "catalog returns a copy")
+-- Catálogo baixa do GitHub raw (download ligado, sem rbxassetid).
+-- HttpGet mockado: devolve bytes falsos e grava as URLs pedidas. O
+-- writefile/getcustomasset já são mockados (shared) e devolvem
+-- "rbxasset://" .. path. Restaura o HttpGet logo depois de criar a
+-- janela (o download acontece na criação; as asserções só leem).
+local downloadedUrls = {}
+local realHttpGet = game.HttpGet
+game.HttpGet = function(_, url)
+  downloadedUrls[#downloadedUrls + 1] = url
+  return "fake-png-bytes"
+end
+local dlWin = api:CreateWindow({ Title = "Download", Animations = false })
+local dlTab = dlWin:AddTab({ Title = "Main", Icon = "exodus.catalog.back" })
+local dlSection = dlTab:AddSection("S")
+local dlLocked = dlSection:AddToggle("dlLocked", { Title = "Bloqueada", Locked = true })
+game.HttpGet = realHttpGet
+-- O cadeado usa o lock.png do catálogo (não o vetor).
+local dlLockLayer = find(dlLocked.Instance, "Locked")
+local dlLockIcon = find(dlLockLayer, "LockIcon")
+local dlLockImage = dlLockIcon:FindFirstChildOfClass("ImageLabel")
+assert(dlLockImage and dlLockImage.Image == "rbxasset://ExodusUi/ui_catalog_1_lock.png", "lock uses the catalog lock.png download")
+assert(table.find(downloadedUrls, "https://raw.githubusercontent.com/Repp35/ExodusUi/main/assets/catalog/lock.png"), "lock.png downloads from assets/catalog")
+-- Ícone do catálogo numa aba: ImageLabel com o PNG baixado e a cor
+-- AccentLight (Recolorable = true na tabela CATALOG).
+local dlTabIcon = dlTab.NavButton:FindFirstChild("IconHolder"):FindFirstChildOfClass("ImageLabel")
+assert(dlTabIcon and dlTabIcon.Image == "rbxasset://ExodusUi/ui_catalog_1_back.png", "catalog icon uses the GitHub raw download")
+assert(table.find(downloadedUrls, "https://raw.githubusercontent.com/Repp35/ExodusUi/main/assets/catalog/back.png"), "back.png downloads from assets/catalog")
+local dlTint = dlTabIcon.ImageColor3
+local dlAccent = api:GetTheme().AccentLight
+assert(dlTint.R == dlAccent.R and dlTint.G == dlAccent.G and dlTint.B == dlAccent.B, "catalog Recolorable icon gets AccentLight")
+-- O logo também usa o PNG baixado (o teste do rbxasset:// não pode
+-- engolir o caminho do getcustomasset — ver assets.luau).
+local dlLogo = find(dlWin.Instance, "LogoHolder"):FindFirstChildOfClass("ImageLabel")
+assert(dlLogo and dlLogo.Image == "rbxasset://ExodusUi/ui_logo_ghost_1.png", "logo uses the downloaded ghost PNG")
+-- rbxassetid registrado continua tendo precedência sobre o download.
+api:RegisterAsset("exodus.catalog.back", "rbxassetid://123456789")
+local dlWin2 = api:CreateWindow({ Title = "Precedence", Animations = false })
+local dlTab2 = dlWin2:AddTab({ Title = "Main", Icon = "exodus.catalog.back" })
+local dlTab2Icon = dlTab2.NavButton:FindFirstChild("IconHolder"):FindFirstChildOfClass("ImageLabel")
+assert(dlTab2Icon and dlTab2Icon.Image == "rbxassetid://123456789", "registered rbxassetid wins over the catalog download")
+-- Limpa as janelas do teste: o GetWindows abaixo espera só a apiWin.
+dlWin:Destroy()
+dlWin2:Destroy()
 -- GetThemes: Exodus + tema criado.
 assert(table.find(api:GetThemes(), "Exodus"), "themes list has Exodus")
 api:CreateTheme("Azul", { Accent = Color3.fromRGB(0, 120, 255) })

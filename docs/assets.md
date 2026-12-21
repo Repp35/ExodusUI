@@ -1,9 +1,11 @@
 # Assets e catálogo
 
 Assets da ExodusUi: os embutidos (vetor, mais o logo PNG) e o catálogo opcional
-de 149 ícones do pacote de rework. Nada do catálogo é carregado por
-padrão: cada entrada só passa a existir na UI quando o desenvolvedor
-registra o próprio `rbxassetid://`.
+de 149 ícones do pacote de rework. O catálogo baixa os PNGs do repo
+(GitHub raw, `assets/catalog/<arquivo>`) quando uma entrada é usada e
+não tem `rbxassetid://` registrado — sem rede ou sem o arquivo no repo,
+o ícone cai no placeholder de vetor e a UI nunca quebra. Registrar o
+próprio `rbxassetid://` continua tendo precedência.
 
 ## Assets padrão (embutidos)
 
@@ -19,7 +21,7 @@ registra o próprio `rbxassetid://`.
 | `exodus.chevron` | vetor | expandir/recolher |
 | `exodus.minimize` | vetor | minimizar |
 | `exodus.restart` | vetor | reiniciar |
-| `exodus.lock` | vetor | cadeado do bloqueio |
+| `exodus.lock` | PNG do catálogo (`lock.png`) com fallback vetor | cadeado do bloqueio |
 | `exodus.document` | vetor | documento |
 | `exodus.adjust` | vetor | ajuste |
 | `exodus.globe` | vetor | globo/web |
@@ -31,11 +33,19 @@ Marque só imagens brancas com `Recolorable = true`: elas recebem
 ## Catálogo
 
 149 ícones do pacote, organizados por finalidade, com identificadores
-estáveis (`exodus.catalog.<nome>`). O catálogo é só uma tabela de
+estáveis (`exodus.catalog.<nome>`). O catálogo é uma tabela de
 registro em `src/theme/assets.luau` (`CATALOG`, lida por
 `Assets.catalog()`): o `AssetId` vem vazio porque não há `rbxassetid`
-publicado para esses PNGs. O desenvolvedor sobe o PNG no Roblox e
-preenche o próprio ID no registro — nenhum ID foi inventado aqui.
+publicado para esses PNGs. Sem `rbxassetid` registrado, a entrada
+baixa o PNG do repo (GitHub raw, `assets/catalog/<arquivo>`) na
+primeira vez que é usada: a biblioteca baixa via HttpGet, salva na
+pasta `ExodusUi` do executor e reutiliza o arquivo (cache em
+`src/theme/icons.luau` — só baixa uma vez). Sem HttpGet/writefile/
+getcustomasset (ex.: no Studio), sem rede, ou com o arquivo ainda
+não no repo, o ícone cai no placeholder de vetor e a UI nunca quebra.
+O desenvolvedor pode subir o PNG no Roblox e preencher o próprio ID
+no registro — nenhum ID foi inventado aqui — e o `rbxassetid`
+registrado continua tendo precedência sobre o download.
 
 ### Como registrar e usar
 
@@ -61,7 +71,7 @@ Section:AddButton({ Title = "Início", Icon = "exodus.catalog.home" })
 coluna na tabela). Os coloridos (`correct`, `wrong`) usam `false`.
 Registrar o mesmo ID de novo só troca a imagem; não duplica nada.
 
-### navegacao (11)
+### navegacao (10)
 
 Navegação — ir, voltar, localizar
 
@@ -71,28 +81,27 @@ Navegação — ir, voltar, localizar
 | `exodus.catalog.arrow2` | arrow2.png | sim |
 | `exodus.catalog.arrow3` | arrow3.png | sim |
 | `exodus.catalog.back` | back.png | sim |
-| `exodus.catalog.chevron` | chevron.png | sim |
-| `exodus.catalog.chevron_arrow` | chevron_arrow.png | sim |
+| `exodus.catalog.chevron` | chevron_arrow.png | sim |
 | `exodus.catalog.home` | home.png | sim |
 | `exodus.catalog.location` | location.png | sim |
 | `exodus.catalog.pin` | pin.png | sim |
 | `exodus.catalog.route` | route.png | sim |
 | `exodus.catalog.search` | search.png | sim |
-
-### acoes (20)
+### acoes (21)
 
 Ações — criar, editar, apagar, executar
 
 | Id | Arquivo | Recolorable |
 |---|---|---|
 | `exodus.catalog.ban` | ban.png | sim |
-| `exodus.catalog.commands` | commands.png | sim |
+| `exodus.catalog.code` | chevron.png | sim |
+| `exodus.catalog.wrench` | config.png | sim |
 | `exodus.catalog.delete` | delete.png | sim |
 | `exodus.catalog.double_check` | double_check.png | sim |
 | `exodus.catalog.edit` | edit.png | sim |
 | `exodus.catalog.forbidden` | forbidden.png | sim |
-| `exodus.catalog.hammer` | hammer.png | sim |
-| `exodus.catalog.hrench2` | hrench2.png | sim |
+| `exodus.catalog.tools` | hammer.png | sim |
+| `exodus.catalog.wrench2` | hrench2.png | sim |
 | `exodus.catalog.link` | link.png | sim |
 | `exodus.catalog.minus` | minus.png | sim |
 | `exodus.catalog.paint` | paint.png | sim |
@@ -103,10 +112,9 @@ Ações — criar, editar, apagar, executar
 | `exodus.catalog.reload` | reload.png | sim |
 | `exodus.catalog.save` | save.png | sim |
 | `exodus.catalog.slash` | slash.png | sim |
-| `exodus.catalog.textc` | textc.png | sim |
+| `exodus.catalog.hashtag` | textc.png | sim |
 | `exodus.catalog.wand` | wand.png | sim |
-
-### status (29)
+### status (28)
 
 Status e feedback — alerta, certo/errado, bloqueio, tempo
 
@@ -117,12 +125,11 @@ Status e feedback — alerta, certo/errado, bloqueio, tempo
 | `exodus.catalog.calendar` | calendar.png | sim |
 | `exodus.catalog.clock` | clock.png | sim |
 | `exodus.catalog.correct` | correct.png | não |
-| `exodus.catalog.deslike` | deslike.png | sim |
+| `exodus.catalog.dislike` | deslike.png | sim |
 | `exodus.catalog.early_developer` | early_developer.png | sim |
 | `exodus.catalog.fire` | fire.png | sim |
 | `exodus.catalog.flag` | flag.png | sim |
 | `exodus.catalog.heart` | heart.png | sim |
-| `exodus.catalog.heart2` | heart2.png | sim |
 | `exodus.catalog.information` | information.png | sim |
 | `exodus.catalog.interrogation` | interrogation.png | sim |
 | `exodus.catalog.king` | king.png | sim |
@@ -139,10 +146,9 @@ Status e feedback — alerta, certo/errado, bloqueio, tempo
 | `exodus.catalog.time` | time.png | sim |
 | `exodus.catalog.unlock` | unlock.png | sim |
 | `exodus.catalog.verified` | verified.png | sim |
-| `exodus.catalog.warn` | warn.png | sim |
+| `exodus.catalog.bell` | warn.png | sim |
 | `exodus.catalog.wrong` | wrong.png | não |
-
-### comunicacao (18)
+### comunicacao (20)
 
 Comunicação — mensagem, voz, anúncio
 
@@ -154,19 +160,20 @@ Comunicação — mensagem, voz, anúncio
 | `exodus.catalog.double_speech` | double_speech.png | sim |
 | `exodus.catalog.headset` | headset.png | sim |
 | `exodus.catalog.headset_muted` | headset_muted.png | sim |
+| `exodus.catalog.heart_chat` | heart2.png | sim |
 | `exodus.catalog.listening_music` | listening_music.png | sim |
-| `exodus.catalog.mail2` | mail2.png | sim |
+| `exodus.catalog.mail` | mail2.png | sim |
 | `exodus.catalog.message` | message.png | sim |
 | `exodus.catalog.microphone` | microphone.png | sim |
 | `exodus.catalog.microphone_muted` | microphone_muted.png | sim |
 | `exodus.catalog.music` | music.png | sim |
+| `exodus.catalog.mention` | role.png | sim |
 | `exodus.catalog.sound` | sound.png | sim |
 | `exodus.catalog.speech` | speech.png | sim |
 | `exodus.catalog.speech2` | speech2.png | sim |
 | `exodus.catalog.speech3` | speech3.png | sim |
 | `exodus.catalog.voice` | voice.png | sim |
 | `exodus.catalog.voice_lock` | voice_lock.png | sim |
-
 ### midia (19)
 
 Mídia e diversão — jogos, prêmios, ideias
@@ -192,7 +199,6 @@ Mídia e diversão — jogos, prêmios, ideias
 | `exodus.catalog.sword` | sword.png | sim |
 | `exodus.catalog.swords` | swords.png | sim |
 | `exodus.catalog.trophy` | trophy.png | sim |
-
 ### comercio (19)
 
 Comércio e pagamento — moeda, loja, compra
@@ -203,7 +209,7 @@ Comércio e pagamento — moeda, loja, compra
 | `exodus.catalog.bank` | bank.png | sim |
 | `exodus.catalog.basket` | basket.png | sim |
 | `exodus.catalog.card` | card.png | sim |
-| `exodus.catalog.cardbox` | cardbox.png | sim |
+| `exodus.catalog.box` | cardbox.png | sim |
 | `exodus.catalog.cart` | cart.png | sim |
 | `exodus.catalog.coin` | coin.png | sim |
 | `exodus.catalog.coupon` | coupon.png | sim |
@@ -218,7 +224,6 @@ Comércio e pagamento — moeda, loja, compra
 | `exodus.catalog.ticket` | ticket.png | sim |
 | `exodus.catalog.truck` | truck.png | sim |
 | `exodus.catalog.wallet` | wallet.png | sim |
-
 ### arquivos (5)
 
 Arquivos e documentos
@@ -230,8 +235,7 @@ Arquivos e documentos
 | `exodus.catalog.embed` | embed.png | sim |
 | `exodus.catalog.folder` | folder.png | sim |
 | `exodus.catalog.image` | image.png | sim |
-
-### pessoas (7)
+### pessoas (6)
 
 Pessoas e comunidade
 
@@ -242,9 +246,7 @@ Pessoas e comunidade
 | `exodus.catalog.members` | members.png | sim |
 | `exodus.catalog.partner` | partner.png | sim |
 | `exodus.catalog.relations` | relations.png | sim |
-| `exodus.catalog.role` | role.png | sim |
 | `exodus.catalog.student` | student.png | sim |
-
 ### sistema (10)
 
 Sistema e ajustes — config, rede, dispositivo
@@ -253,15 +255,14 @@ Sistema e ajustes — config, rede, dispositivo
 |---|---|---|
 | `exodus.catalog.cloud` | cloud.png | sim |
 | `exodus.catalog.colors` | colors.png | sim |
-| `exodus.catalog.config` | config.png | sim |
+| `exodus.catalog.apps` | commands.png | sim |
 | `exodus.catalog.mobile` | mobile.png | sim |
 | `exodus.catalog.settings` | settings.png | sim |
 | `exodus.catalog.settings2` | settings2.png | sim |
 | `exodus.catalog.web` | web.png | sim |
 | `exodus.catalog.website` | website.png | sim |
 | `exodus.catalog.wifi` | wifi.png | sim |
-| `exodus.catalog.wifi2` | wifi2.png | sim |
-
+| `exodus.catalog.wifi_alert` | wifi2.png | sim |
 ### marcas (10)
 
 Marcas de terceiros — só para identificar o serviço
@@ -278,7 +279,6 @@ Marcas de terceiros — só para identificar o serviço
 | `exodus.catalog.typescript2` | typescript2.png | sim |
 | `exodus.catalog.vscode` | vscode.png | sim |
 | `exodus.catalog.whatsapp` | whatsapp.png | sim |
-
 ### marca (1)
 
 Marca Exodus — fantasma
@@ -286,104 +286,3 @@ Marca Exodus — fantasma
 | Id | Arquivo | Recolorable |
 |---|---|---|
 | `exodus.catalog.ghost` | ghost.png | sim |
-
-
-## Logo
-
-O logo padrão é a imagem do fantasma (`exodus.logo`): o PNG do pacote
-(`assets/ghost-logo.png`, 512x398, 146.335 bytes — versão comprimida da
-original `branding/ghost-logo.png`, 1422x1106, ver a seção Compressão
-abaixo). A biblioteca baixa o PNG do GitHub raw via HttpGet, salva na
-pasta `ExodusUi` do executor e reutiliza o arquivo (cache em
-`src/theme/icons.luau` — só baixa uma vez). Sem HttpGet/writefile/
-getcustomasset (ex.: no Studio) ou sem rede, o logo cai para o fantasma
-vetorial (`exodus.emblem`): a UI nunca quebra por falta do logo.
-
-Para trocar o logo (sem inventar ID — use o seu):
-
-```luau
--- Para todas as janelas novas:
-ExodusUi:SetLogo("rbxassetid://SEU_ID")
-
--- Só numa janela:
-ExodusUi:CreateWindow({ Title = "Meu Hub", Logo = "rbxassetid://SEU_ID" })
-
--- Ou redefina o asset exodus.logo:
-ExodusUi:RegisterAsset("exodus.logo", "rbxassetid://SEU_ID")
-```
-
-Para voltar ao fantasma vetorial, passe `"exodus.emblem"` como logo.
-
-## Carregamento sob demanda e reutilização
-
-- O catálogo não carrega nada por padrão: nenhuma imagem é baixada
-  até o desenvolvedor registrar e usar um asset.
-- O Roblox baixa cada `rbxassetid://` uma vez e reutiliza em todos os
-  `ImageLabel` que usam o mesmo ID — não há download repetido.
-- O registro guarda uma entrada por nome; registrar de novo substitui.
-- O logo (`exodus.logo`) é escrito uma vez na pasta `ExodusUi` do executor
-  e reutilizado (cache em `src/theme/icons.luau`).
-
-## Fallback
-
-| Caso | Comportamento |
-|---|---|
-| Nome desconhecido em `Icon` | `warn` no output e placeholder de vetor ("imagem") no lugar do ícone; a UI não quebra |
-| Entrada do catálogo sem `AssetId` registrado | Não existe no registro: mesmo caso acima (warn + placeholder) |
-| `rbxassetid://` inválido ou inexistente | O Roblox não sinaliza falha no `ImageLabel`: o espaço fica em branco, mas o layout continua intacto e nada quebra |
-| `exodus.logo` sem HttpGet/arquivo | fantasma vetorial (`exodus.emblem`) no lugar da imagem |
-
-Para validar um ID antes de registrar:
-
-```luau
-local ContentProvider = game:GetService("ContentProvider")
-local ok = pcall(function()
-  ContentProvider:PreloadAsync({ "rbxassetid://SEU_ID" })
-end)
-if ok then
-  ExodusUi:RegisterAsset("exodus.catalog.home", "rbxassetid://SEU_ID")
-end
-```
-
-## Animados
-
-O Roblox não suporta GIF nem WebP animado em `ImageLabel` — por
-isso o WebP animado do pacote (64 frames) ficou fora do catálogo.
-Para animar um ícone, use um spritesheet PNG (vários frames numa
-imagem só) com `ImageRectOffset`/`ImageRectSize`, ou um `VideoFrame`
-para vídeo. Isso não está implementado na biblioteca.
-
-## Compressão
-
-Originais intactos no pacote; cópias comprimidas em
-`hidden_files/asset-catalog/compressed/` (só referência para upload,
-nada vai para o `dist`).
-
-| Conjunto | Antes | Depois | Redução |
-|---|---|---|---|
-| 149 ícones selecionados | 1.105.830 bytes | 325.182 bytes | -70,6% |
-| Logo `ghost-logo.png` | 1.257.369 bytes | 146.335 bytes | -88,4% |
-| Total | 2.363.199 bytes | 471.517 bytes | -80,1% |
-
-Método: resize para 128 px no lado maior (o uso real é 16–28 px),
-ícones brancos em LA (luminância + alpha, sem perda — são branco
-puro) e os coloridos em RGBA, `optimize` + nível máximo. Nenhum
-original foi alterado. Detalhe por arquivo em
-`hidden_files/asset-catalog/compression.csv`.
-
-## Excluídos do catálogo (10 de 159)
-
-| Arquivo | Motivo |
-|---|---|
-| `1509690800538390691 (1).webp` | WebP animado (64 frames); sem suporte no Roblox |
-| `blue.png`, `gold.png`, `gray.png`, `green.png`, `red.png` | Círculos sólidos de cor (swatches), sem desenho de ícone |
-| `less18.png`, `more18.png` | Marcadores de idade, sem uso numa biblioteca de UI genérica |
-| `men.png`, `women.png` | Pictogramas de gênero, sem uso pertinente na biblioteca |
-
-## Proveniência
-
-Os PNGs vieram do pacote de rework sem informação de licença — a
-origem parece um pack de emojis de Discord. Antes de usar num projeto
-comercial, confirme a licença de cada arquivo. Os da categoria
-`marcas` (GitHub, Python, WhatsApp, Pix etc.) são marcas de terceiros:
-use só para identificar o serviço, nunca como marca própria.
