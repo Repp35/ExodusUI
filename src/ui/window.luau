@@ -854,17 +854,21 @@ function WindowModule.create(lib, config)
     if w <= 0 or h <= 0 then return end
     local centerX = panel.Position.X.Scale * viewport.X + panel.Position.X.Offset
     local centerY = panel.Position.Y.Scale * viewport.Y + panel.Position.Y.Offset
-    local minCenterX = w / 2 - (w - Spec.DRAG_MIN_VISIBLE_X)
-    local maxCenterX = viewport.X - (w / 2 - (w - Spec.DRAG_MIN_VISIBLE_X))
-    local minCenterY = h / 2
-    local maxCenterY = viewport.Y - Spec.DRAG_MIN_VISIBLE_Y + h / 2
     if settle and config.AllowOffscreen ~= "partial" then
-      local halfW, halfH = math.min(w, viewport.X)/2, math.min(h, viewport.Y)/2
-      minCenterX, maxCenterX = halfW, viewport.X - halfW
-      minCenterY, maxCenterY = halfH, viewport.Y - halfH
+      if w <= viewport.X and h <= viewport.Y then
+        local bounded = Layout.bounds(panel.Position, viewport, w, h, panel.AnchorPoint) or panel.Position
+        centerX = bounded.X.Scale * viewport.X + bounded.X.Offset
+        centerY = bounded.Y.Scale * viewport.Y + bounded.Y.Offset
+      else
+        local halfW, halfH = math.min(w, viewport.X)/2, math.min(h, viewport.Y)/2
+        centerX = math.clamp(centerX, halfW, viewport.X - halfW)
+        centerY = math.clamp(centerY, halfH, viewport.Y - halfH)
+      end
+    else
+      local minCenterX = w / 2 - (w - Spec.DRAG_MIN_VISIBLE_X)
+      centerX = math.clamp(centerX, minCenterX, viewport.X - minCenterX)
+      centerY = math.clamp(centerY, h / 2, viewport.Y - Spec.DRAG_MIN_VISIBLE_Y + h / 2)
     end
-    centerX = math.clamp(centerX, minCenterX, maxCenterX)
-    centerY = math.clamp(centerY, minCenterY, maxCenterY)
     local goal = UDim2.new(0.5, centerX - viewport.X * 0.5, 0.5, centerY - viewport.Y * 0.5)
     if settle then motion:to(panel, { Position = goal }) else panel.Position = goal end
   end
@@ -985,20 +989,24 @@ function WindowModule.create(lib, config)
     if config.Visible ~= false then window:Show() else window:Hide() end
   end
 
-  local launcherStart, launcherAbsolute, launcherDragged
+  local launcherStart, launcherPosition, launcherDragged
   Controls.drag(lifetime, reopen, function(event)
     launcherStart = event.Position
-    launcherAbsolute = launcher.AbsolutePosition
+    launcherPosition = launcher.Position
     launcherDragged = false
     return not Overlay.busy()
   end, function(event)
     local dx, dy = event.Position.X - launcherStart.X, event.Position.Y - launcherStart.Y
-    if not launcherDragged and dx * dx + dy * dy < 36 then return end
+    if not launcherDragged and dx * dx + dy * dy < Spec.DRAG_START_SQ then return end
     launcherDragged = true
-    local viewport = gui.AbsoluteSize
-    local x = math.clamp(launcherAbsolute.X + dx, 0, math.max(0, viewport.X - launcherW))
-    local y = math.clamp(launcherAbsolute.Y + dy, 0, math.max(0, viewport.Y - launcherH))
-    launcher.Position = UDim2.fromOffset(x, y + launcherH)
+    local position = launcherPosition + UDim2.fromOffset(dx, dy)
+    position = Layout.bounds(position, gui.AbsoluteSize, launcherW, launcherH, launcher.AnchorPoint,
+      Spec.MINI_DRAG_VISIBLE) or position
+    motion:to(launcher, {Position=position}, 0)
+  end, function()
+    if not launcherDragged then return end
+    local position = Layout.bounds(launcher.Position, gui.AbsoluteSize, launcherW, launcherH, launcher.AnchorPoint)
+    if position then motion:to(launcher, {Position=position}) end
   end)
   lifetime:connect(reopen.Activated, function()
     if not launcherDragged and not Overlay.busy() then window:Toggle() end

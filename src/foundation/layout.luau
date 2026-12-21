@@ -200,12 +200,21 @@ function Layout.bind(card)
   end
 end
 
-function Layout.bounds(position, viewport, width, height)
-  local x = position.X.Scale*viewport.X + position.X.Offset
-  local y = position.Y.Scale*viewport.Y + position.Y.Offset
-  local nx = math.clamp(x, 0, math.max(0, viewport.X-width))
-  local ny = math.clamp(y, 0, math.max(0, viewport.Y-height))
-  if x ~= nx or y ~= ny then return UDim2.fromOffset(nx, ny) end
+local function axisCorrection(scale, offset, viewport, size, anchor, visible)
+  local start = scale * viewport + offset - size * anchor
+  local minimum, maximum = 0, math.max(0, viewport - size)
+  if visible then
+    local reachable = math.min(visible, size, viewport)
+    minimum, maximum = reachable - size, viewport - reachable
+  end
+  return math.clamp(start, minimum, maximum) - start
+end
+
+function Layout.bounds(position, viewport, width, height, anchor, visible)
+  if viewport.X <= 0 or viewport.Y <= 0 then return end
+  local dx = axisCorrection(position.X.Scale, position.X.Offset, viewport.X, width, anchor and anchor.X or 0, visible)
+  local dy = axisCorrection(position.Y.Scale, position.Y.Offset, viewport.Y, height, anchor and anchor.Y or 0, visible)
+  if dx ~= 0 or dy ~= 0 then return position + UDim2.fromOffset(dx, dy) end
 end
 
 return Layout

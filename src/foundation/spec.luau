@@ -278,6 +278,7 @@ Spec.MINI_TEXT_MAX_PANEL = 28
 Spec.MINI_TEXT_MAX = 15
 Spec.MINI_TEXT_MIN = 9
 Spec.MINI_EDGE_MARGIN = 16
+Spec.MINI_DRAG_VISIBLE = 16
 Spec.MINI_CORNER_MAX = 48
 -- Notificação (toast): margem de 16px até o canto, 320px de largura,
 -- gap 8 entre notificações, cartão de 64px; título em Y 8, conteúdo

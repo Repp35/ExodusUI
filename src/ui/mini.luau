@@ -183,11 +183,13 @@ function Mini.create(ctx, id, config)
     })
   end
   function mini:Fit(w,h)
-    if config.AllowOffscreen or dragging then return end
+    if config.AllowOffscreen == true or dragging then return end
     local viewport = ctx.gui.AbsoluteSize
     if viewport.X <= 0 or viewport.Y <= 0 then return end
-    local position = Layout.bounds(root.Position, viewport, w or root.Size.X.Offset, h or root.Size.Y.Offset)
+    local visible = config.AllowOffscreen == "partial" and Spec.MINI_DRAG_VISIBLE or nil
+    local position = Layout.bounds(root.Position, viewport, w or root.Size.X.Offset, h or root.Size.Y.Offset, nil, visible)
     if position then motion:to(root, {Position=position}) end
+    return position
   end
   local function resize()
     local viewport = ctx.gui.AbsoluteSize
@@ -370,8 +372,7 @@ function Mini.create(ctx, id, config)
   local function canInteract()
     return shown and not Overlay.busy() and not life._destroyed
   end
-  -- Arrastar: delta em pixels direto (nao ha UIScale acima da mini; o
-  -- AutoScale so escala o painel da janela), travado na tela.
+  -- O arraste permite cruzar a borda. Fit aplica o retorno ao soltar.
   local cancelDrag = Controls.drag(life, header or button, function(event)
     moved = false
     if locked or config.Movable == false or not canInteract() then return false end
@@ -379,19 +380,24 @@ function Mini.create(ctx, id, config)
   end, function(event)
     if not canInteract() then return end
     local dx, dy = event.Position.X - dragStart.X, event.Position.Y - dragStart.Y
-    if not moved and dx * dx + dy * dy < 36 then return end
+    if not moved and dx * dx + dy * dy < Spec.DRAG_START_SQ then return end
     moved = true
     dragging = true
     if not panel then release() end
-    local viewport = ctx.gui.AbsoluteSize
-    local sizeOnScreen = root.AbsoluteSize
-    local x = math.clamp(initial.X.Scale * viewport.X + initial.X.Offset + dx, 0, math.max(0, viewport.X - sizeOnScreen.X))
-    local y = math.clamp(initial.Y.Scale * viewport.Y + initial.Y.Offset + dy, 0, math.max(0, viewport.Y - sizeOnScreen.Y))
-    root.Position = config.AllowOffscreen and (initial + UDim2.fromOffset(dx,dy)) or UDim2.fromOffset(x, y)
+    local position = initial + UDim2.fromOffset(dx, dy)
+    if config.AllowOffscreen ~= true then
+      local viewport = ctx.gui.AbsoluteSize
+      position = UDim2.fromOffset(position.X.Scale * viewport.X + position.X.Offset,
+        position.Y.Scale * viewport.Y + position.Y.Offset)
+      position = Layout.bounds(position, viewport, root.Size.X.Offset, root.Size.Y.Offset, nil,
+        Spec.MINI_DRAG_VISIBLE) or position
+    end
+    motion:to(root, {Position=position}, 0)
   end, function()
     if not dragging then return end
     dragging = false
-    if type(config.OnDragEnd) == "function" then pcall(config.OnDragEnd, root.Position) end
+    local position = mini:Fit() or root.Position
+    if type(config.OnDragEnd) == "function" then pcall(config.OnDragEnd, position) end
   end)
   function mini:IsDragging() return dragging end
   function mini:SetLocked(enabled)

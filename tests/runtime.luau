@@ -926,6 +926,39 @@ click(find(win.Gui,"Reopen"))
 finishTweens()
 deferTweens = false
 assert(win.Instance.Visible)
+-- Minis e launcher cruzam a borda durante o arraste e retornam ao soltar.
+do
+  local dragWindow = demoUi:CreateWindow({Title="Retorno"})
+  local reported
+  local mini = dragWindow:AddMini("Return", {Position=UDim2.fromOffset(10,10), OnDragEnd=function(position)
+    reported = position
+  end})
+  mini:Show()
+  local launcher = dragWindow.Gui:FindFirstChild("Launcher")
+  local reopen = launcher:FindFirstChild("Reopen")
+  local function dragPastLeft(target, surface)
+    local gesture = {UserInputType=Enum.UserInputType.Touch, Position=Vector2.new(10,10)}
+    surface.InputBegan:Fire(gesture)
+    gesture.Position = Vector2.new(-100,10)
+    input.InputChanged:Fire(gesture)
+    assert(target.Position.X.Offset == -32, "drag can cross the edge with 16 px reachable")
+    input.InputEnded:Fire(gesture)
+    assert(target.Position.X.Offset == -32, "release starts a tween without snapping")
+    local returnTween
+    for tween in pairs(pendingTweens) do
+      if tween._object == target and tween._properties.Position then returnTween = tween end
+    end
+    assert(returnTween and returnTween._info[1] == 0.14 and returnTween._info[2] == Enum.EasingStyle.Cubic)
+    finishTweens()
+    assert(target.Position.X.Offset == 0, "the same return tween brings the UI back")
+  end
+  deferTweens = true
+  dragPastLeft(mini.Instance, mini.Button)
+  assert(reported.X.Offset == 0, "OnDragEnd can save the settled position")
+  dragPastLeft(launcher, reopen)
+  deferTweens = false
+  dragWindow:Destroy()
+end
 -- Entrada: a janela monta transparente e menor, e termina opaca e normal.
 deferTweens = true
 local entering = demoUi:CreateWindow({ Title = "Entrada" })
