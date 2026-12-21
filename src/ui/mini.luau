@@ -140,7 +140,9 @@ function Mini.create(ctx, id, config)
     if stateful then text = panel and stateText or (caption .. "\n" .. stateText) end
     local oldText = button.Text
     button.Text = icon and "" or text
-    if oldText ~= button.Text and motion.Enabled then button.TextTransparency = 0.25 end
+    if oldText ~= button.Text and motion.Enabled and not invisible then
+      button.TextTransparency = math.max(button.TextTransparency, Motion.TextPulse)
+    end
     local tint = stateColors[value] or color or (selected and selected.Color)
     if typeof(tint) ~= "Color3" then
       tint = stateful and (value == true and theme.MiniButtonOn or theme.MiniButtonOff) or theme.HeaderButton

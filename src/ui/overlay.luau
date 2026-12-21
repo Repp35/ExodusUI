@@ -233,7 +233,7 @@ function Overlay.notify(lifetime, config, font)
     line.Position = UDim2.new(0, Spec.INSET, 1, -Spec.NOTIFY_LINE_BOTTOM)
     line.Size = UDim2.new(1, -2 * Spec.INSET, 0, Spec.NOTIFY_LINE_H)
     line.Parent = card
-    if motion.Enabled then motion:to(line, { Size = UDim2.fromOffset(0, Spec.NOTIFY_LINE_H) }, duration, nil, Enum.EasingStyle.Linear) end
+    if motion.Enabled then motion:to(line, { Size = UDim2.fromOffset(0, Spec.NOTIFY_LINE_H) }, duration, nil, Motion.Curve.Linear) end
     local ok = pcall(function()
       lifetime:delay(duration, close)
     end)
@@ -317,18 +317,21 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   lifetime:connect(box.DescendantAdded, function(object) Motion.feedback(object, motion, theme) end)
   local scale = Instance.new("UIScale")
   scale.Parent = box
-  local closing = false
+  local closing, fitted = false, false
   local function fit()
     if closing then return end
     local size = gui.AbsoluteSize
     local goal = math.clamp(math.min((size.X - Spec.DIALOG_FIT_MARGIN) / width, (size.Y - Spec.DIALOG_FIT_MARGIN) / height), 0.1, 1)
-    if scale.Scale == 1 then scale.Scale = goal * Spec.ENTER_SCALE end
-    motion:to(scale, { Scale = goal }, Motion.Duration.Surface, nil, Enum.EasingStyle.Sine)
+    if not fitted then
+      fitted = true
+      scale.Scale = goal * Spec.ENTER_SCALE
+    end
+    motion:to(scale, { Scale = goal }, Motion.Duration.Surface, nil, Motion.Curve.Enter)
   end
   fit()
   lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"),fit)
   holder.BackgroundTransparency = 1
-  motion:to(holder, { BackgroundTransparency = theme.TransparencyTable.DialogHolder }, Motion.Duration.Surface, nil, Enum.EasingStyle.Sine)
+  motion:to(holder, { BackgroundTransparency = theme.TransparencyTable.DialogHolder }, Motion.Duration.Surface, nil, Motion.Curve.Enter)
   local corner = Instance.new("UICorner")
   corner.CornerRadius = UDim.new(0, theme.RadiusTable.Card or Spec.RADIUS.card)
   corner.Parent = box
@@ -384,8 +387,9 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     closing = true
     box.Interactable = false
     motion:fade(box, false, Motion.Duration.Surface)
-    motion:to(scale, { Scale = scale.Scale * Spec.ENTER_SCALE }, Motion.Duration.Surface)
-    motion:to(holder, { BackgroundTransparency = 1 }, Motion.Duration.Surface, function() lifetime:destroy() end)
+    motion:to(scale, { Scale = scale.Scale * Spec.ENTER_SCALE }, Motion.Duration.Surface, nil, Motion.Curve.Smooth)
+    motion:to(holder, { BackgroundTransparency = 1 }, Motion.Duration.Surface, function() lifetime:destroy() end,
+      Motion.Curve.Smooth)
   end
   lifetime:connect(outside.Activated,function() dialog:Close() end)
   lifetime:connect(input.InputBegan,function(key)
@@ -539,7 +543,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
       dialog:Close()
     end)
   end
-  motion:fade(box, true, Motion.Duration.Surface)
+  motion:fade(box, true, Motion.Duration.Surface, {easing=Motion.Curve.Enter})
   return dialog
 end
 

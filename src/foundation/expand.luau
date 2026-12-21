@@ -9,9 +9,9 @@ local Expand = {}
 -- A expansão só controla o recorte. O corpo recebe sua altura do layout.
 function Expand.setExpanded(motion, clip, show, chevron, initial)
   local duration = initial and 0 or Motion.Duration.Expand
-  local easing, direction = Enum.EasingStyle.Sine, Enum.EasingDirection.InOut
+  local easing = Motion.Curve.Smooth
   if chevron then
-    motion:to(chevron, {Rotation = show and Spec.CHEVRON_ROTATION_OPEN or 0}, duration, nil, easing, direction)
+    motion:to(chevron, {Rotation = show and Spec.CHEVRON_ROTATION_OPEN or 0}, duration, nil, easing)
   end
   local body = clip:FindFirstChildOfClass("Frame")
   if clip.AutomaticSize == Enum.AutomaticSize.Y then
@@ -20,6 +20,7 @@ function Expand.setExpanded(motion, clip, show, chevron, initial)
   clip.AutomaticSize = Enum.AutomaticSize.None
   clip.Interactable = show
   motion:fade(clip, show, duration, {
+    easing = easing,
     step = function(alpha)
       clip.Size = UDim2.new(1, 0, 0, math.round(Layout.height(body) * alpha))
     end,

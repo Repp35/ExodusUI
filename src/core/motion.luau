@@ -5,8 +5,27 @@ local Spec = require(script.Parent.Parent.foundation.spec)
 local Fade = require(script.Parent.fade)
 
 local Motion = {
-  Duration = { Intro = 0.4, Expand = 0.2, Feedback = 0.1, OutlineIn = 0.20, OutlineOut = 0.32, Control = 0.14, Surface = 0.2, MiniReveal = 0.18 },
+  TextPulse = 0.12,
+  Duration = {
+    Intro = 0.4, Surface = 0.2, Expand = 0.2, MiniReveal = 0.18,
+    Control = 0.14, Feedback = 0.1, Press = 0.09, Release = 0.14,
+    OutlineIn = 0.20, OutlineOut = 0.32,
+  },
+  Curve = {
+    Responsive = { Style = Enum.EasingStyle.Cubic, Direction = Enum.EasingDirection.Out },
+    Enter = { Style = Enum.EasingStyle.Sine, Direction = Enum.EasingDirection.Out },
+    Smooth = { Style = Enum.EasingStyle.Sine, Direction = Enum.EasingDirection.InOut },
+    Linear = { Style = Enum.EasingStyle.Linear, Direction = Enum.EasingDirection.Out },
+  },
 }
+
+-- Aceita também o Enum anterior para componentes personalizados.
+local function resolveCurve(easing, direction, fallback)
+  if type(easing) == "table" and easing.Style and easing.Direction then
+    return easing.Style, direction or easing.Direction
+  end
+  return easing or fallback.Style, direction or fallback.Direction
+end
 
 function Motion.new(lifetime, enabled)
   local active, byObject = {}, {}
@@ -29,6 +48,21 @@ function Motion.new(lifetime, enabled)
     -- Apenas propriedades em conflito interrompem uma animação.
     local group = byObject[object]
     if group then
+      -- Repinturas com o mesmo destino não reiniciam um tween em andamento.
+      if motion.Enabled and duration ~= 0 and not done then
+        for record in pairs(group) do
+          local same = true
+          for key, value in pairs(properties) do
+            if record.properties[key] ~= value then same = false break end
+          end
+          if same then
+            for key in pairs(record.properties) do
+              if properties[key] == nil then same = false break end
+            end
+          end
+          if same then return end
+        end
+      end
       for record in pairs(group) do
         for key in pairs(properties) do
           if record.properties[key] ~= nil then cancel(record) break end
@@ -40,9 +74,10 @@ function Motion.new(lifetime, enabled)
       if done then done() end
       return
     end
+    easing, direction = resolveCurve(easing, direction, Motion.Curve.Responsive)
     local ok, tween = pcall(function()
       return game:GetService("TweenService"):Create(object,
-        TweenInfo.new(duration or Motion.Duration.Control, easing or Enum.EasingStyle.Quart, direction or Enum.EasingDirection.Out), properties)
+        TweenInfo.new(duration or Motion.Duration.Control, easing, direction), properties)
     end)
     if not ok then
       for key, value in pairs(properties) do object[key] = value end
@@ -120,8 +155,8 @@ function Motion.new(lifetime, enabled)
       end, finish)
       if layer.stop then return end
     end
-    motion:to(layer.clock, {Value=target}, duration, finish,
-      options.easing or Enum.EasingStyle.Sine, options.direction or Enum.EasingDirection.InOut)
+    local easing, direction = resolveCurve(options.easing, options.direction, Motion.Curve.Smooth)
+    motion:to(layer.clock, {Value=target}, duration, finish, easing, direction)
   end
   lifetime:onDestroy(function()
     for object in pairs(active) do cancel(object) end
@@ -155,11 +190,8 @@ function Motion.intro(lifetime, duration, draw, finish)
 end
 
 function Motion.reveal(motion, container, show, onComplete, easing, duration, opacity, size)
-  -- Entrada usa Sine, saida usa Quart (padrao quando o chamador nao
-  -- passa easing): o Quart faz 80% do fade no primeiro frame e a
-  -- entrada parecia seca, sem animacao (foi o mesmo motivo da entrada
-  -- da janela, que ja usa Sine). A saida continua Quart.
-  easing = easing or (show and Enum.EasingStyle.Sine or Enum.EasingStyle.Quart)
+  -- Escala e opacidade usam a mesma curva em ambas as direções.
+  local style, direction = resolveCurve(easing, nil, show and Motion.Curve.Enter or Motion.Curve.Smooth)
   local scale = container:FindFirstChild("Reveal")
   if not scale then
     scale = Instance.new("UIScale")
@@ -169,9 +201,9 @@ function Motion.reveal(motion, container, show, onComplete, easing, duration, op
   end
   duration = duration or Motion.Duration.Surface
   container.Interactable = show
-  motion:to(scale, {Scale = show and (size or 1) or Spec.REVEAL_SCALE}, duration, nil, easing)
+  motion:to(scale, {Scale = show and (size or 1) or Spec.REVEAL_SCALE}, duration, nil, style, direction)
   motion:fade(container, show, duration, {
-    done=onComplete, easing=easing, direction=Enum.EasingDirection.Out, opacity=opacity,
+    done=onComplete, easing=style, direction=direction, opacity=opacity,
   })
 end
 
@@ -180,6 +212,12 @@ end
 -- antigo (transparencia + 0.9) deixava a mini transparente no clique;
 -- a mini fica opaca e so encolhe. Devolve start/finish para o chamador
 -- ligar nos proprios handlers de input.
+function Motion.setPressScale(motion, scale, pressed, target)
+  motion:to(scale, { Scale = pressed and target or 1 },
+    pressed and Motion.Duration.Press or Motion.Duration.Release, nil,
+    pressed and Motion.Curve.Enter or Motion.Curve.Responsive)
+end
+
 function Motion.pressScale(motion, root, scale)
   local pressScale = root:FindFirstChild("PressScale")
   if not pressScale then
@@ -190,10 +228,10 @@ function Motion.pressScale(motion, root, scale)
   end
   local target = scale or Spec.PRESS_SCALE
   local function start()
-    motion:to(pressScale, { Scale = target }, Motion.Duration.Feedback)
+    Motion.setPressScale(motion, pressScale, true, target)
   end
   local function finish()
-    motion:to(pressScale, { Scale = 1 }, Motion.Duration.Feedback)
+    Motion.setPressScale(motion, pressScale, false, target)
   end
   return start, finish
 end
@@ -204,8 +242,8 @@ function Motion.text(motion, label, value, restingTransparency)
   if restingTransparency == nil then restingTransparency = label.TextTransparency end
   if not motion.Enabled then return end
   restingTransparency = restingTransparency or 0
-  label.TextTransparency = math.min(1, restingTransparency + 0.25)
-  motion:to(label, { TextTransparency = restingTransparency })
+  label.TextTransparency = math.max(label.TextTransparency, math.min(1, restingTransparency + Motion.TextPulse))
+  motion:to(label, { TextTransparency = restingTransparency }, Motion.Duration.Control, nil, Motion.Curve.Enter)
 end
 
 function Motion.outline(surface, color)
@@ -300,7 +338,7 @@ function Motion.feedback(button, motion, theme)
     -- A escala de clique vale para todo botao, antes de qualquer
     -- retorno: e a animacao de clicar/segurar.
     if pressScale then
-      motion:to(pressScale, { Scale = pressed and Spec.FEEDBACK_PRESS_SCALE or 1 }, Motion.Duration.Feedback)
+      Motion.setPressScale(motion, pressScale, pressed ~= nil, Spec.FEEDBACK_PRESS_SCALE)
     end
     local surface = button
     local target = button:GetAttribute("FeedbackSurface")
@@ -331,7 +369,7 @@ function Motion.feedback(button, motion, theme)
       Color = level > 0 and feedbackColor(background, level == 2) or theme.Outline,
       Transparency = level == 2 and 0.17 or (level == 1 and 0.28 or Spec.OUTLINE_TRANSPARENCY),
     }, entering and Motion.Duration.OutlineIn or Motion.Duration.OutlineOut, nil,
-      Enum.EasingStyle.Sine, entering and Enum.EasingDirection.Out or Enum.EasingDirection.InOut)
+      entering and Motion.Curve.Enter or Motion.Curve.Smooth)
   end
   if textBox then
     button.Focused:Connect(function() focused = true highlight() end)

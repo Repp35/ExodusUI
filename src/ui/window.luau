@@ -305,16 +305,7 @@ function WindowModule.create(lib, config)
   -- Pressao do launcher: so a escala (PressScale). A transparencia e
   -- do estado aberto/fechado, nao da pressao — senao a pressao brigava
   -- com o estado e o launcher ficava preso meio transparente.
-  local launcherPressScale = Instance.new("UIScale")
-  launcherPressScale.Name = "PressScale"
-  launcherPressScale.Scale = 1
-  launcherPressScale.Parent = launcher
-  local function launcherPress()
-    motion:to(launcherPressScale, { Scale = Spec.LAUNCHER_PRESS_SCALE }, Motion.Duration.Feedback)
-  end
-  local function launcherRelease()
-    motion:to(launcherPressScale, { Scale = 1 }, Motion.Duration.Feedback)
-  end
+  local launcherPress, launcherRelease = Motion.pressScale(motion, launcher, Spec.LAUNCHER_PRESS_SCALE)
   lifetime:connect(reopen.InputBegan, function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
       or input.KeyCode == Enum.KeyCode.ButtonA then
@@ -883,7 +874,7 @@ function WindowModule.create(lib, config)
   end
   lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"), function() fit() clampPanelPosition(true) end)
   local function presentFloating(open)
-    Motion.reveal(motion, launcher, true, nil, Enum.EasingStyle.Sine, Motion.Duration.MiniReveal,
+    Motion.reveal(motion, launcher, true, nil, Motion.Curve.Enter, Motion.Duration.MiniReveal,
       open and 0.5 or 1, open and Spec.LAUNCHER_OPEN_SCALE or 1)
     reopen.Interactable = true
     for _, mini in pairs(window.Minis) do
@@ -907,6 +898,7 @@ function WindowModule.create(lib, config)
     panel.Interactable = not window._intro
     motion:fade(panel, true, duration, {
       intro = window._intro, step = panelScale,
+      easing = initial and Motion.Curve.Smooth or Motion.Curve.Enter,
       done = function()
         window._intro = false
         panel.Interactable = true
@@ -1346,9 +1338,14 @@ function WindowModule.create(lib, config)
     local previous = window._selectedTab
     window._selectedTab = tab
     if panel.Visible and not window._intro then
-      tab.Instance.Position = UDim2.fromOffset(0, Spec.PAGE_SLIDE)
-      motion:to(tab.Instance, { Position = UDim2.fromOffset(0, 0) }, Motion.Duration.Surface)
-      motion:fade(tab.Instance, true, Motion.Duration.Surface, {start=0.25})
+      local start = 0.25
+      motion:fade(tab.Instance, true, Motion.Duration.Surface, {
+        start = start, easing = Motion.Curve.Enter,
+        step = function(alpha)
+          local remaining = math.clamp((1 - alpha) / (1 - start), 0, 1)
+          tab.Instance.Position = UDim2.fromOffset(0, math.round(Spec.PAGE_SLIDE * remaining))
+        end,
+      })
     end
     for _, other in ipairs(window._tabs) do
       other.Instance.Visible = other == tab

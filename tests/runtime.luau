@@ -869,6 +869,46 @@ local function finishTweens()
     end
   end
 end
+-- O fade e o deslize da página compartilham o progresso inclusive em reversões.
+do
+  local originalTab = win._selectedTab
+  local first, second = win._tabs[1], win._tabs[2]
+  win:SelectTab(first)
+  deferTweens = true
+  win:SelectTab(second)
+  local slide
+  for tween in pairs(pendingTweens) do
+    if tween._object.Name == "Opacity" and tween._properties.Value == 1 then slide = tween end
+  end
+  assert(slide and slide._info[1] == 0.2 and slide._info[2] == Enum.EasingStyle.Sine and slide._info[3] == Enum.EasingDirection.Out)
+  assert(second.Instance.Position.Y.Offset == 8)
+  slide._object.Value = 0.625
+  assert(second.Instance.Position.Y.Offset == 4, "page opacity and slide use the same progress")
+  win:SelectTab(first)
+  win:SelectTab(second)
+  assert(second.Instance.Position.Y.Offset == 4, "rapid navigation resumes without a position jump")
+  finishTweens()
+  assert(second.Instance.Visible and second.Instance.Position.Y.Offset == 0 and not first.Instance.Visible)
+  local launcher = win.Gui:FindFirstChild("Launcher")
+  local scale = launcher:FindFirstChild("PressScale")
+  local reopen = find(launcher,"Reopen")
+  local pointer = {UserInputType=Enum.UserInputType.MouseButton1}
+  reopen.InputBegan:Fire(pointer)
+  local function scaleTween()
+    for tween in pairs(pendingTweens) do
+      if tween._object == scale then return tween end
+    end
+  end
+  local down = scaleTween()
+  assert(down and down._properties.Scale < 1 and down._info[1] == 0.09 and down._info[2] == Enum.EasingStyle.Sine)
+  reopen.InputEnded:Fire(pointer)
+  local up = scaleTween()
+  assert(up and up ~= down and not pendingTweens[down] and up._properties.Scale == 1 and up._info[1] == 0.14)
+  finishTweens()
+  assert(scale.Scale == 1)
+  deferTweens = false
+  win:SelectTab(originalTab)
+end
 deferTweens = true
 click(find(win.Instance,"Minimize"))
 assert(win.Instance.Visible, "hide completes with fade")
