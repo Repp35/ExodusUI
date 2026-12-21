@@ -2,6 +2,7 @@
 local State = require(script.Parent.Parent.foundation.state)
 local Motion = require(script.Parent.Parent.core.motion)
 local Spec = require(script.Parent.Parent.foundation.spec)
+local Layout = require(script.Parent.Parent.foundation.layout)
 local Navigation = {}
 
 local function normalize(text)
@@ -42,6 +43,13 @@ function Navigation.track(ctx, handle, config)
   node.Destroying:Connect(function() ctx.window._index[node] = nil end)
 end
 
+function Navigation.scrollTo(ctx, page, node)
+  if not page.Parent or not node.Parent then return end
+  local currentY = page.CanvasPosition and page.CanvasPosition.Y or 0
+  local y = currentY + (node.AbsolutePosition.Y - page.AbsolutePosition.Y) / Layout.scale(page)
+  ctx.motion:to(page, {CanvasPosition = Vector2.new(0, math.max(0, y-Spec.INSET))})
+end
+
 function Navigation.attach(window, ctx)
   window._index = {}
   window._containers = setmetatable({}, {__mode = "k"})
@@ -55,10 +63,16 @@ function Navigation.attach(window, ctx)
       if not title or not node.Parent then continue end
       local text = normalize(title .. " " .. (desc and desc.Text or "") .. " " .. (record.handle.Id or "")) .. " " .. record.aliases
       if not text:find(term,1,true) then continue end
-      local parent, route, tab = node.Parent, {}, nil
+      local parent, route, tab, topic = node.Parent, {}, nil, nil
       while parent do
         local container = self._containers[parent]
-        if container then table.insert(route,1,container) end
+        if container then
+          if container.Kind == "Page" then
+            if not parent.Visible then break end
+            topic = topic or container
+          end
+          table.insert(route,1,container)
+        end
         if parent.Name == "Page" then
           for _, page in ipairs(self._tabs) do if page.Instance == parent then tab = page break end end
           break
@@ -66,7 +80,7 @@ function Navigation.attach(window, ctx)
         parent = parent.Parent
       end
       if not tab or not tab.NavButton.Visible then continue end
-      local result = { Title = title, Handle = record.handle, Tab = tab }
+      local result = { Title = title, Handle = record.handle, Tab = tab, Page = topic or tab }
       function result:Select()
         if not node.Parent then return end
         tab:Select()
@@ -76,9 +90,8 @@ function Navigation.attach(window, ctx)
         end
         ctx.lifetime:delay(ctx.animations and Motion.Duration.Expand or 0, function()
           if not node.Parent then return end
-          local page = tab.Instance
-          local y = (page.CanvasPosition and page.CanvasPosition.Y or 0) + node.AbsolutePosition.Y - page.AbsolutePosition.Y
-          ctx.motion:to(page, { CanvasPosition = Vector2.new(0, math.max(0,y-Spec.INSET)) })
+          if window._selectedTab ~= tab then return end
+          Navigation.scrollTo(ctx, tab.Instance, node)
           local edge = node:FindFirstChildOfClass("UIStroke")
           if edge then
             local base = edge.Color
@@ -115,7 +128,12 @@ function Navigation.attach(window, ctx)
           end
           row.result = result
           row.button:SetTitle(result.Title)
-          row.button:SetDescription(result.Tab.Title)
+          local path, page = {}, result.Page
+          while page do
+            table.insert(path, 1, page.Title)
+            page = page.ParentPage
+          end
+          row.button:SetDescription(table.concat(path, " / "))
           row.button.Instance.Visible = true
         end
         for index = math.min(limit,#results)+1, #rows do rows[index].button.Instance.Visible = false end

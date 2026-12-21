@@ -612,25 +612,36 @@ function Tab.createSection(ctx, parent, titleText)
   return sectionHandle
 end
 
--- Cria uma Tab: botao da nav + pagina. `navButton` e criado pela Window.
-function Tab.create(ctx, pageParent, navButton, config)
+-- A aba e suas páginas internas compartilham o mesmo cabeçalho e API.
+-- Apenas a aba raiz tem navegação e rolagem próprias.
+function Tab.create(ctx, pageParent, navButton, config, parentTab)
   config = config or {}
   local theme = Theme.current
-  local page = Instance.new("ScrollingFrame")
-  page.Name = "Page"
+  local embedded = parentTab ~= nil
+  local page = Instance.new(embedded and "Frame" or "ScrollingFrame")
+  page.Name = embedded and "SubPage" or "Page"
   page.BackgroundTransparency = 1
   page.BorderSizePixel = 0
-  page.ScrollBarThickness = Spec.SCROLLBAR
-  page.ScrollBarImageColor3 = theme.Scrollbar
-  page.AutomaticCanvasSize = Enum.AutomaticSize.Y
-  page.CanvasSize = UDim2.new(0, 0, 0, 0)
-  page.ScrollingDirection = Enum.ScrollingDirection.Y
-  page.Size = UDim2.fromScale(1, 1)
-  page.Visible = false
+  if embedded then
+    page.AutomaticSize = Enum.AutomaticSize.Y
+    page.Size = UDim2.new(1, 0, 0, 0)
+    page.Visible = config.Visible ~= false
+  else
+    page.ScrollBarThickness = Spec.SCROLLBAR
+    page.ScrollBarImageColor3 = theme.Scrollbar
+    page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    page.CanvasSize = UDim2.new(0, 0, 0, 0)
+    page.ScrollingDirection = Enum.ScrollingDirection.Y
+    page.Size = UDim2.fromScale(1, 1)
+    page.Visible = false
+  end
   page.Parent = pageParent
   ctx = Scope.attach(ctx, page)
-  ctx.paints[1] = function() page.ScrollBarImageColor3 = Theme.current.Scrollbar end
-  Layout.stack(page, Spec.BLOCK_GAP, Spec.PAD, Spec.PAD)
+  if not embedded then
+    ctx.paints[1] = function() page.ScrollBarImageColor3 = Theme.current.Scrollbar end
+  end
+  local pad = embedded and 0 or Spec.PAD
+  Layout.stack(page, Spec.BLOCK_GAP, pad, pad)
 
   local header = Instance.new("Frame")
   header.Name = "PageHeader"
@@ -663,26 +674,82 @@ function Tab.create(ctx, pageParent, navButton, config)
     paint()
     return label
   end
-  local pageTitle = heading("PageTitle",config.Title or "Tab",-2,Spec.TEXT.pageTitle,Enum.Font.GothamBold)
-  if config.Description then
-    heading("PageDescription",config.Description,-1,12,Enum.Font.Gotham)
+  local defaultTitle = embedded and "Page" or "Tab"
+  local pageTitle = heading("PageTitle",config.Title or defaultTitle,-2,Spec.TEXT.pageTitle,Enum.Font.GothamBold)
+  local pageDescription
+  local function setDescription(text)
+    if not pageDescription and (text == nil or text == "") then return end
+    if not pageDescription then
+      pageDescription = heading("PageDescription",text,-1,Spec.TEXT.body,Enum.Font.Gotham)
+    else
+      pageDescription.Text = text or ""
+    end
+    pageDescription.Visible = pageDescription.Text ~= ""
   end
-  local tab = {}
-  tab.Instance = page
+  setDescription(config.Description)
+  local tab = {Instance = page, Kind = embedded and "Page" or "Tab", ParentPage = parentTab}
+  tab.RootTab = embedded and parentTab.RootTab or tab
   function tab:SetTextColor(color, role)
     Spec.setTextColor(page, color, role)
-    Spec.setTextColor(navButton, color, role)
+    if navButton then Spec.setTextColor(navButton, color, role) end
   end
   if config.TextColor then tab:SetTextColor(config.TextColor) end
   if config.TitleColor then tab:SetTextColor(config.TitleColor, "PageTitle") end
   if config.DescriptionColor then tab:SetTextColor(config.DescriptionColor, "PageDescription") end
   tab.NavButton = navButton
-  tab.Title = config.Title or "Tab"
+  tab.Title = config.Title or defaultTitle
+  tab.Description = config.Description
   ctx.lib:_localize(pageTitle,config.TitleKey,tab.Title)
-  ctx.lib:_localize(navButton:FindFirstChild("Title"),config.TitleKey,tab.Title)
+  ctx.lib:_localize(pageDescription,config.DescriptionKey,tab.Description)
+  if navButton then ctx.lib:_localize(navButton:FindFirstChild("Title"),config.TitleKey,tab.Title) end
   local destroyed = false
+  if embedded then ctx.window._containers[page] = tab end
+  local before, after = {}, {}
+  local function arrangePages()
+    if destroyed then return end
+    for index, child in ipairs(before) do
+      child.Instance.LayoutOrder = -2 - (#before - index + 1)
+    end
+    for index, child in ipairs(after) do
+      child.Instance.LayoutOrder = index
+    end
+  end
+  function tab:_removePage(child)
+    for _, list in ipairs({before, after}) do
+      local index = table.find(list, child)
+      if index then table.remove(list, index) break end
+    end
+    arrangePages()
+  end
+  function tab:AddPage(properties)
+    if destroyed then return end
+    if type(properties) == "string" then properties = {Title = properties} end
+    properties = type(properties) == "table" and properties or {}
+    local child = Tab.create(ctx, page, nil, properties, tab)
+    function child:SetPosition(position)
+      if not child.Instance.Parent then return end
+      local nextPosition = position == "Before" and "Before" or "After"
+      if child.Position == nextPosition then return end
+      tab:_removePage(child)
+      child.Position = nextPosition
+      table.insert(nextPosition == "Before" and before or after, child)
+      arrangePages()
+    end
+    child:SetPosition(properties.Position)
+    return child
+  end
+  function tab:GetPages()
+    local result = table.clone(before)
+    for _, child in ipairs(after) do table.insert(result, child) end
+    return result
+  end
   ctx.lifetime:onDestroy(function()
     destroyed = true
+    if embedded then
+      ctx.window._containers[page] = nil
+      parentTab:_removePage(tab)
+      return
+    end
     if navButton then navButton:Destroy() end
     local window = ctx.window
     local index = table.find(window._tabs, tab)
@@ -705,15 +772,27 @@ function Tab.create(ctx, pageParent, navButton, config)
     return quick
   end)
   function tab:AddSection(title)
-    return Tab.createSection(ctx, page, title)
+    if not destroyed then return Tab.createSection(ctx, page, title) end
   end
   function tab:AddGroup(config)
-    return Tab.createGroup(ctx, page, config)
+    if not destroyed then return Tab.createGroup(ctx, page, config) end
   end
   function tab:Select()
-    if ctx.window and ctx.window.SelectTab then
+    if destroyed then return end
+    if not embedded then
       ctx.window:SelectTab(tab)
+      return
     end
+    local ancestor = tab
+    while ancestor.ParentPage do
+      if not ancestor.Instance.Visible then return end
+      ancestor = ancestor.ParentPage
+    end
+    if not ancestor.NavButton.Visible then return end
+    ancestor:Select()
+    ctx.lifetime:delay(0, function()
+      if ctx.window._selectedTab == ancestor then Navigation.scrollTo(ctx, ancestor.Instance, page) end
+    end)
   end
   function tab:SetTitle(text)
     tab.Title = text or ""
@@ -724,6 +803,11 @@ function Tab.create(ctx, pageParent, navButton, config)
         label.Text = tab.Title
       end
     end
+  end
+  function tab:SetDescription(text)
+    if destroyed then return end
+    tab.Description = text
+    setDescription(text)
   end
   function tab:SetIcon(icon)
     if destroyed or not navButton then return end
@@ -750,7 +834,12 @@ function Tab.create(ctx, pageParent, navButton, config)
     end
   end
   function tab:SetVisible(visible)
+    if destroyed then return end
     local show = visible ~= false
+    if embedded then
+      page.Visible = show
+      return
+    end
     if navButton then
       navButton.Visible = show
       ctx.window:_headers()

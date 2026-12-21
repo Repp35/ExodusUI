@@ -192,10 +192,12 @@ Acesse elementos com estado por `ExodusUi.Options[Id]` ou pelo handle retornado 
 ## Tab / Section / Group / Row
 
 ```lua
+Tab:AddPage({ Title, Description, Position = "After" }) -- -> Page (sem botão na sidebar)
+Tab:GetPages()                    -- -> páginas internas em ordem visual
 Tab:AddSection(title)             -- -> Section
 Tab:AddGroup({ Title, Collapsible = false, Collapsed = false }) -- -> Group
 Tab:Select()
-Tab:SetTitle(t) / Tab:SetIcon(icon) / Tab:SetVisible(b)
+Tab:SetTitle(t) / Tab:SetDescription(t) / Tab:SetIcon(icon) / Tab:SetVisible(b)
 Tab:Destroy()
 
 Section:AddToggle(id, config)     -- e todos os Add* abaixo
@@ -205,6 +207,17 @@ Section:SetTitle(t) / Section:Destroy()
 Section:SetFilter(query)          -- filtra títulos dos elementos diretos; "" restaura
 Section:SetCollapsed(b) / Section:IsCollapsed() -- também em Group
 Group:SetFilter(query) / Row:SetFilter(query)
+```
+
+Uma página interna tem o mesmo cabeçalho e métodos de controles de uma aba e usa a rolagem da aba principal. `Position = "Before"` coloca a página antes do conteúdo principal; `"After"` (padrão) coloca depois. Várias páginas são empilhadas na ordem de criação. Use `Page:SetPosition("Before")` para mover, `Page:Select()` para ir até ela, ou `Page:AddPage(...)` para aninhar outra página. `Window:GetTabs()` continua retornando apenas as abas da sidebar.
+
+```lua
+local geral = Window:AddTab("Geral")
+geral:AddToggle("Ativar")
+local audio = geral:AddPage({ Title = "Áudio", Description = "Preferências de som" })
+audio:AddSlider("Volume", { Min = 0, Max = 100 })
+local info = geral:AddPage({ Title = "Informações", Position = "Before" })
+info:AddLabel("Bem-vindo!")
 ```
 
 `SetFilter(query)` busca trechos do título sem diferenciar maiúsculas e minúsculas, nos elementos diretos do container. Uma string vazia restaura a visibilidade registrada antes da filtragem.

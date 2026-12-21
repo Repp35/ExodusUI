@@ -57,7 +57,7 @@ Spec.FEEDBACK_PRESS_SCALE = 0.97
 Spec.ENTER_SCALE = 0.96
 -- Janela de montagem antes da entrada automática.
 Spec.ENTER_DELAY = 0.05
-Spec.RADIUS = { panel = 14, card = 10, control = 8, pill = 999, square = 5, miniSquare = 12, headerButton = 9, titleBar = 14 }
+Spec.RADIUS = { panel = 14, card = 10, control = 8, pill = 999, square = 5, miniSquare = 12, headerButton = 9, titleBar = 8 }
 -- Experimento visual: componentes dentro do filho (dobravel) e do
 -- avancado (Group colapsavel) tem contorno proprio, igual a um
 -- componente solto. Antes nao tinham (o contorno do pai cobria).

@@ -1087,9 +1087,12 @@ dd.Instance:FindFirstChild("Dropdown").Activated:Fire()
 local optList = dd.Instance:FindFirstChild("Choices"):FindFirstChild("Options")
 assert(optList:FindFirstChildOfClass("UIListLayout").Padding.Offset == 6, "dropdown options have a gap")
 assert(optList:FindFirstChildOfClass("UIPadding").PaddingTop.Offset == 8, "dropdown list has inner padding")
--- Nav: raio do botao de pagina igual ao da topbar (14).
+-- Topbar e sidebar usam o mesmo raio interno, menor que o painel.
+local topRadius = find(r4win.Instance,"TitleBar"):FindFirstChildOfClass("UICorner").CornerRadius.Offset
+assert(topRadius == 8 and r4win.Instance:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 14)
+assert(find(r4win.Instance,"NavSurface"):FindFirstChildOfClass("UICorner").CornerRadius.Offset == topRadius)
 for _, t in ipairs(r4win._tabs) do
-  assert(t.NavButton:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 14, "page button radius matches topbar")
+  assert(t.NavButton:FindFirstChildOfClass("UICorner").CornerRadius.Offset == topRadius, "page button radius matches topbar")
 end
 -- Medidas contra os tokens: altura de cartao 44, slider 60, gap 6.
 local mToggle = r4section:AddToggle("Measure", { Title = "M" })

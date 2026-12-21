@@ -481,8 +481,13 @@ function WindowModule.create(lib, config)
   rail.ClipsDescendants = true
   rail.Parent = panel
   nav.ZIndex = Spec.LAYER.Nav
-  corner(nav, theme.RadiusTable.Card)
-  corner(rail, theme.RadiusTable.Card)
+  local navCorner = corner(nav, theme.RadiusTable.TitleBar or Spec.RADIUS.titleBar)
+  local railCorner = corner(rail, theme.RadiusTable.TitleBar or Spec.RADIUS.titleBar)
+  window._paints[#window._paints+1] = function()
+    local radius = Theme.current.RadiusTable.TitleBar or Spec.RADIUS.titleBar
+    navCorner.CornerRadius = UDim.new(0, radius)
+    railCorner.CornerRadius = UDim.new(0, radius)
+  end
   -- A superficie da sidebar (o local onde os botoes de pagina ficam)
   -- NAO tem contorno; os botoes de pagina tem (cada NavButton tem o
   -- proprio UIStroke, criado em AddTab).
