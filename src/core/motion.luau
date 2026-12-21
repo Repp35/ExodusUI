@@ -9,7 +9,7 @@ local Motion = {
   Duration = {
     Intro = 0.4, Surface = 0.2, Expand = 0.2, MiniReveal = 0.18,
     Control = 0.14, Feedback = 0.1, Press = 0.09, Release = 0.14,
-    OutlineIn = 0.20, OutlineOut = 0.32, LauncherOpen = 0.055, EdgeReturn = 0.32,
+    OutlineIn = 0.20, OutlineOut = 0.32, LauncherOpen = 0.055, EdgeReturn = 0.32, BarAction = 0.12,
   },
   Curve = {
     Responsive = { Style = Enum.EasingStyle.Cubic, Direction = Enum.EasingDirection.Out },
@@ -320,6 +320,25 @@ local function feedbackColor(background, pressed, outer)
   return contrastColor(background, ratio, pressed and 0.18 or 0.12)
 end
 
+-- Ações que trocam a superfície precisam mostrar o contorno antes de agir.
+function Motion.barAction(motion, button, done)
+  local edge = button:FindFirstChildOfClass("UIStroke")
+  if not edge then done() return end
+  button:SetAttribute("ExodusActionPending", true)
+  motion:to(edge, { Color = feedbackColor(button.BackgroundColor3, true, false), Transparency = 0.17 },
+    Motion.Duration.BarAction, done, Motion.Curve.Enter)
+end
+
+function Motion.resetBarAction(motion, button)
+  button:SetAttribute("ExodusActionPending", nil)
+  local edge = button:FindFirstChildOfClass("UIStroke")
+  if edge then
+    motion:to(edge, {Color = Theme.current.Outline,
+      Transparency = edge:GetAttribute("ExodusOutlineRest") or Spec.OUTLINE_TRANSPARENCY},
+      Motion.Duration.OutlineOut, nil, Motion.Curve.Smooth)
+  end
+end
+
 function Motion.feedback(button, motion, theme)
   local textBox = button:IsA("TextBox")
   if not (button:IsA("GuiButton") or textBox) or button:GetAttribute("Feedback") then return end
@@ -387,6 +406,7 @@ function Motion.feedback(button, motion, theme)
     if pressScale then
       Motion.setPressScale(motion, pressScale, pressed ~= nil, Spec.FEEDBACK_PRESS_SCALE)
     end
+    if button:GetAttribute("ExodusActionPending") then return end
     local surface = button
     local target = button:GetAttribute("FeedbackSurface")
     if target == "None" then return end

@@ -158,7 +158,7 @@ Spec.LAUNCHER_MARGIN = 16
 Spec.LAUNCHER_SIZE = 48
 Spec.LAUNCHER_PILL_W = 72
 Spec.LAUNCHER_INSET = 1
-Spec.LAUNCHER_LOGO = 26
+Spec.LAUNCHER_LOGO = 34
 Spec.LAUNCHER_OPEN_SCALE = 0.9
 -- Escala da pressão do launcher (0.9): mesmo valor da de aberto, mas
 -- é outra coisa — a de aberto é o estado, esta é o feedback do clique.

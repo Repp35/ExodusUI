@@ -57,7 +57,27 @@ local function integration()
   intro:Destroy()
   final:Destroy()
   local dialog = window:OpenSearch()
-  assert(dialog and find(dialog.Instance,"Input"))
+  local searchBox = find(dialog.Instance,"Input")
+  assert(dialog and searchBox)
+  assert(#window:Search("") == 0 and #window:Search("   ") == 0)
+  assert(not findOpt(dialog.Instance,"Button","Iluminação"), "empty search has no component results")
+  local function query(text)
+    searchBox.Text = text
+    searchBox:GetPropertyChangedSignal("Text"):Fire()
+  end
+  deferTweens = true
+  query("  LUZ  ")
+  local result = find(dialog.Instance,"Button","Iluminação").Parent
+  assert(result.Visible and result:FindFirstChild("Reveal"), "matching result appears with the standard reveal")
+  assert(not findOpt(dialog.Instance,"Button","Speed"), "unrelated components are not shown")
+  query("no matching component")
+  assert(not result.Visible, "irrelevant rows disappear immediately even mid-animation")
+  query("lamp")
+  finishTweens()
+  assert(result.Visible and result:FindFirstChild("Reveal").Scale == 1)
+  query("")
+  assert(not result.Visible, "clearing search hides every result")
+  deferTweens = false
   dialog:Close()
   assert(not lib.Options.__ExodusSearch)
   local preload = lib:PreloadAssets({"exodus.logo","exodus.close"})

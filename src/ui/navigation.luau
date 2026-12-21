@@ -55,7 +55,8 @@ function Navigation.attach(window, ctx)
   window._containers = setmetatable({}, {__mode = "k"})
   function window:Search(query)
     local results = {}
-    local term = normalize(query)
+    local term = normalize(query):match("^%s*(.-)%s*$")
+    if term == "" then return results end
     for node, record in pairs(self._index) do
       local label = node:FindFirstChild("Title")
       local desc = node:FindFirstChild("Description")
@@ -107,14 +108,28 @@ function Navigation.attach(window, ctx)
   end
   function window:OpenSearch()
     return self:Dialog({ Title = "Pesquisar", Buttons = {{Title = "Fechar"}}, Build = function(dialog)
-      local section = dialog:AddSection("Componentes")
-      local field = section:AddInput("__ExodusSearch", { Title = "Buscar", IgnoreConfig = true })
+      local section = dialog:AddSection()
+      local field = section:AddInput("__ExodusSearch", { Title = "Buscar", Placeholder = "Pesquisar componentes", IgnoreConfig = true })
       if not field then return end
       local box = field.Instance:FindFirstChild("Input")
       local rows, limit = {}, 30
-      local more
+      local motion = Motion.new(dialog._lifetime, ctx.animations)
+      local more, previousTerm
+      local function show(node)
+        node.Visible = false
+        Motion.reveal(motion, node, true, nil, Motion.Curve.Enter, Motion.Duration.Surface)
+      end
+      local function hide(node)
+        if node.Visible then Motion.reveal(motion, node, false, nil, nil, 0) end
+      end
       local function render()
-        local results = window:Search(box.Text)
+        local term = normalize(box.Text):match("^%s*(.-)%s*$")
+        if term ~= previousTerm then
+          previousTerm = term
+          limit = 30
+          dialog.Body.CanvasPosition = Vector2.new(0, 0)
+        end
+        local results = window:Search(term)
         for index = 1, math.min(limit,#results) do
           local result = results[index]
           local row = rows[index]
@@ -122,10 +137,13 @@ function Navigation.attach(window, ctx)
             row = {}
             rows[index] = row
             row.button = section:AddButton({ Title = result.Title, Description = result.Tab.Title, Callback = function()
+              if not row.result or not row.button.Instance.Visible then return end
               dialog:Close()
               row.result:Select()
             end })
           end
+          local changed = not row.result or row.result.Handle ~= result.Handle
+          if changed then hide(row.button.Instance) end
           row.result = result
           row.button:SetTitle(result.Title)
           local path, page = {}, result.Page
@@ -134,17 +152,24 @@ function Navigation.attach(window, ctx)
             page = page.ParentPage
           end
           row.button:SetDescription(table.concat(path, " / "))
-          row.button.Instance.Visible = true
+          if changed or not row.button.Instance.Visible then show(row.button.Instance) end
         end
-        for index = math.min(limit,#results)+1, #rows do rows[index].button.Instance.Visible = false end
+        for index = math.min(limit,#results)+1, #rows do
+          rows[index].result = nil
+          hide(rows[index].button.Instance)
+        end
         if #results > limit and not more then
           more = section:AddButton({Title="Ver mais resultados", Callback=function()
             limit += 30
             render()
           end})
           more.Instance.LayoutOrder = 100000
+          show(more.Instance)
         end
-        if more then more.Instance.Visible = #results > limit end
+        if more then
+          if #results <= limit then hide(more.Instance)
+          elseif not more.Instance.Visible then show(more.Instance) end
+        end
       end
       dialog._lifetime:connect(box:GetPropertyChangedSignal("Text"), render)
       render()

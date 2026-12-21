@@ -401,7 +401,29 @@ function WindowModule.create(lib, config)
   end
   applyLogo()
 
+  local pendingBarAction
+  local function cancelBarAction()
+    local pending = pendingBarAction
+    if not pending then return end
+    pendingBarAction = nil
+    if pending.button.Parent then Motion.resetBarAction(pending.motion, pending.button) end
+  end
+  local function activateBar(button, actionMotion, callback)
+    if pendingBarAction or window._closing or window._minimized or Overlay.busy() or button.Interactable == false then return end
+    local pending = {button = button, motion = actionMotion}
+    pendingBarAction = pending
+    Motion.barAction(actionMotion, button, function()
+      if pendingBarAction ~= pending then return end
+      pendingBarAction = nil
+      if not button.Parent then return end
+      Motion.resetBarAction(actionMotion, button)
+      if not window._closing and not window._minimized and not Overlay.busy()
+        and button.Interactable ~= false and button.Visible then callback() end
+    end)
+  end
+
   local function applyTheme(previous)
+    cancelBarAction()
     local changes = {}
     if previous and config.Animations ~= false then
       for _, obj in ipairs(gui:GetDescendants()) do
@@ -544,7 +566,7 @@ function WindowModule.create(lib, config)
     holder.Position = UDim2.fromOffset((Spec.HEADER_ACTION - Spec.ICON) / 2, (Spec.HEADER_ACTION - Spec.ICON) / 2)
     holder.Parent = action
     Assets.createIcon(holder,image)
-    lifetime:connect(action.Activated,callback)
+    lifetime:connect(action.Activated, function() activateBar(action, motion, callback) end)
     window._paints[#window._paints+1] = function()
       action.BackgroundColor3 = theme.HeaderButton
       edge.Color = theme.Outline
@@ -693,9 +715,14 @@ function WindowModule.create(lib, config)
       end)
       window:_refreshFooter()
     end
+    buttonLifetime:onDestroy(function()
+      if pendingBarAction and pendingBarAction.button == button then pendingBarAction = nil end
+    end)
     buttonLifetime:connect(button.Activated, function()
       if footerButton._enabled and type(footerButton.Callback) == "function" then
-        pcall(footerButton.Callback)
+        activateBar(button, buttonCtx.motion, function()
+          if footerButton._enabled and not footerButton._destroyed then pcall(footerButton.Callback) end
+        end)
       end
     end)
     buttonCtx.paints[1] = function()
@@ -923,9 +950,11 @@ function WindowModule.create(lib, config)
   end
 
   function window:Show()
+    cancelBarAction()
     showPanel(window._mountPending)
   end
   function window:Hide()
+    cancelBarAction()
     if window._destroyed or window._closing then return end
     window._intro = false
     window._mountPending = false
@@ -937,6 +966,7 @@ function WindowModule.create(lib, config)
     presentFloating(false)
   end
   function window:Close()
+    cancelBarAction()
     if window._destroyed or window._closing then return end
     window._intro = false
     window._closing = true

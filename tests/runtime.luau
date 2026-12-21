@@ -904,6 +904,8 @@ do
   local launcher = win.Gui:FindFirstChild("Launcher")
   local scale = launcher:FindFirstChild("PressScale")
   local reopen = find(launcher,"Reopen")
+  local logo = find(reopen,"Icon")
+  assert(logo and logo.Parent.Size.X.Offset == 34 and logo.Parent.Size.Y.Offset == 34, "launcher logo is larger")
   local pointer = {UserInputType=Enum.UserInputType.MouseButton1}
   reopen.InputBegan:Fire(pointer)
   local function scaleTween()
@@ -922,18 +924,37 @@ do
   win:SelectTab(originalTab)
 end
 deferTweens = true
-click(find(win.Instance,"Minimize"))
+local minimizeButton = find(win.Instance,"Minimize")
+click(minimizeButton)
+assert(not win._minimized and minimizeButton:GetAttribute("ExodusActionPending"), "action waits for the outline")
+local actionTween
+for tween in pairs(pendingTweens) do
+  if tween._object == minimizeButton:FindFirstChildOfClass("UIStroke") then actionTween = tween end
+end
+assert(actionTween and actionTween._info[1] == 0.12 and actionTween._properties.Transparency == 0.17)
 assert(win.Instance.Visible, "hide completes with fade")
 win:Show()
 finishTweens()
 assert(win.Instance.Visible, "reopening cancels stale hide")
 click(find(win.Instance,"Minimize"))
 finishTweens()
-assert(not win.Instance.Visible)
+assert(not win.Instance.Visible and win._minimized and not minimizeButton:GetAttribute("ExodusActionPending"))
 click(find(win.Gui,"Reopen"))
 finishTweens()
 deferTweens = false
 assert(win.Instance.Visible)
+do
+  local activated = 0
+  local footer = win:AddFooterButton({Id="pulseTest", Title="Pulse", Callback=function() activated += 1 end})
+  deferTweens = true
+  click(footer.Instance)
+  click(footer.Instance)
+  assert(activated == 0 and footer.Instance:GetAttribute("ExodusActionPending"), "footer also waits")
+  finishTweens()
+  assert(activated == 1, "repeated activation only runs one action")
+  deferTweens = false
+  footer:Destroy()
+end
 -- Minis e launcher cruzam a borda durante o arraste e retornam ao soltar.
 do
   local dragWindow = demoUi:CreateWindow({Title="Retorno", Size=UDim2.fromOffset(400,300)})
