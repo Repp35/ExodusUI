@@ -632,6 +632,15 @@ function Tab.create(ctx, pageParent, navButton, config)
   ctx.paints[1] = function() page.ScrollBarImageColor3 = Theme.current.Scrollbar end
   Layout.stack(page, Spec.BLOCK_GAP, Spec.PAD, Spec.PAD)
 
+  local header = Instance.new("Frame")
+  header.Name = "PageHeader"
+  header.LayoutOrder = -2
+  header.BackgroundTransparency = 1
+  header.AutomaticSize = Enum.AutomaticSize.Y
+  header.Size = UDim2.new(1, 0, 0, 0)
+  Layout.stack(header, Spec.PAGE_HEADING_GAP, 0, 0)
+  header.Parent = page
+
   local function heading(name,text,order,size,font)
     local label = Instance.new("TextLabel")
     label.Name = name
@@ -645,7 +654,7 @@ function Tab.create(ctx, pageParent, navButton, config)
     label.Size = UDim2.new(1,0,0,size+Spec.PAGE_HEADING_PAD)
     label.TextWrapped = true
     label.AutomaticSize = Enum.AutomaticSize.Y
-    label.Parent = page
+    label.Parent = header
     local function paint()
       label.TextColor3 = Spec.textColor(label, theme[token])
       if name == "PageDescription" then label.TextTransparency = theme.TransparencyTable.PageDescription end

@@ -133,6 +133,7 @@ Spec.WINDOW_EDGE_MARGIN = 24
 Spec.PAGE_SLIDE = 8
 -- Título/descrição da página: altura = tamanho + 4.
 Spec.PAGE_HEADING_PAD = 4
+Spec.PAGE_HEADING_GAP = 2
 -- Topbar: inset da faixa, gap até o conteúdo, tamanho do logo, respiro
 -- entre logo e título, Y do título (com/sem subtítulo), alturas.
 Spec.TITLEBAR_INSET = 6
