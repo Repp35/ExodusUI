@@ -1,58 +1,28 @@
 --!optimize 2
--- Assets da ExodusUi (B7): RegisterAsset / SetAsset / GetAsset.
--- Regra do Recolorable: so asset branco marcado com Recolorable = true
--- recebe Theme.AccentLight (azul-claro quase branco), e so no apply do
--- tema. Asset colorido ou sem a flag nunca e tingido.
--- Icon aceita nome registrado ("exodus.home") ou "rbxassetid://...".
--- Catálogo (docs/assets.md): tabela CATALOG abaixo. Uma entrada do
--- catálogo sem rbxassetid registrado baixa o PNG do repo (GitHub raw,
--- `assets/catalog/<File>`) e usa o arquivo do executor — ver
--- `Icons.resolveCatalog`. Um rbxassetid registrado via RegisterAsset
--- continua tendo precedência. Sem rede/arquivo, o ícone cai no
--- placeholder de vetor e a UI nunca quebra.
-
 local Theme = require(script.Parent.theme)
 local Icons = require(script.Parent.icons)
 
 local Assets = {}
 
-local registry = {}
-
--- Assets embutidos: todos vetores, exceto o logo (PNG do pacote,
--- baixado via HttpGet; ver src/theme/icons.luau).
-local BUILTIN = {
-  ["exodus.logo"] = { Image = "logo", Recolorable = false, Builtin = true },
-  ["exodus.close"] = { Image = "close", Recolorable = true, Builtin = true },
-  ["exodus.check"] = { Image = "check", Recolorable = true, Builtin = true },
-  ["exodus.information"] = { Image = "information", Recolorable = true, Builtin = true },
-  ["exodus.home"] = { Image = "assists", Recolorable = true, Builtin = true },
-  ["exodus.settings"] = { Image = "settings", Recolorable = true, Builtin = true },
-  ["exodus.chevron"] = { Image = "chevron", Recolorable = true, Builtin = true },
-  ["exodus.minimize"] = { Image = "minimize", Recolorable = true, Builtin = true },
-  ["exodus.restart"] = { Image = "restart", Recolorable = true, Builtin = true },
+local registry = {
+  ["exodus.logo"] = { Image = "ghost-logo.png", Recolorable = false, Builtin = true },
+  ["exodus.close"] = { Image = "x.png", Recolorable = true, Builtin = true },
+  ["exodus.check"] = { Image = "check.png", Recolorable = true, Builtin = true },
+  ["exodus.information"] = { Image = "information.png", Recolorable = true, Builtin = true },
+  ["exodus.home"] = { Image = "home.png", Recolorable = true, Builtin = true },
+  ["exodus.settings"] = { Image = "settings.png", Recolorable = true, Builtin = true },
+  ["exodus.chevron"] = { Image = "chevron-down.png", Recolorable = true, Builtin = true },
+  ["exodus.minimize"] = { Image = "minus.png", Recolorable = true, Builtin = true },
+  ["exodus.restart"] = { Image = "reload.png", Recolorable = true, Builtin = true },
+  ["exodus.emblem"] = { Image = "ghost.png", Recolorable = true, Builtin = true },
+  ["exodus.lock"] = { Image = "lock.png", Recolorable = true, Builtin = true },
+  ["exodus.document"] = { Image = "file-text.png", Recolorable = true, Builtin = true },
+  ["exodus.adjust"] = { Image = "sliders-horizontal.png", Recolorable = true, Builtin = true },
+  ["exodus.globe"] = { Image = "web.png", Recolorable = true, Builtin = true },
+  ["exodus.overflow"] = { Image = "ellipsis.png", Recolorable = true, Builtin = true },
+  ["exodus.resize"] = { Image = "move-diagonal-2.png", Recolorable = true, Builtin = true },
 }
 
-BUILTIN["exodus.emblem"] = { Image = "emblem", Recolorable = true }
--- O cadeado usa o lock.png do catálogo (File "lock.png"); sem o PNG
--- (sem rede, arquivo ainda não no repo), cai para o vetor desenhado
--- em createIcon. O `Catalog` aqui liga o builtin à entrada do catálogo.
-BUILTIN["exodus.lock"] = { Image = "lock", Recolorable = true, Catalog = "exodus.catalog.lock" }
-BUILTIN["exodus.document"] = { Image = "document", Recolorable = true }
-BUILTIN["exodus.adjust"] = { Image = "adjust", Recolorable = true }
-BUILTIN["exodus.globe"] = { Image = "globe", Recolorable = true }
-for name, entry in pairs(BUILTIN) do
-  registry[name] = { Image = entry.Image, Recolorable = entry.Recolorable, Builtin = true, Catalog = entry.Catalog }
-end
-
--- Catálogo de assets do pacote (docs/assets.md). Tabela de REGISTRO:
--- cada entrada tem um identificador estável, o arquivo original do
--- pacote, a finalidade e o AssetId (vazio até o desenvolvedor subir o
--- PNG no Roblox e preencher com o próprio rbxassetid://). Sem AssetId
--- registrado, a entrada baixa o PNG do repo (GitHub raw,
--- `assets/catalog/<File>`) na primeira vez que é usada — ver
--- `Assets.resolveImage`. Ícones brancos aceitam Recolorable = true
--- (recebem AccentLight no apply do tema); os coloridos usam false.
--- Não embutir PNG nem base64 aqui.
 local CATALOG = {
   { Id = "exodus.catalog.alert", File = "alert.png", Category = "status", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.announcement", File = "announcement.png", Category = "comunicacao", Recolorable = true, AssetId = "" },
@@ -203,6 +173,38 @@ local CATALOG = {
   { Id = "exodus.catalog.wifi", File = "wifi.png", Category = "sistema", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.wifi_alert", File = "wifi2.png", Category = "sistema", Recolorable = true, AssetId = "" }, -- era exodus.catalog.wifi2
   { Id = "exodus.catalog.wrong", File = "wrong.png", Category = "status", Recolorable = false, AssetId = "" },
+  { Id = "exodus.catalog.x", File = "x.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.check", File = "check.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.chevron-down", File = "chevron-down.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.file-text", File = "file-text.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.sliders-horizontal", File = "sliders-horizontal.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.ellipsis", File = "ellipsis.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.move-diagonal-2", File = "move-diagonal-2.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.star-outline", File = "star-outline.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.crosshair", File = "crosshair.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.target", File = "target.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.gauge", File = "gauge.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.activity", File = "activity.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.keyboard", File = "keyboard.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.mouse", File = "mouse.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.monitor", File = "monitor.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.eye", File = "eye.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.eye-off", File = "eye-off.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.camera", File = "camera.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.bell-outline", File = "bell.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.bell-off", File = "bell-off.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.clipboard", File = "clipboard.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.copy", File = "copy.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.download", File = "download.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.upload", File = "upload.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.refresh-cw", File = "refresh-cw.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.layers", File = "layers.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.map", File = "map.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.compass", File = "compass.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.cpu", File = "cpu.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.terminal", File = "terminal.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.funnel", File = "funnel.png", Category = "interface", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.bookmark", File = "bookmark.png", Category = "interface", Recolorable = true, AssetId = "" },
 }
 
 -- Índice do catálogo por Id, para o resolveImage e o applyRecolor.
@@ -255,10 +257,6 @@ function Assets.get(name)
   return { Image = entry.Image, Recolorable = entry.Recolorable }
 end
 
-function Assets.isRegistered(name)
-  return registry[name] ~= nil
-end
-
 -- Devolve uma cópia do catálogo (tabela CATALOG). Só leitura: não
 -- registra nada nem carrega nenhuma imagem. O desenvolvedor registra
 -- as entradas que quiser com RegisterAsset(id, "rbxassetid://...").
@@ -286,41 +284,14 @@ function Assets.resolveImage(icon)
     return icon
   end
   local entry = registry[icon]
-  if not entry then
-    -- Entrada do catálogo sem rbxassetid registrado: baixa o PNG do
-    -- repo (GitHub raw) e usa o arquivo do executor. Sem rede/arquivo,
-    -- devolve nil e createIcon desenha o placeholder (a UI nunca
-    -- quebra). Um rbxassetid registrado via RegisterAsset cai no
-    -- `entry` acima e continua tendo precedência.
-    local catalogEntry = CATALOG_BY_ID[icon]
-    if catalogEntry then
-      return Icons.resolveCatalog(catalogEntry.File)
-    end
-    warn("[ExodusUi] Asset desconhecido: '" .. icon .. "'.")
-    return nil
+  if entry then
+    if not entry.Builtin then return entry.Image end
+    if icon == "exodus.logo" then return Icons.resolveLogo() end
+    return Icons.resolveCatalog(entry.Image)
   end
-  if entry.Image == "logo" then
-    return Icons.resolveLogo()
-  end
-  if entry.Catalog then
-    -- Builtin com PNG no catálogo (ex.: exodus.lock -> lock.png):
-    -- tenta o PNG do repo primeiro; sem ele, cai para o vetor
-    -- (o `entry.Builtin` abaixo devolve nil).
-    local catalogEntry = CATALOG_BY_ID[entry.Catalog]
-    if catalogEntry then
-      local path = Icons.resolveCatalog(catalogEntry.File)
-      if path then
-        return path
-      end
-    end
-  end
-  if entry.Builtin then
-    -- Vetor embutido (close / check / information / lock / assists /
-    -- settings / chevron / minimize / restart / emblem / ...): nao tem
-    -- string de imagem; createIcon desenha com Frames.
-    return nil
-  end
-  return entry.Image
+  local item = CATALOG_BY_ID[icon]
+  if item then return Icons.resolveCatalog(item.File) end
+  return nil
 end
 
 -- Aplica a cor do tema num ImageLabel, so se o asset for Recolorable.
@@ -339,203 +310,10 @@ function Assets.applyRecolor(imageLabel, icon)
 end
 
 -- Cria um icone dentro de `parent`, respeitando o Recolorable.
--- Nomes embutidos de vetor (close/check/information) usam Icons.create.
 function Assets.createIcon(parent, icon, properties)
-  properties = properties or {}
-  if type(icon) ~= "string" or icon == "" then
-    return nil
-  end
-  local entry = registry[icon]
-  local builtinName = entry and entry.Image or nil
-  if builtinName == "close" or builtinName == "check" or builtinName == "information" then
-    local vector = Icons.create(parent, builtinName, properties)
-    vector:SetAttribute("ExodusVector", icon)
-    return vector
-  end
   local image = Assets.resolveImage(icon)
-  -- Vetor embutido (globe, emblem, adjust, document, restart e os
-  -- demais sem imagem): desenha com Frames. Os nomes listados sao
-  -- sempre vetor e nem passam por arquivo.
-  -- Dois nomes NÃO estão na lista, de propósito: "lock" e o caminho
-  -- "rbxasset://" (getcustomasset). O cadeado tenta o lock.png do
-  -- catálogo; quando o PNG baixa, `image` não é nil e o ImageLabel é
-  -- usado — sem o PNG, `not image` é true e o vetor é desenhado
-  -- (fallback). E o `rbxasset://` existia para os fallbacks dos PNGs
-  -- base64 (removidos); hoje o único caminho com esse prefixo vindo
-  -- de um builtin é o getcustomasset (logo e lock baixados) — e esse
-  -- caminho TEM que virar ImageLabel, não vetor. Com o teste, o logo
-  -- PNG e o lock PNG seriam engolidos pelo vetor mesmo depois de
-  -- baixados (o mock do teste devolve "rbxasset://" .. path).
-  if entry and entry.Builtin and (not image or builtinName == "globe" or builtinName == "emblem" or builtinName == "adjust" or builtinName == "document" or builtinName == "restart") then
-    local vector = Instance.new("Frame")
-    vector.BackgroundTransparency = 1
-    vector.Name = "Icon"
-    vector.Size = UDim2.fromScale(1,1)
-    vector:SetAttribute("ExodusVector", icon)
-    local function line(x,y,width,height,angle,ring)
-      local part = Instance.new("Frame")
-      part.AnchorPoint = Vector2.new(.5,.5)
-      part.Position = UDim2.fromScale(x,y)
-      part.Size = UDim2.fromScale(width,height)
-      part.Rotation = angle or 0
-      part.BackgroundColor3 = Theme.current.Icon
-      part.BorderSizePixel = 0
-      part.Parent = vector
-      local radius = Instance.new("UICorner")
-      radius.CornerRadius = UDim.new(.5,0)
-      radius.Parent = part
-      if ring then
-        part.BackgroundTransparency = 1
-        local stroke = Instance.new("UIStroke")
-        stroke.Color = Theme.current.Icon
-        stroke.Thickness = 1.5
-        stroke.Parent = part
-      end
-      return part
-    end
-    if builtinName == "assists" then
-      line(.31,.3,.56,.11,-38)
-      line(.69,.3,.56,.11,38)
-      line(.21,.65,.11,.48)
-      line(.79,.65,.11,.48)
-      line(.5,.86,.66,.11)
-    elseif builtinName == "document" then
-      line(.5,.5,.68,.88,0,true)
-      line(.5,.38,.4,.08)
-      line(.5,.54,.4,.08)
-      line(.44,.7,.28,.08)
-    elseif builtinName == "adjust" then
-      line(.61,.29,.58,.09)
-      line(.39,.71,.58,.09)
-      line(.24,.29,.23,.23,0,true)
-      line(.76,.71,.23,.23,0,true)
-    elseif builtinName == "settings" then
-      line(.5,.5,.64,.64,0,true)
-      line(.5,.5,.24,.24,0,true)
-      for i=0,7 do
-        local r = i*math.pi/4
-        line(.5+.39*math.cos(r),.5+.39*math.sin(r),.19,.12,i*45)
-      end
-    elseif builtinName == "globe" then
-      line(.5,.5,.86,.86,0,true)
-      line(.5,.5,.36,.86,0,true)
-      line(.5,.5,.86,.08)
-    elseif builtinName == "chevron" then
-      line(.33,.5,.49,.12,42)
-      line(.67,.5,.49,.12,-42)
-    elseif builtinName == "minimize" then
-      line(.5,.5,.72,.12)
-    elseif builtinName == "restart" then
-      -- Seta circular (reiniciar): arco aberto em segmentos + ponta de
-      -- seta no vao (topo direito), estilo Lucide "rotate-cw". O vao
-      -- deixa claro que e uma seta circular, nao um circulo. Vetor,
-      -- como o close/check/information — nada de base64 nem rbxassetid.
-      local r = 0.34
-      for i = 0, 9 do
-        local deg = 45 + i * 30
-        local rad = math.rad(deg)
-        line(0.5 + r * math.cos(rad), 0.5 + r * math.sin(rad), 0.19, 0.08, deg + 90)
-      end
-      -- Ponta de seta no vao, apontando para a direita (sentido horario).
-      line(0.74, 0.16, 0.30, 0.10, 45)
-      line(0.74, 0.30, 0.30, 0.10, -45)
-    elseif builtinName == "lock" then
-      -- Cadeado (Lucide "lock"): arco + corpo arredondado + fechadura.
-      -- Fallback do lock.png do catálogo: só desenha quando o PNG não
-      -- baixou (sem rede, arquivo ainda não no repo). O arco e um anel
-      -- cuja base fica escondida atras do corpo, entao vira um arco. A
-      -- fechadura usa a cor do painel (como o rosto do fantasma), para
-      -- parecer um buraco no corpo. Vetor, branco, para receber a cor
-      -- do tema (Recolorable = true).
-      line(.5, .30, .42, .42, 0, true)
-      line(.5, .70, .62, .42, 0)
-      local function hole(x, y, width, height)
-        local mark = line(x, y, width, height, 0)
-        mark.BackgroundColor3 = Theme.current.Panel
-        mark:SetAttribute("Hole", true)
-      end
-      hole(.5, .66, .10, .10)
-      hole(.5, .76, .07, .12)
-    else
-      -- Monochrome ghost silhouette. The original full-color PNG stays untinted.
-      line(.46,.43,.7,.7)
-      line(.46,.61,.76,.4,-12)
-      line(.24,.75,.29,.28)
-      line(.48,.8,.28,.28)
-      line(.73,.73,.26,.28)
-      line(.17,.56,.29,.2,-30)
-      line(.8,.42,.3,.22,30)
-      local function face(x,y,width,height,angle)
-        local mark = line(x,y,width,height,angle)
-        mark.BackgroundColor3 = Theme.current.Panel
-        mark:SetAttribute("Face",true)
-      end
-      face(.32,.41,.13,.055,10)
-      face(.32,.44,.13,.055,-22)
-      face(.53,.36,.08,.12,-18)
-      face(.46,.54,.17,.11,-18)
-    end
-    vector.Parent = parent
-    return vector
-  end
-  if not image then
-    -- Fallback: asset sem imagem resolvida (nome desconhecido, entrada
-    -- do catálogo sem AssetId registrado, ou logo sem acesso a arquivo).
-    -- Em vez de devolver nil e deixar o botão vazio, desenha um
-    -- placeholder de vetor ("imagem") com a cor do tema: a UI nunca
-    -- quebra por asset inválido. O placeholder carrega os atributos
-    -- ExodusAsset (nome pedido) e ExodusPlaceholder (true).
-    local holder = Instance.new("Frame")
-    holder.Name = "Icon"
-    holder.BackgroundTransparency = 1
-    holder.BorderSizePixel = 0
-    holder.AnchorPoint = Vector2.new(0.5, 0.5)
-    holder.Position = UDim2.fromScale(0.5, 0.5)
-    holder.Size = UDim2.fromOffset(18, 18)
-    holder.ZIndex = parent.ZIndex + 1
-    for key, value in pairs(properties) do
-      pcall(function()
-        holder[key] = value
-      end)
-    end
-    local tint = Theme.current.Icon
-    local outline = Instance.new("UIStroke")
-    outline.Color = tint
-    outline.Thickness = 1
-    outline.Parent = holder
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 3)
-    corner.Parent = holder
-    local sun = Instance.new("Frame")
-    sun.AnchorPoint = Vector2.new(0.5, 0.5)
-    sun.Position = UDim2.fromScale(0.3, 0.32)
-    sun.Size = UDim2.fromOffset(4, 4)
-    sun.BackgroundColor3 = tint
-    sun.BorderSizePixel = 0
-    sun.Parent = holder
-    local sunCorner = Instance.new("UICorner")
-    sunCorner.CornerRadius = UDim.new(0.5, 0)
-    sunCorner.Parent = sun
-    local function seg(x, y, w, angle)
-      local part = Instance.new("Frame")
-      part.AnchorPoint = Vector2.new(0.5, 0.5)
-      part.Position = UDim2.fromScale(x, y)
-      part.Size = UDim2.fromScale(w, 0.09)
-      part.Rotation = angle
-      part.BackgroundColor3 = tint
-      part.BorderSizePixel = 0
-      part.Parent = holder
-      local c = Instance.new("UICorner")
-      c.CornerRadius = UDim.new(0.5, 0)
-      c.Parent = part
-    end
-    seg(0.35, 0.68, 0.42, -38)
-    seg(0.68, 0.68, 0.5, 38)
-    holder:SetAttribute("ExodusAsset", icon)
-    holder:SetAttribute("ExodusPlaceholder", true)
-    holder.Parent = parent
-    return holder
-  end
+  if not image then return nil end
+  properties = properties or {}
   local label = Instance.new("ImageLabel")
   label.Name = "Icon"
   label.BackgroundTransparency = 1

@@ -394,8 +394,7 @@ orphan.Parent=root
 local fresh=loadLibrary()
 assert(orphan._dead,"orphan cleanup")
 fresh:Destroy()
--- Executor com acesso a arquivo: o PNG embutido do cadeado resolve pelo
--- getcustomasset (mesmo caminho do logo). Sem isso o stub nao tem arquivo.
+game.HttpGet = function(_, url) assert(url:match("%.png$")) return "\137PNG\r\n\26\nmock" end
 shared.getcustomasset = function(path) return "rbxasset://" .. path end
 -- O Reiniciar do test-all chama loadLibrary() de novo: registra as
 -- instancias para achar a nova depois do reload.
@@ -433,7 +432,7 @@ local function findIconButton(parent, asset)
   for _, obj in ipairs(parent:GetDescendants()) do
     if obj.Name == "Button" and obj:IsA("TextButton") then
       for _, desc in ipairs(obj:GetDescendants()) do
-        if desc:GetAttribute("ExodusVector") == asset or desc:GetAttribute("ExodusAsset") == asset then return obj end
+        if desc:GetAttribute("ExodusAsset") == asset then return obj end
       end
     end
   end
@@ -457,7 +456,7 @@ assert(infoBtn.Position.X.Scale == 0, "header shortcut position comes from the l
 -- 6.12: a aba Info e o atalho da topbar usam o mesmo asset de Info.
 local function buttonIconAsset(button)
   for _, desc in ipairs(button:GetDescendants()) do
-    local asset = desc:GetAttribute("ExodusVector")
+    local asset = desc:GetAttribute("ExodusAsset")
     if asset then return asset end
   end
   return nil
@@ -476,10 +475,7 @@ assert(not findOpt(win.Instance, "Restart"), "topbar has no restart button")
 local restartBtn = find(win.Instance, "FooterButton_reload")
 assert(restartBtn, "footer has a restart button")
 assert(restartBtn.Text == "Reiniciar", "footer restart button shows its name")
--- O icone de Reiniciar e vetor (arco + seta), nao ImageLabel com
--- imagem invalida: sem o "restart" na lista do ramo vetor do
--- createIcon, o botao ficava vazio.
-assert(buttonIconAsset(restartBtn) == "exodus.restart", "restart button uses the restart vector icon")
+assert(buttonIconAsset(restartBtn) == "exodus.restart", "restart button uses the restart PNG")
 -- 6.11: o painel fica acima das minis independentes; o launcher, acima do painel.
 assert(win.Instance.ZIndex > 12, "panel above independent minis")
 assert(win.Gui:FindFirstChild("Launcher").ZIndex > win.Instance.ZIndex, "launcher above panel")
@@ -533,6 +529,10 @@ click(clickArea)
 assert(opts.AutoFarm.Value and control("AutoFarm", "Thumb").Position.X.Scale == 1)
 click(clickArea)
 assert(not opts.AutoFarm.Value)
+do
+  local arrow = find(control("AutoFarm", "Expand"), "Chevron")
+  assert(#arrow:GetChildren() == 1 and arrow:FindFirstChildOfClass("ImageLabel").Image == "rbxasset://ExodusUi/ui_catalog_1_chevron-down.png", "child uses the shared arrow PNG")
+end
 click(control("AutoFarm","Expand"))
 assert(opts.AutoFarm:IsExpanded() and not opts.AutoFarm.Value)
 click(control("Nested","Click"))
@@ -635,11 +635,8 @@ assert(lockLayer.BackgroundTransparency < 1 and find(lockLayer, "LockIcon"), "lo
 -- ficava ilegivel (contraste ~1.6:1 com o dim); com 0.5 o titulo passa
 -- a ~3.6:1 e o selo continua claramente visivel como camada escura.
 assert(lockLayer.BackgroundColor3.R < 0.2 and lockLayer.BackgroundTransparency == 0.5, "locked overlay is dark grey")
--- O cadeado e um vetor desenhado (Frames, Lucide "lock"), nao um asset
--- de imagem: o base64 foi removido e o lock virou vetor.
 local lockIcon = find(lockLayer, "LockIcon")
-local lockVector = lockIcon:FindFirstChild("Icon")
-assert(lockVector and lockVector:IsA("Frame"), "lock is a vector icon (Frame)")
+assert(lockIcon:FindFirstChildOfClass("ImageLabel"), "lock uses PNG")
 -- Filhos de verdade trancam junto com o pai; o sempre-visivel nao.
 assert(opts.UnlockedChild:IsLocked() and find(opts.UnlockedChild.Instance, "Locked").Visible, "folded child locks with its parent")
 assert(not opts.SharedChild:IsLocked(), "always-visible child is not locked with the parent")
@@ -980,11 +977,11 @@ assert(crMini.Instance:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 
 -- Trava: nao move enquanto lockado.
 crMini:SetLocked(true)
 assert(crMini:IsLocked(), "mini locked")
--- Chevron do Group: mesmo chevron do filho, gira ao abrir/fechar.
+-- Chevron do Group: usa PNG e gira ao abrir/fechar.
 do
 local chevGroup = r4tab:AddGroup({ Title = "G", Collapsible = true, Collapsed = true })
 local chevron = find(chevGroup.Instance, "Chevron")
-assert(chevron, "group has a chevron")
+assert(chevron:FindFirstChildOfClass("ImageLabel").Image == "rbxasset://ExodusUi/ui_catalog_1_chevron-down.png")
 -- Mesmo controlador do filho: o botao do chevron tem a hitbox padrao
 -- (40x40) e o cabecalho do Group tem 40px de altura.
 local collapse = find(chevGroup.Instance, "Collapse")
@@ -1153,7 +1150,7 @@ r5actions.Visible = true
 -- Redimensionar (seção 8): grip no canto, hold + arrastar.
 local grip = r5win._resizeGrip
 assert(grip and grip.Name == "ResizeGrip", "window has a resize grip")
-assert(grip:FindFirstChild("GripLine"), "resize grip has a visible handle")
+assert(grip:FindFirstChildOfClass("ImageLabel"), "resize grip has a visible handle")
 local function gripPress(pos)
   grip.InputBegan:Fire({ UserInputType = Enum.UserInputType.MouseButton1, Position = pos })
 end
@@ -1251,9 +1248,9 @@ r6:Destroy()
 -- registradores locais do Luau, e os locais daqui vivem só dentro dela.
 local function apiTests()
 local api = loadLibrary()
--- GetCatalog: 149 entradas, cópia (mexer na devolvida não afeta a próxima).
+-- GetCatalog: 181 entradas, cópia (mexer na devolvida não afeta a próxima).
 local catalog = api:GetCatalog()
-assert(type(catalog) == "table" and #catalog == 149, "catalog has 149 entries")
+assert(type(catalog) == "table" and #catalog == 181, "catalog has 181 entries")
 assert(catalog[1].Id == "exodus.catalog.alert", "catalog first entry")
 catalog[1].Id = "x"
 assert(api:GetCatalog()[1].Id == "exodus.catalog.alert", "catalog returns a copy")
@@ -1266,14 +1263,14 @@ local downloadedUrls = {}
 local realHttpGet = game.HttpGet
 game.HttpGet = function(_, url)
   downloadedUrls[#downloadedUrls + 1] = url
-  return "fake-png-bytes"
+  return "\137PNG\r\n\26\nmock"
 end
 local dlWin = api:CreateWindow({ Title = "Download", Animations = false })
 local dlTab = dlWin:AddTab({ Title = "Main", Icon = "exodus.catalog.back" })
 local dlSection = dlTab:AddSection("S")
 local dlLocked = dlSection:AddToggle("dlLocked", { Title = "Bloqueada", Locked = true })
 game.HttpGet = realHttpGet
--- O cadeado usa o lock.png do catálogo (não o vetor).
+-- O cadeado usa o lock.png do catálogo.
 local dlLockLayer = find(dlLocked.Instance, "Locked")
 local dlLockIcon = find(dlLockLayer, "LockIcon")
 local dlLockImage = dlLockIcon:FindFirstChildOfClass("ImageLabel")
@@ -1297,6 +1294,22 @@ local dlWin2 = api:CreateWindow({ Title = "Precedence", Animations = false })
 local dlTab2 = dlWin2:AddTab({ Title = "Main", Icon = "exodus.catalog.back" })
 local dlTab2Icon = dlTab2.NavButton:FindFirstChild("IconHolder"):FindFirstChildOfClass("ImageLabel")
 assert(dlTab2Icon and dlTab2Icon.Image == "rbxassetid://123456789", "registered rbxassetid wins over the catalog download")
+-- Sem imagem, não há substituto nem recuo reservado na aba.
+dlTab:SetIcon("exodus.missing")
+assert(not dlTab.NavButton:FindFirstChild("IconHolder"), "unknown asset leaves no icon")
+game.HttpGet = function() return "<html>404</html>" end
+dlTab:SetIcon("exodus.catalog.compass")
+assert(not dlTab.NavButton:FindFirstChild("IconHolder"), "invalid PNG leaves no icon")
+game.HttpGet = function() error("offline") end
+dlTab:SetIcon("exodus.catalog.gauge")
+assert(not dlTab.NavButton:FindFirstChild("IconHolder"), "offline leaves no icon")
+dlTab:SetIcon("exodus.lock")
+assert(find(dlTab.NavButton, "Icon").Image == dlLockImage.Image, "cached PNG works offline")
+game.HttpGet = realHttpGet
+local dlCard = dlSection:AddImage({ Image = "exodus.catalog.crosshair" })
+assert(find(dlCard.Instance, "Icon").Image == "rbxasset://ExodusUi/ui_catalog_1_crosshair.png")
+dlCard:SetValue("exodus.missing")
+assert(not findOpt(dlCard.Instance, "Icon"), "invalid image clears the card")
 -- Limpa as janelas do teste: o GetWindows abaixo espera só a apiWin.
 dlWin:Destroy()
 dlWin2:Destroy()

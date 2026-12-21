@@ -20,7 +20,7 @@ ExodusUi:SetFont(font)            -- fonte default de janelas novas
 ExodusUi:Notify({ Title, Content, Duration = 5, Icon, Animations = true, Channel = "corner" }) -- -> Notification
 ExodusUi:SaveConfig(name)         -- salva Options em <Folder>/<name>.json -> true/false
 ExodusUi:LoadConfig(name)         -- carrega e aplica; sem arquivo, não faz nada -> nº de opções aplicadas
-ExodusUi:GetCatalog()             -- -> cópia do catálogo de assets (149 entradas)
+ExodusUi:GetCatalog()             -- -> cópia do catálogo de assets (181 entradas)
 ExodusUi:GetThemes()              -- -> nomes dos temas registrados, ordenados
 ExodusUi:GetOption(id)            -- -> handle de Options, ou nil
 ExodusUi:GetWindows()             -- -> cópia da lista de janelas abertas
@@ -318,6 +318,4 @@ O tema padrão é `Exodus`. Chaves desconhecidas e valores de tipo incompatível
 
 Fontes aceitas: `Enum.Font`, `Font` e nomes `"Gotham"`, `"BuilderSans"`, `"Montserrat"` ou `"SourceSans"`. `CreateWindow({ Font })` define a fonte da janela, `Window:SetFont(font)` aplica a seus textos e controles, e `ExodusUi:SetFont(font)` define o padrão para janelas novas.
 
-Marque apenas imagens brancas com `Recolorable = true` para receber `AccentLight`. Imagens coloridas usam `false` por padrão. Ícones monocromáticos embutidos usam `Icon`, inclusive os vetores. `exodus.emblem` é o fantasma monocromático padrão (logo da janela e do launcher). `exodus.logo` é o PNG colorido embutido, usado só quando o executor permite escrever o arquivo; sem acesso a arquivo, o lugar da logo mostra o placeholder de vetor (veja o fallback em `docs/assets.md`). `Icon` aceita nomes registrados e URLs `rbxassetid://...`.
-
-Assets embutidos: `exodus.emblem`, `exodus.document`, `exodus.lock`, `exodus.adjust`, `exodus.globe`, `exodus.logo`, `exodus.close`, `exodus.check`, `exodus.information`, `exodus.home`, `exodus.settings`, `exodus.chevron`, `exodus.minimize`, `exodus.restart`. Catálogo opcional de 149 ícones, logo e fallback: `docs/assets.md`.
+Os ícones padrão usam PNGs. Filhos, grupos e menus usam a mesma seta em PNG. Sem imagem disponível, o ícone fica ausente. `Icon` aceita nomes registrados, entradas do [catálogo](assets.md) e URLs `rbxassetid://...`. Para imagens brancas, use `Recolorable = true` para aplicar `AccentLight`. Imagens coloridas mantêm a cor original.

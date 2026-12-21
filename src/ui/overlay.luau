@@ -181,14 +181,12 @@ function Overlay.notify(lifetime, config, font)
   local dismiss = Instance.new("TextButton")
   dismiss.Name = "Dismiss"
   dismiss.BackgroundTransparency = 1
-  dismiss.Text = "×"
-  dismiss.TextSize = Spec.TEXT.glyph
-  dismiss.TextColor3 = Spec.textColor(dismiss, theme.Text)
+  dismiss.Text = ""
+  Assets.createIcon(dismiss, "exodus.close")
   dismiss.Size = UDim2.fromOffset(Spec.CONTROL_H, Spec.CONTROL_H)
   dismiss.Position = UDim2.new(1, -Spec.NOTIFY_DISMISS_X, 0, Spec.NOTIFY_DISMISS_Y)
   dismiss.Parent = card
-  -- Sem contorno: o "x" e so o glifo, o contorno ficaria uma caixa
-  -- em volta dele.
+  -- Mantém o botão sem contorno.
   dismiss:SetAttribute("FeedbackSurface", "None")
   Motion.feedback(dismiss,motion,theme)
   lifetime:connect(dismiss.Activated,close)

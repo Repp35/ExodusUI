@@ -120,14 +120,8 @@ Spec.RESIZE_GRIP = 16
 Spec.EDGE_RESIZE = 8
 Spec.EDGE_MOVE = 12
 Spec.EDGE_CORNER = 12
--- Grip de resize: 2px da borda, 3 linhas diagonais com 4px de gap
--- entre elas; a linha i tem 4 + i*2 px de largura e 2px de altura.
+-- Distância do ícone de redimensionamento até a borda.
 Spec.RESIZE_GRIP_OFFSET = 2
-Spec.RESIZE_GRIP_LINES = 3
-Spec.RESIZE_GRIP_LINE_GAP = 4
-Spec.RESIZE_GRIP_LINE_W = 4
-Spec.RESIZE_GRIP_LINE_STEP = 2
-Spec.RESIZE_GRIP_LINE_H = 2
 -- Arrastar: quanto da janela precisa ficar visível na tela.
 Spec.DRAG_MIN_VISIBLE_X = 120
 Spec.DRAG_MIN_VISIBLE_Y = 60
@@ -392,8 +386,6 @@ Spec.PICKER_ALPHA_Y = 294
 Spec.PICKER_SLIDER_W = 324
 Spec.PICKER_DIALOG_H = 372
 Spec.PICKER_CURSOR = 10
--- Ícones vetores (close/check): linha de 2px.
-Spec.ICON_VECTOR_LINE_W = 2
 -- Addon native: botão de ability 32px; rótulo de estado 40x20 a 10px
 -- da borda direita.
 Spec.NATIVE_BUTTON_H = 32

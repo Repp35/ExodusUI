@@ -1,51 +1,33 @@
 # Assets e catálogo
 
-Assets da ExodusUi: os embutidos (vetor, mais o logo PNG) e o catálogo opcional
-de 149 ícones do pacote de rework. O catálogo baixa os PNGs do repo
-(GitHub raw, `assets/catalog/<arquivo>`) quando uma entrada é usada e
-não tem `rbxassetid://` registrado — sem rede ou sem o arquivo no repo,
-o ícone cai no placeholder de vetor e a UI nunca quebra. Registrar o
-próprio `rbxassetid://` continua tendo precedência.
+A ExodusUi usa PNGs para os ícones. Filhos, grupos e menus compartilham o PNG da seta, que gira ao abrir e fechar. Se a imagem estiver indisponível, o controle fica sem ícone.
 
-## Assets padrão (embutidos)
+## Assets padrão
 
-| Nome | Tipo | Uso |
-|---|---|---|
-| `exodus.emblem` | vetor (fantasma monocromático) | fantasma vetorial; fallback do logo |
-| `exodus.logo` | PNG colorido (`assets/ghost-logo.png`, via HttpGet) | logo padrão da janela; veja [Logo](#logo) |
-| `exodus.close` | vetor | fechar |
-| `exodus.check` | vetor | confirmar |
-| `exodus.information` | vetor | info (mesmo asset na sidebar e na topbar) |
-| `exodus.home` | vetor | aba inicial |
-| `exodus.settings` | vetor | configurações |
-| `exodus.chevron` | vetor | expandir/recolher |
-| `exodus.minimize` | vetor | minimizar |
-| `exodus.restart` | vetor | reiniciar |
-| `exodus.lock` | PNG do catálogo (`lock.png`) com fallback vetor | cadeado do bloqueio |
-| `exodus.document` | vetor | documento |
-| `exodus.adjust` | vetor | ajuste |
-| `exodus.globe` | vetor | globo/web |
+O logo fica em `assets/`. Os demais arquivos ficam em `assets/catalog/`.
 
-Marque só imagens brancas com `Recolorable = true`: elas recebem
-`AccentLight` no apply do tema. Imagens coloridas usam `false`.
-`Icon` aceita nome registrado ou `rbxassetid://...` direto.
+| Nome | PNG |
+|---|---|
+| `exodus.logo` | `ghost-logo.png` |
+| `exodus.close` | `x.png` |
+| `exodus.check` | `check.png` |
+| `exodus.information` | `information.png` |
+| `exodus.home` | `home.png` |
+| `exodus.settings` | `settings.png` |
+| `exodus.chevron` | `chevron-down.png` |
+| `exodus.minimize` | `minus.png` |
+| `exodus.restart` | `reload.png` |
+| `exodus.emblem` | `ghost.png` |
+| `exodus.lock` | `lock.png` |
+| `exodus.document` | `file-text.png` |
+| `exodus.adjust` | `sliders-horizontal.png` |
+| `exodus.globe` | `web.png` |
+| `exodus.overflow` | `ellipsis.png` |
+| `exodus.resize` | `move-diagonal-2.png` |
 
 ## Catálogo
 
-149 ícones do pacote, organizados por finalidade, com identificadores
-estáveis (`exodus.catalog.<nome>`). O catálogo é uma tabela de
-registro em `src/theme/assets.luau` (`CATALOG`, lida por
-`Assets.catalog()`): o `AssetId` vem vazio porque não há `rbxassetid`
-publicado para esses PNGs. Sem `rbxassetid` registrado, a entrada
-baixa o PNG do repo (GitHub raw, `assets/catalog/<arquivo>`) na
-primeira vez que é usada: a biblioteca baixa via HttpGet, salva na
-pasta `ExodusUi` do executor e reutiliza o arquivo (cache em
-`src/theme/icons.luau` — só baixa uma vez). Sem HttpGet/writefile/
-getcustomasset (ex.: no Studio), sem rede, ou com o arquivo ainda
-não no repo, o ícone cai no placeholder de vetor e a UI nunca quebra.
-O desenvolvedor pode subir o PNG no Roblox e preencher o próprio ID
-no registro — nenhum ID foi inventado aqui — e o `rbxassetid`
-registrado continua tendo precedência sobre o download.
+Use `ExodusUi:GetCatalog()` para consultar os 181 ícones sem baixar imagens. Passe o Id em `Icon` ou no campo `Image` de `AddImage`. A biblioteca baixa cada PNG sob demanda e reutiliza o arquivo local na pasta `ExodusUi`. Um ID registrado com `RegisterAsset` tem prioridade sobre o arquivo do repositório.
 
 ### Como registrar e usar
 
@@ -286,3 +268,42 @@ Marca Exodus — fantasma
 | Id | Arquivo | Recolorable |
 |---|---|---|
 | `exodus.catalog.ghost` | ghost.png | sim |
+
+### interface (32)
+
+Ícones do [Lucide](https://lucide.dev/icons/), convertidos em PNG branco de 128 × 128 px. [Licença](../assets/catalog/LICENSE-Lucide.txt).
+
+| Id | Arquivo | Recolorable |
+|---|---|---|
+| `exodus.catalog.x` | `x.png` | true |
+| `exodus.catalog.check` | `check.png` | true |
+| `exodus.catalog.chevron-down` | `chevron-down.png` | true |
+| `exodus.catalog.file-text` | `file-text.png` | true |
+| `exodus.catalog.sliders-horizontal` | `sliders-horizontal.png` | true |
+| `exodus.catalog.ellipsis` | `ellipsis.png` | true |
+| `exodus.catalog.move-diagonal-2` | `move-diagonal-2.png` | true |
+| `exodus.catalog.star-outline` | `star-outline.png` | true |
+| `exodus.catalog.crosshair` | `crosshair.png` | true |
+| `exodus.catalog.target` | `target.png` | true |
+| `exodus.catalog.gauge` | `gauge.png` | true |
+| `exodus.catalog.activity` | `activity.png` | true |
+| `exodus.catalog.keyboard` | `keyboard.png` | true |
+| `exodus.catalog.mouse` | `mouse.png` | true |
+| `exodus.catalog.monitor` | `monitor.png` | true |
+| `exodus.catalog.eye` | `eye.png` | true |
+| `exodus.catalog.eye-off` | `eye-off.png` | true |
+| `exodus.catalog.camera` | `camera.png` | true |
+| `exodus.catalog.bell-outline` | `bell.png` | true |
+| `exodus.catalog.bell-off` | `bell-off.png` | true |
+| `exodus.catalog.clipboard` | `clipboard.png` | true |
+| `exodus.catalog.copy` | `copy.png` | true |
+| `exodus.catalog.download` | `download.png` | true |
+| `exodus.catalog.upload` | `upload.png` | true |
+| `exodus.catalog.refresh-cw` | `refresh-cw.png` | true |
+| `exodus.catalog.layers` | `layers.png` | true |
+| `exodus.catalog.map` | `map.png` | true |
+| `exodus.catalog.compass` | `compass.png` | true |
+| `exodus.catalog.cpu` | `cpu.png` | true |
+| `exodus.catalog.terminal` | `terminal.png` | true |
+| `exodus.catalog.funnel` | `funnel.png` | true |
+| `exodus.catalog.bookmark` | `bookmark.png` | true |

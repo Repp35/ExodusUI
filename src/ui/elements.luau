@@ -1047,13 +1047,16 @@ function Elements.addRate(ctx, parent, id, config)
   local starsPadding = Instance.new("UIPadding")
   starsPadding.PaddingBottom = UDim.new(0, Spec.GAP)
   starsPadding.Parent = row
+  local filled = Assets.resolveImage("exodus.catalog.star") or ""
+  local outline = Assets.resolveImage("exodus.catalog.star-outline") or ""
   local stars = {}
   local handle
   local function apply(value)
     local number = State.clampNumber(value, 0, max, 0)
     for index, star in ipairs(stars) do
-      star.Text = index <= number and "★" or "☆"
-      ctx.motion:to(star, { TextColor3 = Spec.textColor(star, index <= number and theme.Accent or theme.Text) })
+      local active = index <= number
+      star.Image = active and filled or outline
+      ctx.motion:to(star, { ImageColor3 = active and currentTheme().Accent or currentTheme().Text })
     end
     return true, number
   end
@@ -1062,19 +1065,12 @@ function Elements.addRate(ctx, parent, id, config)
     return nil
   end
   for index = 1, max do
-    local star = Instance.new("TextButton")
+    local star = Instance.new("ImageButton")
     star.Name = "Star"
     star.BackgroundTransparency = 1
-    star.Text = "☆"
-    star.TextColor3 = Spec.textColor(star, theme.Text)
-    star.Font = Enum.Font.Gotham
-    star.TextSize = Spec.TEXT.glyph
+    star.ScaleType = Enum.ScaleType.Fit
     star.LayoutOrder = index
     star.Size = UDim2.fromOffset(Spec.RATE_STAR, Spec.RATE_STAR)
-    -- Sem contorno: a estrela e so o glifo, o contorno ficaria uma
-    -- caixa (ou um circulo) em volta do texto. Sem FeedbackSurface:
-    -- o feedback nao recria o contorno no hover (a cor da estrela
-    -- ja muda ao marcar).
     star:SetAttribute("FeedbackSurface", "None")
     star.Parent = row
     stars[index] = star
@@ -1116,6 +1112,7 @@ function Elements.addRate(ctx, parent, id, config)
   end
   ctx.lifetime:connect(card:GetPropertyChangedSignal("AbsoluteSize"), layoutStars)
   layoutStars()
+  ctx.paints[1] = function() apply(handle.Value) end
   apply(handle.Value)
   if type(config.Callback) == "function" then
     handle:OnChanged(config.Callback)
@@ -1789,23 +1786,19 @@ function Elements.addCheckbox(ctx, parent, id, config)
   track.Size = UDim2.fromOffset(Spec.CHECKBOX_TRACK, Spec.CHECKBOX_TRACK)
   track:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, Theme.current.RadiusTable.Control)
   track:FindFirstChild("Thumb").Visible = false
-  local mark = Instance.new("TextLabel")
-  mark.Name = "Checkmark"
-  mark.BackgroundTransparency = 1
-  mark.Text = "✓"
-  mark.TextSize = Spec.TEXT.mark
-  mark.TextColor3 = Spec.textColor(mark, Theme.current.Checkmark)
-  mark.Size = UDim2.fromScale(1, 1)
-  mark.TextTransparency = handle.Value and 0 or 1
-  mark.Parent = track
+  local mark = Assets.createIcon(track, "exodus.check", {
+    Name = "Checkmark", ImageTransparency = handle.Value and 0 or 1,
+  })
+  if not mark then return handle end
   local scoped = Scope.attach(ctx, handle.Instance)
-  scoped.paints[1] = function() mark.TextColor3 = Spec.textColor(mark, Theme.current.Checkmark) end
+  scoped.paints[1] = function() mark.ImageColor3 = Theme.current.Checkmark end
+  mark.ImageColor3 = Theme.current.Checkmark
   local motion = Motion.new(scoped.lifetime, ctx.animations)
   local markScale = Instance.new("UIScale")
   markScale.Scale = handle.Value and 1 or Spec.CHECKBOX_MARK_SCALE_OFF
   markScale.Parent = mark
   handle:OnChanged(function(value)
-    motion:to(mark, { TextTransparency = value and 0 or 1 })
+    motion:to(mark, { ImageTransparency = value and 0 or 1 })
     motion:to(markScale, { Scale = value and 1 or Spec.CHECKBOX_MARK_SCALE_OFF })
   end)
   return handle
@@ -1830,20 +1823,7 @@ function Elements.addImage(ctx, parent, config)
   local function applyImage(value)
     for _, child in ipairs(holder:GetChildren()) do child:Destroy() end
     if type(value) ~= "string" or value == "" then return end
-    if Assets.isRegistered(value) then
-      -- Asset registrado: createIcon resolve e respeita Recolorable (so
-      -- branco vira AccentLight; asset colorido nunca e tingido).
-      Assets.createIcon(holder, value, { Size = UDim2.fromScale(1, 1) })
-    else
-      local image = Instance.new("ImageLabel")
-      image.Name = "Icon"
-      image.BackgroundTransparency = 1
-      image.BorderSizePixel = 0
-      image.Image = value
-      image.ScaleType = Enum.ScaleType.Fit
-      image.Size = UDim2.fromScale(1, 1)
-      image.Parent = holder
-    end
+    Assets.createIcon(holder, value, { Size = UDim2.fromScale(1, 1) })
   end
   applyImage(config.Image)
   local handle = {}
@@ -1947,9 +1927,8 @@ function Elements.addStepper(ctx, parent, id, config)
   for index, delta in ipairs({ -step, step }) do
     local button = Instance.new("TextButton")
     button.Name = index == 1 and "Decrease" or "Increase"
-    button.Text = index == 1 and "−" or "+"
-    button.TextSize = Spec.TEXT.mark
-    button.TextColor3 = Spec.textColor(button, Theme.current.Text)
+    button.Text = ""
+    Assets.createIcon(button, index == 1 and "exodus.minimize" or "exodus.catalog.plus")
     button.BackgroundColor3 = Theme.current.HeaderButton
     button.BorderSizePixel = 0
     button.AnchorPoint = Vector2.new(1, 0.5)
@@ -1961,7 +1940,6 @@ function Elements.addStepper(ctx, parent, id, config)
       if handle._enabled then handle:SetValue(handle.Value + delta) end
     end)
     scoped.paints[1] = function()
-      button.TextColor3 = Spec.textColor(button, Theme.current.Text)
       button.BackgroundColor3 = Theme.current.HeaderButton
     end
   end

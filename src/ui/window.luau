@@ -412,7 +412,7 @@ function WindowModule.create(lib, config)
       for _, child in ipairs(reopenLogo:GetChildren()) do
         child:Destroy()
       end
-      Assets.createIcon(reopenLogo, logo or "exodus.emblem", { Size = UDim2.fromScale(1,1) })
+      Assets.createIcon(reopenLogo, logo, { Size = UDim2.fromScale(1,1) })
     end
   end
   applyLogo()
@@ -441,12 +441,6 @@ function WindowModule.create(lib, config)
     for _, object in ipairs(gui:GetDescendants()) do
       local asset = object:GetAttribute("ExodusAsset")
       if asset then Assets.applyRecolor(object, asset) end
-      if object:GetAttribute("ExodusVector") then
-        for _, part in ipairs(object:GetDescendants()) do
-          if part:IsA("Frame") then part.BackgroundColor3 = part:GetAttribute("Face") and t.Panel or t.Icon end
-          if part:IsA("UIStroke") then part.Color = t.Icon end
-        end
-      end
     end
     panelStroke.Color = t.Outline
     titleBar.BackgroundColor3 = t.TitleBar
@@ -731,10 +725,8 @@ function WindowModule.create(lib, config)
   overflowButton.Name = "FooterOverflow"
   overflowButton.BackgroundColor3 = theme.HeaderButton
   overflowButton.BorderSizePixel = 0
-  overflowButton.Text = "..."
-  overflowButton.TextColor3 = Spec.textColor(overflowButton, theme.Text)
-  overflowButton.Font = Enum.Font.GothamBold
-  overflowButton.TextSize = Spec.TEXT.button
+  overflowButton.Text = ""
+  Assets.createIcon(overflowButton, "exodus.overflow")
   overflowButton.Size = UDim2.new(0, Spec.OVERFLOW_BUTTON_W, 0, Spec.FOOTER_BUTTON_H)
   overflowButton.Visible = false
   overflowButton.LayoutOrder = 1000
@@ -1178,25 +1170,13 @@ function WindowModule.create(lib, config)
       grip.AnchorPoint = Vector2.new(1, 1)
       grip.Position = UDim2.new(1, -Spec.RESIZE_GRIP_OFFSET, 1, -Spec.RESIZE_GRIP_OFFSET)
       grip.Size = UDim2.fromOffset(Spec.RESIZE_GRIP, Spec.RESIZE_GRIP)
-      -- Um acima das faixas de borda: o grip (visivel, 3 linhas) ganha
+      -- Um acima das faixas de borda: o grip (visível) ganha
       -- o input onde ele se sobrepoe as faixas de baixo/direita, entao
       -- arrastar o grip sempre redimensiona os dois eixos (canto BR),
       -- nao so um.
       grip.ZIndex = Spec.LAYER.ResizeGrip + 1
       grip.Parent = panel
-      -- Grip visual: 3 linhas diagonais, sutis.
-      for i = 1, Spec.RESIZE_GRIP_LINES do
-        local line = Instance.new("Frame")
-        line.Name = "GripLine"
-        line.BorderSizePixel = 0
-        line.BackgroundColor3 = theme.TextMuted
-        line.BackgroundTransparency = 0.6
-        line.AnchorPoint = Vector2.new(1, 1)
-        line.Position = UDim2.new(1, -Spec.RESIZE_GRIP_OFFSET, 1, -Spec.RESIZE_GRIP_OFFSET - (i - 1) * Spec.RESIZE_GRIP_LINE_GAP)
-        line.Size = UDim2.fromOffset(Spec.RESIZE_GRIP_LINE_W + i * Spec.RESIZE_GRIP_LINE_STEP, Spec.RESIZE_GRIP_LINE_H)
-        line.Rotation = -45
-        line.Parent = grip
-      end
+      Assets.createIcon(grip, "exodus.resize", { ImageTransparency = 0.6 })
       -- O grip e o canto inferior direito (direita + baixo).
       edgeResize(grip, 1, 1)
       window._resizeGrip = grip

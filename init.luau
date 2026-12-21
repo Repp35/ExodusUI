@@ -110,9 +110,7 @@ function ExodusUi:GetAsset(name)
   return Assets.get(name)
 end
 
--- Catálogo de assets (docs/assets.md): devolve uma cópia da tabela de
--- registro (149 entradas). Só leitura: não registra nada nem carrega
--- nenhuma imagem. Para usar uma entrada, registre com RegisterAsset.
+-- Devolve uma cópia do catálogo sem carregar os PNGs.
 function ExodusUi:GetCatalog()
   return Assets.catalog()
 end

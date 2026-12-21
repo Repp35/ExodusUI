@@ -5,6 +5,7 @@ The Roblox model does not replace in-engine visual/input validation.
 """
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -20,6 +21,17 @@ spec.loader.exec_module(build)
 literal = '"  hello,   world! -- literal  "'
 assert literal in build.minify_luau(f"local s = {literal} -- comment\nreturn s")
 assert "[=[ a   b ]=]" in build.minify_luau("return [=[ a   b ]=]")
+# Validate the public catalog against the actual PNGs, including builtin aliases.
+assets = (ROOT / "src/theme/assets.luau").read_text()
+catalog = ROOT / "assets/catalog"
+entries = re.findall(r'Id = "([^"]+)", File = "([^"]+)"', assets)
+assert len(entries) == len(dict(entries)), "Duplicate asset ID"
+files = {file for _, file in entries}
+assert files == {p.name for p in catalog.glob("*.png")}, "Catalog and PNGs differ"
+for file in re.findall(r'Image = "([^"]+\.png)"', assets):
+    assert file == "ghost-logo.png" or file in files, file
+for path in [ROOT / "assets/ghost-logo.png", *catalog.glob("*.png")]:
+    assert path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), path
 bundle, _, _ = build.build()
 assert bundle == (ROOT / "dist/main.luau").read_text(), "Rebuild dist"
 runner = os.environ.get("LUAU") or shutil.which("luau")
@@ -29,7 +41,7 @@ template = (ROOT / "tests/runtime.luau").read_text()
 with tempfile.TemporaryDirectory(dir=ROOT / "tests") as folder:
     script = Path(folder) / "runtime.luau"
     demo = (ROOT / "examples/test-all.luau").read_text()
-    template = template.replace("-- TEST_ALL_BODY", demo[demo.index("ExodusUi:RegisterAsset"):])
+    template = template.replace("-- TEST_ALL_BODY", demo[demo.index("local function mount(visible)"):])
     script.write_text(template.replace("local loadLibrary = BUNDLE_FACTORY", "local loadLibrary = " + "function()\n" + bundle + "\nend"))
     subprocess.run([runner, str(script)], check=True, cwd=ROOT)
 print("Bundle literal preservation and freshness checks passed")

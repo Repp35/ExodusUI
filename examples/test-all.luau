@@ -27,12 +27,7 @@ end
 
 local ExodusUi = loadLibrary()
 
-ExodusUi:RegisterAsset("catalog", "rbxassetid://6031265976", { Recolorable = true })
-
 local function mount(visible)
-  -- O asset do catalogo vive na instancia: no reload ele precisa ser
-  -- registrado de novo na instancia nova.
-  ExodusUi:RegisterAsset("catalog", "rbxassetid://6031265976", { Recolorable = true })
   -- Re-executa o test-all do ultimo commit (nunca o script atual). Sem
   -- rede/HttpGet (teste), cai para o loadLibrary atual. Mora no topo
   -- do mount para virar OnRestart do CreateWindow. O OnRestart roda
@@ -196,7 +191,7 @@ local function mount(visible)
     Title = "Texto longo",
     Content = ("Isto é um texto longo para testar a quebra de linha dentro do cartão. "):rep(12),
   })
-  Visual:AddDisplay({ Title = "Catálogo", Content = "Ícone com a cor do tema", Icon = "catalog" })
+  Visual:AddDisplay({ Title = "Catálogo", Content = "Ícone com a cor do tema", Icon = "exodus.catalog.layers" })
   Visual:AddAlert({ Title = "Info", Content = "Isto é um Alert do tipo info.", Type = "info" })
   Visual:AddAlert({ Title = "Aviso", Content = "Isto é um Alert do tipo warn.", Type = "warn" })
   Visual:AddAlert({ Title = "Erro", Content = "Isto é um Alert do tipo error.", Type = "error" })
