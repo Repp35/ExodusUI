@@ -78,7 +78,7 @@ function Controls.slider(parent, life, motion, spec)
   thumb.BackgroundColor3 = theme.SliderThumb
   thumb.AnchorPoint = Vector2.new(0.5, 0.5)
   thumb.Position = UDim2.fromScale(0, 0.5)
-  thumb.Size = UDim2.fromOffset(14, 14)
+  thumb.Size = UDim2.fromOffset(Spec.SLIDER_THUMB, Spec.SLIDER_THUMB)
   thumb.Parent = rail
   Controls.corner(thumb, theme.RadiusTable.Pill)
   Motion.outline(thumb)
@@ -88,9 +88,9 @@ function Controls.slider(parent, life, motion, spec)
   hit.Text = ""
   hit.AutoButtonColor = false
   hit.BackgroundTransparency = 1
-  hit.Size = UDim2.new(1, 0, 1, 20)
-  hit.Position = UDim2.fromOffset(0, -10)
-  hit.ZIndex = 3
+  hit.Size = UDim2.new(1, 0, 1, Spec.SLIDER_HIT_H)
+  hit.Position = UDim2.fromOffset(0, -Spec.SLIDER_HIT_H / 2)
+  hit.ZIndex = Spec.LAYER.HitArea
   hit:SetAttribute("FeedbackSurface", "Parent")
   hit.Parent = rail
   Motion.feedback(hit, motion, theme)

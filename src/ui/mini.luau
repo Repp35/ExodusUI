@@ -11,7 +11,7 @@ local Overlay = require(script.Parent.overlay)
 local Mini = {}
 
 function Mini.create(ctx, id, config)
-  config = config or {}
+  if type(config) ~= "table" then config = {} end
   local theme = Theme.current
   local panel = config.Shape == "panel" or (config.Shape == nil and config.Action == true)
   local bound = ctx.lib.Options[config.Bind]
@@ -29,19 +29,22 @@ function Mini.create(ctx, id, config)
   end
   local action = config.Action == true
   local stateful = not action and (panel or config.Shape == "pill" or bound ~= nil or choices ~= nil or config.Default ~= nil)
-  -- "circle" e circulo de verdade (tamanho x tamanho), nao uma pilula:
-  -- o padrao sem Shape continua pilula para mini com estado.
-  local circle = config.Shape == "circle"
-  local pill = config.Shape == "pill" or (config.Shape ~= "square" and not circle and not panel and stateful)
-  local square = config.Square == true or config.Shape == "square"
-  local size = State.clampNumber(config.Size, 28, 256, 48)
-  local width = panel and size * 3.5 or (pill and size * 3 or size)
-  local height = panel and size * 2 or size
-  width = State.clampNumber(config.Width, 28, 512, width)
-  height = State.clampNumber(config.Height, 28, 384, height)
+  -- Forma (6.1): quadrado por padrao, 48x48. Pilula so sob demanda
+  -- (Shape = "pill" ou SetShape("Pill")). Antes, mini com estado sem
+  -- Shape virava pilula (144x48); agora vira quadrado.
+  local shape = config.Shape
+  if shape ~= "pill" and shape ~= "circle" and shape ~= "panel" then shape = "square" end
+  if config.Square == true and shape ~= "panel" then shape = "square" end
+  local pill = shape == "pill"
+  local square = shape == "square"
+  local size = State.clampNumber(config.Size, Spec.MINI_MIN, Spec.MINI_MAX, Spec.MINI_SIZE)
+  local width = panel and size * Spec.MINI_PANEL_W_FACTOR or (pill and size * Spec.MINI_PILL_W_FACTOR or size)
+  local height = panel and size * Spec.MINI_PANEL_H_FACTOR or size
+  width = State.clampNumber(config.Width, Spec.MINI_MIN, Spec.MINI_MAX_W, width)
+  height = State.clampNumber(config.Height, Spec.MINI_MIN, Spec.MINI_MAX_H, height)
   local factor = State.clampNumber(config.Scale, 0.5, 2, 1)
   local transparency = State.clampNumber(config.Transparency, 0, 1, 0)
-  local cornerRadius = typeof(config.CornerRadius) == "number" and State.clampNumber(config.CornerRadius, 0, 999, 0) or nil
+  local cornerRadius = typeof(config.CornerRadius) == "number" and State.clampNumber(config.CornerRadius, 0, Spec.RADIUS.pill, 0) or nil
   local locked = config.Locked == true
   local invisible = config.Invisible == true
   local color = config.Color
@@ -58,9 +61,9 @@ function Mini.create(ctx, id, config)
   root.BackgroundColor3 = theme.MiniPanel
   root.BorderSizePixel = 0
   root.Size = UDim2.fromOffset(width * factor, height * factor)
-  root.Position = typeof(config.Position) == "UDim2" and config.Position or UDim2.fromOffset(16, 98)
+  root.Position = typeof(config.Position) == "UDim2" and config.Position or UDim2.fromOffset(Spec.MINI_DEFAULT_X, Spec.MINI_DEFAULT_Y)
   root.Visible = false
-  root.ZIndex = 12
+  root.ZIndex = Spec.LAYER.Mini
   local corner = Controls.corner(root, theme.RadiusTable.MiniPanel)
   Motion.outline(root, theme.Outline)
   root.Parent = ctx.gui
@@ -79,11 +82,11 @@ function Mini.create(ctx, id, config)
     header.Name = "DragHeader"
     header.BackgroundColor3 = theme.MiniHeader
     header.BorderSizePixel = 0
-    header.Size = UDim2.new(1, 0, 0.28, 0)
+    header.Size = UDim2.new(1, 0, Spec.MINI_HEADER_H, 0)
     header.Text = config.Title or tostring(id)
     header.Font = Enum.Font.GothamBold
     header.TextTruncate = Enum.TextTruncate.AtEnd
-    header.TextSize = 13
+    header.TextSize = Spec.TEXT.control
     header.Active = true
     header.Parent = root
     Motion.outline(header, theme.Outline)
@@ -95,8 +98,8 @@ function Mini.create(ctx, id, config)
   button.Font = Enum.Font.GothamBold
   button.TextTruncate = Enum.TextTruncate.AtEnd
   button.TextScaled = true
-  button.Size = panel and UDim2.new(1, -12, 0.72, -10) or UDim2.fromScale(1, 1)
-  button.Position = panel and UDim2.new(0, 6, 0.28, 4) or UDim2.fromOffset(0, 0)
+  button.Size = panel and UDim2.new(1, -2 * Spec.MINI_BUTTON_SIDE_PAD, 1 - Spec.MINI_HEADER_H, -Spec.MINI_BUTTON_BOTTOM_PAD) or UDim2.fromScale(1, 1)
+  button.Position = panel and UDim2.new(0, Spec.MINI_BUTTON_SIDE_PAD, Spec.MINI_HEADER_H, Spec.MINI_BUTTON_TOP_PAD) or UDim2.fromOffset(0, 0)
   local buttonCorner = Controls.corner(button, theme.RadiusTable.Control)
   if panel then
     Motion.outline(button, theme.Outline)
@@ -107,8 +110,8 @@ function Mini.create(ctx, id, config)
   end
   button.Parent = root
   local textSize = Instance.new("UITextSizeConstraint")
-  textSize.MaxTextSize = panel and 28 or 15
-  textSize.MinTextSize = 9
+  textSize.MaxTextSize = panel and Spec.MINI_TEXT_MAX_PANEL or Spec.MINI_TEXT_MAX
+  textSize.MinTextSize = Spec.MINI_TEXT_MIN
   textSize.Parent = button
   local icon
   if config.Icon and not panel and not stateful then
@@ -116,7 +119,7 @@ function Mini.create(ctx, id, config)
     icon.BackgroundTransparency = 1
     icon.AnchorPoint = Vector2.new(0.5, 0.5)
     icon.Position = UDim2.fromScale(0.5, 0.5)
-    icon.Size = UDim2.fromOffset(24, 24)
+    icon.Size = UDim2.fromOffset(Spec.ICON_LG, Spec.ICON_LG)
     icon.Parent = button
     Assets.createIcon(icon, config.Icon)
   end
@@ -158,7 +161,7 @@ function Mini.create(ctx, id, config)
     -- segue clicavel e arrastavel. O contorno some junto (o reveal
     -- respeita NoOutline e nao o reexibe).
     root:SetAttribute("NoOutline", invisible)
-    local edgeTransparency = invisible and 1 or (shown and 0.46 or 1)
+    local edgeTransparency = invisible and 1 or (shown and Spec.OUTLINE_TRANSPARENCY or 1)
     local rootEdge = root:FindFirstChildOfClass("UIStroke")
     if rootEdge then rootEdge.Transparency = edgeTransparency end
     local buttonEdge = button:FindFirstChildOfClass("UIStroke")
@@ -178,21 +181,42 @@ function Mini.create(ctx, id, config)
   end
   local function resize()
     local viewport = ctx.gui.AbsoluteSize
-    local newWidth = math.min(width * factor, math.max(28, viewport.X - 16))
-    local newHeight = math.min(height * factor, math.max(28, viewport.Y - 16))
+    local newWidth = math.min(width * factor, math.max(Spec.MINI_MIN, viewport.X - Spec.MINI_EDGE_MARGIN))
+    local newHeight = math.min(height * factor, math.max(Spec.MINI_MIN, viewport.Y - Spec.MINI_EDGE_MARGIN))
     motion:to(root, { Size = UDim2.fromOffset(newWidth, newHeight) })
   end
   life:connect(ctx.gui:GetPropertyChangedSignal("AbsoluteSize"), resize)
   local function appearance()
     -- Raio explicito vence a forma; sem ele, a forma decide: quadrado
-    -- usa o raio quadrado, painel o raio do painel, resto e redondo
-    -- (0.5 = pilula/circulo).
+    -- usa o raio da mini quadrada (12, mais arredondado que o quadrado
+    -- comum de 5), painel o raio do painel, resto e redondo (0.5 =
+    -- pilula/circulo).
     local radius = cornerRadius ~= nil and UDim.new(0, cornerRadius)
-      or (square and UDim.new(0, Spec.RADIUS.square)
+      or (square and UDim.new(0, Spec.RADIUS.miniSquare)
       or (panel and UDim.new(0, theme.RadiusTable.MiniPanel) or UDim.new(0.5, 0)))
     motion:to(corner, { CornerRadius = radius })
     motion:to(buttonCorner, { CornerRadius = panel and UDim.new(0, theme.RadiusTable.Control) or radius })
   end
+  -- Troca a forma em runtime (6.1): "square", "pill" ou "circle".
+  -- Painel nao muda por aqui (o header so existe na criacao). Recalcula
+  -- largura/altura da forma e o raio do canto.
+  local function applyShape(newShape)
+    if newShape ~= "square" and newShape ~= "pill" and newShape ~= "circle" then return false end
+    if panel then return false end
+    shape = newShape
+    pill = shape == "pill"
+    square = shape == "square"
+    width = pill and size * 3 or size
+    height = size
+    appearance()
+    resize()
+    return true
+  end
+  function mini:SetShape(newShape)
+    if type(newShape) == "string" then newShape = string.lower(newShape) end
+    applyShape(newShape)
+  end
+  function mini:GetShape() return shape end
 
   function mini:SetTextColor(textColor, role)
     Spec.setTextColor(root, textColor, role)
@@ -264,8 +288,16 @@ function Mini.create(ctx, id, config)
     sync("Transparency", math.round(transparency * 100))
   end
   function mini:SetSquare(enabled)
-    square = enabled == true
-    appearance()
+    if panel then
+      -- Painel nao muda de forma; SetSquare so muda o raio do canto
+      -- (comportamento antigo), agora para o raio da mini quadrada.
+      square = enabled == true
+      appearance()
+    elseif enabled == true then
+      mini:SetShape("square")
+    elseif shape == "square" then
+      mini:SetShape("pill")
+    end
     sync("Square", square)
   end
   -- Raio do canto explicito, em px: vence a forma. Sem numero, volta
@@ -288,10 +320,10 @@ function Mini.create(ctx, id, config)
   end
   function mini:IsInvisible() return invisible end
 
-  -- Animacao de pressao do hub: ao clicar a mini fica transparente e
-  -- diminui (escala 0.9); ao soltar volta. A entrada/saida com fade e
-  -- escala vem do Motion.reveal em Show()/Hide().
-  local miniPress, miniRelease = Motion.press(motion, root)
+  -- Pressao da mini (6.2): so a escala (0.96), sem transparencia — a
+  -- mini permanece opaca no clique. A entrada/saida com fade e escala
+  -- vem do Motion.reveal em Show()/Hide().
+  local miniPress, miniRelease = Motion.pressScale(motion, root, Spec.PRESS_SCALE)
 
   local function release()
     if not held then return end
@@ -303,15 +335,15 @@ function Mini.create(ctx, id, config)
     if life._destroyed or shown then return end
     shown = true
     button.Interactable = enabled
-    -- Entrada com fade + escala 0.96 -> 1 (Motion.Duration.Surface = 0.32).
-    Motion.reveal(motion, root, true)
+    -- Entrada com fade + escala 0.96 -> 1 (Motion.Duration.MiniReveal = 0.5).
+    Motion.reveal(motion, root, true, nil, nil, Motion.Duration.MiniReveal)
   end
   function mini:Hide()
     if not shown then return end
     shown = false
     button.Interactable = false
     release()
-    Motion.reveal(motion, root, false)
+    Motion.reveal(motion, root, false, nil, nil, Motion.Duration.MiniReveal)
   end
   function mini:Toggle()
     if shown then mini:Hide() else mini:Show() end
@@ -403,13 +435,13 @@ function Mini.create(ctx, id, config)
     add("AddColorpicker", "Color", { Title = "Cor", Default = color or theme.HeaderButton }, mini.SetColor)
     add("AddToggle", "Locked", { Title = "Travar posição", Default = locked }, mini.SetLocked)
     add("AddToggle", "Invisible", { Title = "Invisível (segue clicável)", Default = invisible }, mini.SetInvisible)
-    local shapeRadiusPx = square and Spec.RADIUS.square
+    local shapeRadiusPx = square and Spec.RADIUS.miniSquare
       or (panel and theme.RadiusTable.MiniPanel or math.floor(math.min(width, height) / 2))
-    add("AddSlider", "CornerRadius", { Title = "Raio do canto", Default = cornerRadius ~= nil and math.round(cornerRadius) or shapeRadiusPx, Min = 0, Max = 48, Suffix = "px" },
+    add("AddSlider", "CornerRadius", { Title = "Raio do canto", Default = cornerRadius ~= nil and math.round(cornerRadius) or shapeRadiusPx, Min = 0, Max = Spec.MINI_CORNER_MAX, Suffix = "px" },
       function(self, radius) self:SetCornerRadius(radius) end)
-    add("AddSlider", "Width", { Title = "Largura", Default = math.round(width), Min = 28, Max = 512, Suffix = "px" },
+    add("AddSlider", "Width", { Title = "Largura", Default = math.round(width), Min = Spec.MINI_MIN, Max = Spec.MINI_MAX_W, Suffix = "px" },
       function(self, newWidth) self:SetDimensions(newWidth, height) end)
-    add("AddSlider", "Height", { Title = "Altura", Default = math.round(height), Min = 28, Max = 384, Suffix = "px" },
+    add("AddSlider", "Height", { Title = "Altura", Default = math.round(height), Min = Spec.MINI_MIN, Max = Spec.MINI_MAX_H, Suffix = "px" },
       function(self, newHeight) self:SetDimensions(width, newHeight) end)
     return settings
   end

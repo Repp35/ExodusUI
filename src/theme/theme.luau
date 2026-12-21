@@ -252,6 +252,17 @@ function Theme.getTheme()
   return Theme.current
 end
 
+-- Nomes dos temas registrados, em ordem alfabética ("Exodus" + os
+-- criados com CreateTheme). Só nomes: o tema em si vem de GetTheme().
+function Theme.listThemes()
+  local names = {}
+  for name in pairs(Theme.themes) do
+    names[#names + 1] = name
+  end
+  table.sort(names)
+  return names
+end
+
 function Theme.borderColor(background, outer, strength)
   local outline = Theme.current.OutlineTable or Exodus.OutlineTable
   local hue, saturation, value = background:ToHSV()
@@ -276,21 +287,6 @@ function Theme.borderColor(background, outer, strength)
     brightness = math.min(outline.MaxBrightness, math.max(value * factor, value + minDifference))
   end
   return Color3.fromHSV(hue, saturation, brightness)
-end
-
-function Theme.borderGradient(background, strength, outer)
-  local outline = Theme.current.OutlineTable or Exodus.OutlineTable
-  local hue, saturation = background:ToHSV()
-  local color = Theme.borderColor(background, outer, strength or 0)
-  local _, tint, value = color:ToHSV()
-  if saturation < 0.1 then
-    hue = outline.HueFallback
-  end
-  local shift = outline.GradientHueShift
-  return ColorSequence.new(
-    Color3.fromHSV((hue - shift) % 1, tint, value),
-    Color3.fromHSV((hue + shift) % 1, tint, value)
-  )
 end
 
 local blurUnsupported = false

@@ -1,8 +1,11 @@
 --!optimize 2
 local Theme = require(script.Parent.Parent.theme.theme)
+local Spec = require(script.Parent.Parent.foundation.spec)
 
 local Motion = {
-  Duration = { Feedback = 0.24, Control = 0.26, Surface = 0.32 },
+  -- Reveal da mini/launcher (aparecer/sumir): mais longo que o da
+  -- janela, para a animacao da mini ser visivel.
+  Duration = { Feedback = 0.24, Control = 0.26, Surface = 0.32, MiniReveal = 0.5 },
 }
 
 function Motion.new(lifetime, enabled)
@@ -50,15 +53,15 @@ function Motion.new(lifetime, enabled)
   return motion
 end
 
-function Motion.reveal(motion, container, show, onComplete, easing)
+function Motion.reveal(motion, container, show, onComplete, easing, duration)
   local scale = container:FindFirstChild("Reveal")
   if not scale then
     scale = Instance.new("UIScale")
     scale.Name = "Reveal"
-    scale.Scale = container.Visible and 1 or 0.92
+    scale.Scale = container.Visible and 1 or Spec.REVEAL_SCALE
     scale.Parent = container
   end
-  local duration = Motion.Duration.Surface
+  duration = duration or Motion.Duration.Surface
   if container:IsA("CanvasGroup") then
     if not container.Visible then container.GroupTransparency = 1 end
     motion:to(container, { GroupTransparency = show and 0 or 1 }, duration, nil, easing)
@@ -84,21 +87,23 @@ function Motion.reveal(motion, container, show, onComplete, easing)
   if not container:GetAttribute("NoOutline") then
     for _, e in ipairs(edges) do
       if show and not container.Visible then e.Transparency = 1 end
-      motion:to(e, { Transparency = show and 0.46 or 1 }, duration, nil, easing)
+      motion:to(e, { Transparency = show and Spec.OUTLINE_TRANSPARENCY or 1 }, duration, nil, easing)
     end
   end
   if show then container.Visible = true end
   container.Interactable = show
-  motion:to(scale, { Scale = show and 1 or 0.92 }, duration, function()
+  motion:to(scale, { Scale = show and 1 or Spec.REVEAL_SCALE }, duration, function()
     container.Visible = show
     if onComplete then onComplete() end
   end, easing)
 end
 
--- Animacao de pressao (original do hub): ao clicar, o objeto fica
--- transparente e diminui; ao soltar, volta. Devolve start/finish para
--- o chamador ligar nos proprios handlers de input.
-function Motion.press(motion, root)
+-- Animacao de pressao so de escala (6.2): ao clicar, o objeto diminui
+-- para `scale` e volta ao soltar, SEM mexer na transparencia. O press
+-- antigo (transparencia + 0.9) deixava a mini transparente no clique;
+-- a mini fica opaca e so encolhe. Devolve start/finish para o chamador
+-- ligar nos proprios handlers de input.
+function Motion.pressScale(motion, root, scale)
   local pressScale = root:FindFirstChild("PressScale")
   if not pressScale then
     pressScale = Instance.new("UIScale")
@@ -106,18 +111,11 @@ function Motion.press(motion, root)
     pressScale.Scale = 1
     pressScale.Parent = root
   end
-  local baseTransparency
+  local target = scale or Spec.PRESS_SCALE
   local function start()
-    if root:IsA("CanvasGroup") then
-      baseTransparency = root.GroupTransparency
-      motion:to(root, { GroupTransparency = math.min(1, baseTransparency + 0.4) }, Motion.Duration.Feedback)
-    end
-    motion:to(pressScale, { Scale = 0.9 }, Motion.Duration.Feedback)
+    motion:to(pressScale, { Scale = target }, Motion.Duration.Feedback)
   end
   local function finish()
-    if root:IsA("CanvasGroup") and baseTransparency ~= nil then
-      motion:to(root, { GroupTransparency = baseTransparency }, Motion.Duration.Feedback)
-    end
     motion:to(pressScale, { Scale = 1 }, Motion.Duration.Feedback)
   end
   return start, finish
@@ -142,7 +140,7 @@ function Motion.outline(surface, color)
     edge.Parent = surface
   end
   edge.Color = color or Theme.current.Outline
-  edge.Transparency = 0.46
+  edge.Transparency = Spec.OUTLINE_TRANSPARENCY
   return edge
 end
 
@@ -205,7 +203,7 @@ function Motion.feedback(button, motion, theme)
     -- A escala de clique vale para todo botao, antes de qualquer
     -- retorno: e a animacao de clicar/segurar.
     if pressScale then
-      motion:to(pressScale, { Scale = pressed and 0.97 or 1 }, Motion.Duration.Feedback)
+      motion:to(pressScale, { Scale = pressed and Spec.FEEDBACK_PRESS_SCALE or 1 }, Motion.Duration.Feedback)
     end
     local surface = button
     local target = button:GetAttribute("FeedbackSurface")
@@ -241,7 +239,7 @@ function Motion.feedback(button, motion, theme)
     end
     motion:to(edge, {
       Color = Color3.new(lift(base.R), lift(base.G), lift(base.B)),
-      Transparency = pressed and 0.13 or ((hovered or focused) and 0.28 or 0.46),
+      Transparency = pressed and 0.13 or ((hovered or focused) and 0.28 or Spec.OUTLINE_TRANSPARENCY),
     }, Motion.Duration.Feedback)
   end
   if textBox then

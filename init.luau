@@ -1,5 +1,5 @@
 --!optimize 2
--- ExodusUi v1.2.0 — entry point.
+-- ExodusUi v1.3.0 — entry point.
 -- Uso:
 --   local ExodusUi = loadstring(game:HttpGet(
 --     "https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"
@@ -59,7 +59,7 @@ end
 destroyPreviousInstance()
 
 local ExodusUi = {}
-ExodusUi.Version = "1.2.0"
+ExodusUi.Version = "1.3.0"
 ExodusUi.Options = State.getOptions()
 
 ExodusUi._lifetime = Lifetime.new()
@@ -110,6 +110,34 @@ function ExodusUi:GetAsset(name)
   return Assets.get(name)
 end
 
+-- Catálogo de assets (docs/assets.md): devolve uma cópia da tabela de
+-- registro (149 entradas). Só leitura: não registra nada nem carrega
+-- nenhuma imagem. Para usar uma entrada, registre com RegisterAsset.
+function ExodusUi:GetCatalog()
+  return Assets.catalog()
+end
+
+-- Temas registrados (nomes), em ordem alfabética. Inclui "Exodus" e os
+-- criados com CreateTheme.
+function ExodusUi:GetThemes()
+  return Theme.listThemes()
+end
+
+-- Atalho de leitura para um elemento com estado: ExodusUi.Options[Id].
+-- Devolve o handle ou nil quando o Id não existe.
+function ExodusUi:GetOption(id)
+  if type(id) ~= "string" then
+    return nil
+  end
+  return State.get(id)
+end
+
+-- Janelas abertas nesta instância (cópia; mexer na tabela não afeta a
+-- library). Cada janela tem Destroy(), Show()/Hide() e os demais métodos.
+function ExodusUi:GetWindows()
+  return table.clone(ExodusUi._windows)
+end
+
 function ExodusUi:SetLogo(image)
   ExodusUi._defaultLogo = image
 end
@@ -120,14 +148,26 @@ end
 
 function ExodusUi:Notify(config)
   if ExodusUi._destroyed then return nil end
+  if config ~= nil and type(config) ~= "table" then
+    warn("[ExodusUi] Notify precisa de uma tabela de config.")
+    return nil
+  end
   return Overlay.notify(ExodusUi._lifetime, config, ExodusUi._defaultFont)
 end
 
 function ExodusUi:SaveConfig(name)
+  if type(name) ~= "string" or name == "" then
+    warn("[ExodusUi] SaveConfig precisa de um nome (string).")
+    return false
+  end
   return Config.save(ExodusUi._configFolder, name, ExodusUi.Options)
 end
 
 function ExodusUi:LoadConfig(name)
+  if type(name) ~= "string" or name == "" then
+    warn("[ExodusUi] LoadConfig precisa de um nome (string).")
+    return 0
+  end
   local saved = Config.load(ExodusUi._configFolder, name)
   if not saved then
     return 0

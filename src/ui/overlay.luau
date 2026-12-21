@@ -73,19 +73,19 @@ local function getNotifyRoot(lifetime, channel)
   root.BackgroundTransparency = 1
   root.BorderSizePixel = 0
   root.AnchorPoint = Vector2.new(1, 1)
-  root.Position = UDim2.new(1, -16, 1, -16)
-  root.Size = UDim2.fromOffset(320, 0)
+  root.Position = UDim2.new(1, -Spec.NOTIFY_MARGIN, 1, -Spec.NOTIFY_MARGIN)
+  root.Size = UDim2.fromOffset(Spec.NOTIFY_W, 0)
   root.AutomaticSize = Enum.AutomaticSize.Y
   root.Parent = gui
   local layout = Instance.new("UIListLayout")
   layout.SortOrder = Enum.SortOrder.LayoutOrder
   layout.VerticalAlignment = Enum.VerticalAlignment.Bottom
-  layout.Padding = UDim.new(0, 8)
+  layout.Padding = UDim.new(0, Spec.NOTIFY_GAP)
   layout.Parent = root
   if channel == "toast" then
     root.Name = "Toasts"
     root.AnchorPoint = Vector2.new(.5,1)
-    root.Position = UDim2.new(.5,0,1,-16)
+    root.Position = UDim2.new(0.5, 0, 1, -Spec.NOTIFY_MARGIN)
   end
   roots[channel] = root
   return root
@@ -106,17 +106,17 @@ function Overlay.notify(lifetime, config, font)
   card.BackgroundColor3 = theme.Notification
   card.BackgroundTransparency = theme.TransparencyTable.Notification or 0.2
   card.BorderSizePixel = 0
-  card.Size = UDim2.new(1, 0, 0, 64)
+  card.Size = UDim2.new(1, 0, 0, Spec.NOTIFY_CARD_H)
   card.AutomaticSize = Enum.AutomaticSize.Y
   card.Parent = root
   lifetime = own(lifetime, card, font)
   local corner = Instance.new("UICorner")
-  corner.CornerRadius = UDim.new(0, theme.RadiusTable.Notification or 14)
+  corner.CornerRadius = UDim.new(0, theme.RadiusTable.Notification or Spec.RADIUS.panel)
   corner.Parent = card
   local stroke = Instance.new("UIStroke")
   stroke.Color = Theme.borderColor(theme.Notification)
   stroke.Thickness = 1
-  stroke.Transparency = 0.46
+  stroke.Transparency = Spec.OUTLINE_TRANSPARENCY
   stroke.Parent = card
   local titleLabel = Instance.new("TextLabel")
   titleLabel.Name = "Title"
@@ -124,10 +124,10 @@ function Overlay.notify(lifetime, config, font)
   titleLabel.Text = title
   titleLabel.TextColor3 = config.TitleColor or config.TextColor or theme.NotificationTitle
   titleLabel.Font = Enum.Font.GothamBold
-  titleLabel.TextSize = 13
+  titleLabel.TextSize = Spec.TEXT.control
   titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-  titleLabel.Position = UDim2.fromOffset(12, 8)
-  titleLabel.Size = UDim2.new(1, -24, 0, 18)
+  titleLabel.Position = UDim2.fromOffset(Spec.INSET, Spec.NOTIFY_TITLE_Y)
+  titleLabel.Size = UDim2.new(1, -2 * Spec.INSET, 0, Spec.CARD_TITLE_H)
   titleLabel.Parent = card
   local contentLabel = Instance.new("TextLabel")
   contentLabel.Name = "Content"
@@ -136,29 +136,26 @@ function Overlay.notify(lifetime, config, font)
   contentLabel.TextColor3 = config.ContentColor or config.TextColor or theme.NotificationText
   contentLabel.TextTransparency = theme.TransparencyTable.BodyText
   contentLabel.Font = Enum.Font.Gotham
-  contentLabel.TextSize = 12
+  contentLabel.TextSize = Spec.TEXT.body
   contentLabel.TextXAlignment = Enum.TextXAlignment.Left
   contentLabel.TextYAlignment = Enum.TextYAlignment.Top
   contentLabel.TextWrapped = true
-  contentLabel.Position = UDim2.fromOffset(12, 28)
-  contentLabel.Size = UDim2.new(1, -24, 0, 28)
+  contentLabel.Position = UDim2.fromOffset(Spec.INSET, Spec.NOTIFY_CONTENT_Y)
+  contentLabel.Size = UDim2.new(1, -2 * Spec.INSET, 0, Spec.NOTIFY_CONTENT_H)
   contentLabel.AutomaticSize = Enum.AutomaticSize.Y
   contentLabel.Parent = card
   if config.Icon then
     local iconHolder = Instance.new("Frame")
     iconHolder.Name = "IconHolder"
     iconHolder.BackgroundTransparency = 1
-    iconHolder.Size = UDim2.fromOffset(18, 18)
-    iconHolder.Position = UDim2.fromOffset(12, 8)
+    iconHolder.Size = UDim2.fromOffset(Spec.ICON, Spec.ICON)
+    iconHolder.Position = UDim2.fromOffset(Spec.INSET, Spec.NOTIFY_TITLE_Y)
     iconHolder.Parent = card
-    titleLabel.Position = UDim2.fromOffset(36, 8)
-    titleLabel.Size = UDim2.new(1, -48, 0, 18)
-    contentLabel.Position = UDim2.fromOffset(36, 28)
-    contentLabel.Size = UDim2.new(1, -48, 0, 28)
-    pcall(function()
-      local Assets = require(script.Parent.Parent.theme.assets)
-      Assets.createIcon(iconHolder, config.Icon)
-    end)
+    titleLabel.Position = UDim2.fromOffset(Spec.INSET + Spec.ICON + Spec.CARD_GAP, Spec.NOTIFY_TITLE_Y)
+    titleLabel.Size = UDim2.new(1, -(2 * Spec.INSET + Spec.ICON + Spec.CARD_GAP), 0, Spec.CARD_TITLE_H)
+    contentLabel.Position = UDim2.fromOffset(Spec.INSET + Spec.ICON + Spec.CARD_GAP, Spec.NOTIFY_CONTENT_Y)
+    contentLabel.Size = UDim2.new(1, -(2 * Spec.INSET + Spec.ICON + Spec.CARD_GAP), 0, Spec.NOTIFY_CONTENT_H)
+    Assets.createIcon(iconHolder, config.Icon)
   end
   local destroyed = false
   local motion = Motion.new(lifetime,config.Animations)
@@ -171,7 +168,7 @@ function Overlay.notify(lifetime, config, font)
     destroyed = true
     card.Interactable = false
     if card:IsA("CanvasGroup") then motion:to(card, { GroupTransparency = 1 }, Motion.Duration.Surface) end
-    motion:to(card:FindFirstChild("Reveal"), { Scale = 0.96 }, Motion.Duration.Surface, function() lifetime:destroy() end)
+    motion:to(card:FindFirstChild("Reveal"), { Scale = Spec.ENTER_SCALE }, Motion.Duration.Surface, function() lifetime:destroy() end)
   end
   Theme.blur(card,lifetime)
   stroke.Color = Color3.new(1,1,1)
@@ -179,16 +176,16 @@ function Overlay.notify(lifetime, config, font)
   gradient.Color = ColorSequence.new(theme.Outline, Theme.borderColor(theme.Notification, true))
   gradient.Rotation = 20
   gradient.Parent = stroke
-  titleLabel.Size = UDim2.new(1,config.Icon and -74 or -50,0,18)
+  titleLabel.Size = UDim2.new(1, config.Icon and -(Spec.INSET + Spec.ICON + Spec.CARD_GAP + Spec.NOTIFY_TITLE_RIGHT) or -(Spec.INSET + Spec.NOTIFY_TITLE_RIGHT), 0, Spec.CARD_TITLE_H)
   titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
   local dismiss = Instance.new("TextButton")
   dismiss.Name = "Dismiss"
   dismiss.BackgroundTransparency = 1
   dismiss.Text = "×"
-  dismiss.TextSize = 20
+  dismiss.TextSize = Spec.TEXT.glyph
   dismiss.TextColor3 = Spec.textColor(dismiss, theme.Text)
-  dismiss.Size = UDim2.fromOffset(28,28)
-  dismiss.Position = UDim2.new(1,-32,0,3)
+  dismiss.Size = UDim2.fromOffset(Spec.CONTROL_H, Spec.CONTROL_H)
+  dismiss.Position = UDim2.new(1, -Spec.NOTIFY_DISMISS_X, 0, Spec.NOTIFY_DISMISS_Y)
   dismiss.Parent = card
   -- Sem contorno: o "x" e so o glifo, o contorno ficaria uma caixa
   -- em volta dele.
@@ -200,10 +197,10 @@ function Overlay.notify(lifetime, config, font)
     line.Name = "Duration"
     line.BorderSizePixel = 0
     line.BackgroundColor3 = theme.ActiveIndicator
-    line.Position = UDim2.new(0,12,1,-5)
-    line.Size = UDim2.new(1,-24,0,2)
+    line.Position = UDim2.new(0, Spec.INSET, 1, -Spec.NOTIFY_LINE_BOTTOM)
+    line.Size = UDim2.new(1, -2 * Spec.INSET, 0, Spec.NOTIFY_LINE_H)
     line.Parent = card
-    if motion.Enabled then motion:to(line, { Size = UDim2.fromOffset(0, 2) }, duration, nil, Enum.EasingStyle.Linear) end
+    if motion.Enabled then motion:to(line, { Size = UDim2.fromOffset(0, Spec.NOTIFY_LINE_H) }, duration, nil, Enum.EasingStyle.Linear) end
     local ok = pcall(function()
       lifetime:delay(duration, close)
     end)
@@ -233,8 +230,8 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   else
     while activeDialog do activeDialog:Close(true) end
   end
-  local width = math.clamp(tonumber(config.Width) or 360, 280, 800)
-  local height = math.clamp(tonumber(config.Height) or (config.Build and 400 or 180), 160, 800)
+  local width = math.clamp(tonumber(config.Width) or Spec.DIALOG_DEFAULT_W, Spec.DIALOG_MIN_W, Spec.DIALOG_MAX_W)
+  local height = math.clamp(tonumber(config.Height) or (config.Build and Spec.DIALOG_BUILD_H or Spec.DIALOG_DEFAULT_H), Spec.DIALOG_MIN_H, Spec.DIALOG_MAX_H)
   local holder = Instance.new("Frame")
   holder.Name = "DialogHolder"
   holder.BackgroundColor3 = theme.DialogHolder
@@ -242,7 +239,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   holder.BorderSizePixel = 0
   holder.Size = UDim2.fromScale(1, 1)
   holder.Active = true
-  holder.ZIndex = parentDialog and parentDialog.Holder.ZIndex + 1 or 20
+  holder.ZIndex = parentDialog and parentDialog.Holder.ZIndex + 1 or Spec.LAYER.DialogHolder
   holder.Parent = gui
   lifetime = own(lifetime, holder, font)
   local outside = Instance.new("TextButton")
@@ -273,8 +270,8 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   scale.Parent = box
   local function fit()
     local size = gui.AbsoluteSize
-    local goal = math.clamp(math.min((size.X-20)/width,(size.Y-20)/height),.1,1)
-    if scale.Scale == 1 then scale.Scale = goal * 0.96 end
+    local goal = math.clamp(math.min((size.X - Spec.DIALOG_FIT_MARGIN) / width, (size.Y - Spec.DIALOG_FIT_MARGIN) / height), 0.1, 1)
+    if scale.Scale == 1 then scale.Scale = goal * Spec.ENTER_SCALE end
     motion:to(scale,{Scale=goal})
   end
   fit()
@@ -282,7 +279,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   holder.BackgroundTransparency = 1
   motion:to(holder,{BackgroundTransparency=theme.TransparencyTable.DialogHolder})
   local corner = Instance.new("UICorner")
-  corner.CornerRadius = UDim.new(0, theme.RadiusTable.Card or 10)
+  corner.CornerRadius = UDim.new(0, theme.RadiusTable.Card or Spec.RADIUS.card)
   corner.Parent = box
   Motion.outline(box, theme.Outline)
   local titleLabel = Instance.new("TextLabel")
@@ -291,11 +288,11 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   titleLabel.Text = config.Title or "Dialog"
   titleLabel.TextColor3 = config.TitleColor or config.TextColor or theme.Text
   titleLabel.Font = Enum.Font.GothamBold
-  titleLabel.TextSize = 15
+  titleLabel.TextSize = Spec.TEXT.large
   titleLabel.TextXAlignment = Enum.TextXAlignment.Left
   titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
-  titleLabel.Position = UDim2.fromOffset(16, 12)
-  titleLabel.Size = UDim2.new(1, -32, 0, 22)
+  titleLabel.Position = UDim2.fromOffset(Spec.DIALOG_PAD, Spec.DIALOG_TITLE_Y)
+  titleLabel.Size = UDim2.new(1, -2 * Spec.DIALOG_PAD, 0, Spec.DIALOG_TITLE_H)
   titleLabel.Parent = box
   local contentLabel = Instance.new("TextLabel")
   contentLabel.Name = "Content"
@@ -304,14 +301,15 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   contentLabel.TextColor3 = config.ContentColor or config.TextColor or theme.TextMuted
   contentLabel.TextTransparency = theme.TransparencyTable.BodyText
   contentLabel.Font = Enum.Font.Gotham
-  contentLabel.TextSize = 12
+  contentLabel.TextSize = Spec.TEXT.body
   contentLabel.TextXAlignment = Enum.TextXAlignment.Left
   contentLabel.TextYAlignment = Enum.TextYAlignment.Top
   contentLabel.TextWrapped = true
-  contentLabel.Position = UDim2.fromOffset(16, 42)
-  contentLabel.Size = UDim2.new(1, -32, 0, 80)
+  contentLabel.Position = UDim2.fromOffset(Spec.DIALOG_PAD, Spec.DIALOG_CONTENT_Y)
+  contentLabel.Size = UDim2.new(1, -2 * Spec.DIALOG_PAD, 0, Spec.DIALOG_CONTENT_H)
   contentLabel.Parent = box
   local buttons = config.Buttons or { { Title = "OK" } }
+  if type(buttons) ~= "table" then buttons = { { Title = "OK" } } end
   local destroyed = false
   local dialog = { Instance = box, Holder = holder, _lifetime = lifetime }
   activeDialog = dialog
@@ -334,7 +332,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     destroyed = true
     box.Interactable = false
     if box:IsA("CanvasGroup") then motion:to(box, { GroupTransparency = 1 }, Motion.Duration.Surface) end
-    motion:to(scale, { Scale = scale.Scale * 0.96 }, Motion.Duration.Surface)
+    motion:to(scale, { Scale = scale.Scale * Spec.ENTER_SCALE }, Motion.Duration.Surface)
     motion:to(holder, { BackgroundTransparency = 1 }, Motion.Duration.Surface, function() lifetime:destroy() end)
   end
   lifetime:connect(outside.Activated,function() dialog:Close() end)
@@ -353,22 +351,22 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     body.ScrollingDirection = Enum.ScrollingDirection.Y
     body.ScrollBarThickness = Spec.SCROLLBAR
     body.ScrollBarImageColor3 = theme.Scrollbar
-    body.Position = UDim2.fromOffset(12, 42)
-    body.Size = UDim2.new(1, -24, 1, -94)
+    body.Position = UDim2.fromOffset(Spec.INSET, Spec.DIALOG_CONTENT_Y)
+    body.Size = UDim2.new(1, -2 * Spec.INSET, 1, -Spec.DIALOG_BODY_BOTTOM)
     body.Parent = box
     local layout = Instance.new("UIListLayout")
     layout.SortOrder = Enum.SortOrder.LayoutOrder
     layout.Padding = UDim.new(0, Spec.CARD_GAP)
     layout.Parent = body
     local padding = Instance.new("UIPadding")
-    padding.PaddingLeft = UDim.new(0, 4)
-    padding.PaddingRight = UDim.new(0, 8)
-    padding.PaddingTop = UDim.new(0, 2)
-    padding.PaddingBottom = UDim.new(0, 4)
+    padding.PaddingLeft = UDim.new(0, Spec.DIALOG_BODY_PAD_L)
+    padding.PaddingRight = UDim.new(0, Spec.DIALOG_BODY_PAD_R)
+    padding.PaddingTop = UDim.new(0, Spec.DIALOG_BODY_PAD_T)
+    padding.PaddingBottom = UDim.new(0, Spec.DIALOG_BODY_PAD_B)
     padding.Parent = body
     contentLabel.Parent = body
     contentLabel.LayoutOrder = -1
-    contentLabel.Size = UDim2.new(1, 0, 0, 16)
+    contentLabel.Size = UDim2.new(1, 0, 0, Spec.DIALOG_CONTENT_LINE_H)
     contentLabel.AutomaticSize = Enum.AutomaticSize.Y
     contentLabel.Visible = contentLabel.Text ~= ""
     dialog.Body = body
@@ -381,15 +379,19 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   actions.ScrollingDirection = Enum.ScrollingDirection.X
   actions.AutomaticCanvasSize = Enum.AutomaticSize.X
   actions.CanvasSize = UDim2.new()
-  actions.ScrollBarThickness = 3
+  actions.ScrollBarThickness = Spec.SCROLLBAR
   actions.ScrollBarImageColor3 = theme.Scrollbar
-  actions.Position = UDim2.new(0, 12, 1, -46)
-  actions.Size = UDim2.new(1, -24, 0, 38)
+  -- Faixa de acoes com 12px de margem embaixo (6.7) e botoes
+  -- centralizados na vertical: antes a faixa terminava a 8px do fundo e
+  -- os botoes ficavam colados no topo dela.
+  actions.Position = UDim2.new(0, Spec.INSET, 1, -(Spec.DIALOG_ACTIONS_H + Spec.DIALOG_ACTIONS_BOTTOM))
+  actions.Size = UDim2.new(1, -2 * Spec.INSET, 0, Spec.DIALOG_ACTIONS_H)
   actions.Parent = box
   local list = Instance.new("UIListLayout")
   list.FillDirection = Enum.FillDirection.Horizontal
   list.SortOrder = Enum.SortOrder.LayoutOrder
-  list.Padding = UDim.new(0, 8)
+  list.VerticalAlignment = Enum.VerticalAlignment.Center
+  list.Padding = UDim.new(0, Spec.DIALOG_ACTIONS_GAP)
   list.Parent = actions
   -- Largura do botao do rodape: so icone fica quadrado e pequeno
   -- (36); com texto fica como hoje (110). O total decide o
@@ -397,17 +399,17 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   local function dialogButtonWidth(buttonConfig)
     local iconOnly = type(buttonConfig.Icon) == "string" and buttonConfig.Icon ~= ""
       and (type(buttonConfig.Title) ~= "string" or buttonConfig.Title == "")
-    return iconOnly and 36 or 110
+    return iconOnly and Spec.DIALOG_BUTTON_ICON_W or Spec.DIALOG_BUTTON_W
   end
   local function totalButtonsWidth(list)
     local total = 0
     for index, item in ipairs(list) do
-      total += dialogButtonWidth(item) + (index > 1 and 8 or 0)
+      total += dialogButtonWidth(item) + (index > 1 and Spec.DIALOG_ACTIONS_GAP or 0)
     end
     return total
   end
   if #buttons == 0 then buttons = { { Title = "OK" } } end
-  if totalButtonsWidth(buttons) <= width-24 then list.HorizontalAlignment = Enum.HorizontalAlignment.Right end
+  if totalButtonsWidth(buttons) <= width - 2 * Spec.INSET then list.HorizontalAlignment = Enum.HorizontalAlignment.Right end
   local count = 0
   local totalWidth = 0
   function dialog:SetText(text)
@@ -420,7 +422,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   if config.TitleColor then dialog:SetTextColor(config.TitleColor, "Title") end
   if config.ContentColor then dialog:SetTextColor(config.ContentColor, "Content") end
   function dialog:AddButton(buttonConfig)
-    if destroyed then return nil end
+    if destroyed or type(buttonConfig) ~= "table" then return nil end
     count += 1
     -- Icon (opcional): nome de asset registrado. So icone fica
     -- quadrado e pequeno; icone + texto fica com o icone ao lado do
@@ -428,8 +430,8 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     local hasIcon = type(buttonConfig.Icon) == "string" and buttonConfig.Icon ~= ""
     local hasText = type(buttonConfig.Title) == "string" and buttonConfig.Title ~= ""
     local iconOnly = hasIcon and not hasText
-    local buttonWidth = iconOnly and 36 or 110
-    totalWidth += buttonWidth + (count > 1 and 8 or 0)
+    local buttonWidth = iconOnly and Spec.DIALOG_BUTTON_ICON_W or Spec.DIALOG_BUTTON_W
+    totalWidth += buttonWidth + (count > 1 and Spec.DIALOG_ACTIONS_GAP or 0)
     local button = Instance.new("TextButton")
     button.Name = "Button"
     local style = buttonConfig.Style or (count == 1 and "primary" or "secondary")
@@ -441,8 +443,8 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     button.TextColor3 = buttonConfig.TextColor or config.TextColor or theme.Text
     button.TextTruncate = Enum.TextTruncate.AtEnd
     button.Font = Enum.Font.GothamMedium
-    button.TextSize = 13
-    button.Size = UDim2.fromOffset(buttonWidth, 32)
+    button.TextSize = Spec.TEXT.control
+    button.Size = UDim2.fromOffset(buttonWidth, Spec.DIALOG_BUTTON_H)
     local radius = Instance.new("UICorner")
     radius.CornerRadius = UDim.new(0, theme.RadiusTable.Control)
     radius.Parent = button
@@ -451,26 +453,26 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
       local holder = Instance.new("Frame")
       holder.Name = "Icon"
       holder.BackgroundTransparency = 1
-      holder.Size = UDim2.fromOffset(18, 18)
+      holder.Size = UDim2.fromOffset(Spec.ICON, Spec.ICON)
       if iconOnly then
         holder.AnchorPoint = Vector2.new(0.5, 0.5)
         holder.Position = UDim2.fromScale(0.5, 0.5)
       else
         holder.AnchorPoint = Vector2.new(0, 0.5)
-        holder.Position = UDim2.new(0, 10, 0.5, 0)
+        holder.Position = UDim2.new(0, Spec.DIALOG_BUTTON_ICON_X, 0.5, 0)
       end
       holder.Parent = button
       Assets.createIcon(holder, buttonConfig.Icon)
       if not iconOnly then
         local textPadding = Instance.new("UIPadding")
-        textPadding.PaddingLeft = UDim.new(0, 32)
+        textPadding.PaddingLeft = UDim.new(0, Spec.DIALOG_BUTTON_ICON_X + Spec.ICON_SM + Spec.CARD_GAP)
         textPadding.Parent = button
       end
     end
     button.Parent = actions
     if buttonConfig.TextColor then Spec.setTextColor(button, buttonConfig.TextColor) end
     if count == 1 and (previous or input.GamepadEnabled) then service.SelectedObject = button end
-    if totalWidth > width-24 then list.HorizontalAlignment = Enum.HorizontalAlignment.Left end
+    if totalWidth > width - 2 * Spec.INSET then list.HorizontalAlignment = Enum.HorizontalAlignment.Left end
     lifetime:connect(button.Activated, function()
       if activeDialog ~= dialog or destroyed then return end
       if buttonConfig.Validate and not buttonConfig.Validate() then return end
@@ -486,6 +488,37 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     end)
   end
   return dialog
+end
+
+-- Confirm Box (6.13): um Dialog com Cancelar + Confirmar. Cancelar (ou
+-- fechar pelo fundo / Escape) so fecha o modal e preserva a interface e
+-- seu estado; Confirmar fecha o modal e roda OnConfirm. Devolve o dialog.
+function Overlay.confirm(lifetime, config, owner, font, animations)
+  config = config or {}
+  local onConfirm = config.OnConfirm
+  local onCancel = config.OnCancel
+  return Overlay.dialog(lifetime, {
+    Title = config.Title or "Confirmar",
+    Content = config.Content or "",
+    Width = config.Width,
+    Height = config.Height,
+    Buttons = {
+      {
+        Title = config.CancelTitle or "Cancelar",
+        Style = "secondary",
+        Callback = function()
+          if type(onCancel) == "function" then pcall(onCancel) end
+        end,
+      },
+      {
+        Title = config.ConfirmTitle or "Confirmar",
+        Style = config.ConfirmStyle or "danger",
+        Callback = function()
+          if type(onConfirm) == "function" then pcall(onConfirm) end
+        end,
+      },
+    },
+  }, owner, font, animations)
 end
 
 function Overlay.busy() return activeDialog ~= nil end

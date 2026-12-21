@@ -92,10 +92,6 @@ function Env.globalEnv()
   return nil
 end
 
-function Env.has(name)
-  return rawGet(name) ~= nil
-end
-
 -- Gui pai da UI: gethui() quando existe, senao CoreGui, senao PlayerGui.
 function Env.parentGui()
   local gethui = rawGet("gethui")
@@ -151,31 +147,12 @@ function Env.readFile(path)
   return nil
 end
 
-function Env.isFile(path)
-  local isfile = rawGet("isfile")
-  if type(isfile) ~= "function" then
-    return false
-  end
-  local ok, result = pcall(isfile, path)
-  return ok and result == true
-end
-
 function Env.makeFolder(path)
   local makefolder = rawGet("makefolder")
   if type(makefolder) ~= "function" then
     return false
   end
   return pcall(makefolder, path)
-end
-
--- Blur (acrylic): true quando o executor/Roblox expoe UIBlur.
-function Env.supportsBlur()
-  local ok = pcall(function()
-    local blur = Instance.new("UIBlur")
-    blur:Destroy()
-    return true
-  end)
-  return ok == true
 end
 
 return Env

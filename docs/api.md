@@ -5,7 +5,7 @@
 ## Library (`ExodusUi`)
 
 ```lua
-ExodusUi.Version                  -- "1.2.0"
+ExodusUi.Version                  -- "1.3.0"
 ExodusUi.Options                  -- { [Id] = elementHandle }
 
 ExodusUi:CreateWindow(config)     -- -> Window
@@ -17,9 +17,13 @@ ExodusUi:SetAsset(name, image, opts)      -- troca asset já registrado
 ExodusUi:GetAsset(name)           -- -> { Image, Recolorable }
 ExodusUi:SetLogo(image)           -- logo default de janelas novas
 ExodusUi:SetFont(font)            -- fonte default de janelas novas
-ExodusUi:Notify({ Title, Content, Duration = 5, Icon, Animations = true, Channel = "corner" })
-ExodusUi:SaveConfig(name)         -- salva Options em <Folder>/<name>.json
-ExodusUi:LoadConfig(name)         -- carrega e aplica; sem arquivo, não faz nada
+ExodusUi:Notify({ Title, Content, Duration = 5, Icon, Animations = true, Channel = "corner" }) -- -> Notification
+ExodusUi:SaveConfig(name)         -- salva Options em <Folder>/<name>.json -> true/false
+ExodusUi:LoadConfig(name)         -- carrega e aplica; sem arquivo, não faz nada -> nº de opções aplicadas
+ExodusUi:GetCatalog()             -- -> cópia do catálogo de assets (149 entradas)
+ExodusUi:GetThemes()              -- -> nomes dos temas registrados, ordenados
+ExodusUi:GetOption(id)            -- -> handle de Options, ou nil
+ExodusUi:GetWindows()             -- -> cópia da lista de janelas abertas
 ExodusUi:SetConfigFolder(folder)  -- default "ExodusUi"
 ExodusUi:Destroy()                -- fecha tudo, desconecta tudo, limpa Options
 ```
@@ -42,8 +46,10 @@ ExodusUi:CreateWindow({
     Acrylic = true,               -- blur atrás (desliga se o executor não suporta)
     MinimizeKey = Enum.KeyCode.LeftControl,
     Folder = "ExodusUi",          -- pasta de config desta janela
+    OnRestart = nil,              -- função chamada no Reiniciar; recebe a Window
+    Resizable = true,             -- grip de resize no canto inferior direito
     Visible = false,               -- inicia mostrando apenas o lançador
-    LauncherShape = "circle",      -- "circle" (48x48), "square" (48x48) ou "pill" (72x48)
+    LauncherShape = "square",      -- "square" (48x48), "circle" (48x48) ou "pill" (72x48)
     LauncherContent = "logo",      -- "logo" (logo do hub) ou "letter" (1ª letra do título)
     TextColor = nil,               -- Color3 opcional para os textos da janela
     TitleColor = nil,
@@ -61,9 +67,17 @@ Window:SetFont(font)
 Window:SetTextColor(color, role)
 Window:AddMini(id, config)      -- -> Mini
 Window:Dialog({ Title, Content, Buttons = { { Title, Callback } } }) -- -> Dialog
+Window:AddInfoTab(config)       -- -> Tab (página padrão Info; veja abaixo)
+Window:AddConfigTab(config)     -- -> Tab (página padrão Config; veja abaixo)
+Window:GetTab(title)            -- -> Tab pelo título ou Header, ou nil
+Window:GetTabs()                -- -> cópia das abas da janela
+Window:IsMinimized()            -- -> true quando a janela está minimizada
+Window:SetTitle(t) / Window:SetSubTitle(t)  -- título e subtítulo em runtime
+Window:SetSize(size)            -- redimensiona (UDim2); o fit recalcula a escala
 Window:Show() / Window:Hide() / Window:Toggle()
 Window:Close()                    -- encerra com transição
-Window:Destroy()                  -- encerra e libera recursos imediatamente
+Window:Restart()                  -- Reiniciar: destrói e chama OnRestart, se houver
+Window:Destroy()                  -- sai com fade e depois desmonta (não é imediato)
 ```
 
 ### FooterButtons
@@ -76,14 +90,40 @@ Window:AddFooterButton({
     Callback = function() Window:Destroy() end,
 })
 Window:AddFooterButton({
-    Id = "reload", Title = "Reload", Icon = "exodus.settings",
-    Callback = function() print("reload do jogo") end,
+    Id = "recarregar", Title = "Recarregar", Icon = "exodus.settings",
+    Callback = function() print("recarregar o jogo") end,
 })
 ```
 
 Apenas `minimize` possui callback padrão. Outros botões precisam de um `Callback`.
 
+O botão nativo `reload` (Reiniciar, no rodapé) já existe e não pode ser criado de novo com `AddFooterButton` — Id duplicado retorna `nil`. Reiniciar destrói a UI e chama `OnRestart` (o script/hub inteiro, não só a interface); sem `OnRestart`, só destrói.
+
 Os handles de FooterButton oferecem `SetTitle(t)`, `SetIcon(icon)`, `SetVisible(b)`, `SetEnabled(b)` e `Destroy()`.
+
+### Páginas padrão (Info e Config)
+
+`AddInfoTab` e `AddConfigTab` criam as abas prontas — sem configurar cada detalhe. As duas aceitam `Extra(tab)` para adicionar seções, e usam os mesmos componentes de sempre por dentro.
+
+```lua
+local Info = Window:AddInfoTab({
+    Name = "MeuHub", Version = "1.0.0",
+    About = "Hub de scripts para Roblox.",
+    Extra = function(tab) tab:AddSection("Links"):AddButton({ Title = "Discord", Callback = function() end }) end,
+})
+Info:SetInfoVersion("1.1.0")     -- atualiza o Display de versão em tempo real
+Info:SetInfoAbout("Novo texto.") -- idem para o texto
+Info:SetInfoName("OutroNome")
+
+local Config = Window:AddConfigTab({
+    FileName = "preferences",     -- default "default"
+    IdPrefix = "Config",          -- prefixo do colorpicker de texto ("Config.TextColor")
+    OnSave = function(ok) print("salvou:", ok) end,
+    OnLoad = function(count) print("carregadas:", count) end,
+})
+```
+
+`AddInfoTab` cria a aba "Info" (ícone `exodus.information`, atalho na topbar) com a seção "Sobre": Display "UI" (nome), Display "Versão" e Paragraph com o texto. Defaults: nome `"ExodusUi"`, versão `ExodusUi.Version`. `AddConfigTab` cria a aba "Config" (ícone `exodus.settings`, atalho na topbar) com salvar/carregar (usa `SaveConfig`/`LoadConfig` com o `FileName`) e uma seção "Aparência" com a cor dos textos. `SaveButton = false`, `LoadButton = false` ou `Appearance = false` desliga cada padrão. O `FileName` e o `IdPrefix` são da página — crie duas páginas Config com `IdPrefix` diferente para não repetir o Id do colorpicker.
 
 ### Instância e estado
 
@@ -141,7 +181,7 @@ O chevron alterna os filhos sem alterar o valor do pai. Eles começam recolhidos
 
 ## Elementos
 
-Todo handle tem: `Value`, `GetValue()`, `SetValue(v)`, `OnChanged(fn)`, `SetTitle(t)`, `SetVisible(b)`, `SetEnabled(b)`, `Destroy()`. `Callback` na criação e `OnChanged` depois recebem o valor normalizado quando ele muda. Em `Keybind`, `Callback` recebe o estado booleano de ativação; `OnChanged` recebe a tecla. Valores numéricos são limitados e ajustados ao passo antes de entrar em `Options`. Destruir um container remove seus elementos de `Options`.
+Todo handle tem: `Value`, `GetValue()`, `SetValue(v)`, `OnChanged(fn)`, `SetTitle(t)`, `SetDescription(t)`, `SetVisible(b)`, `SetEnabled(b)`, `Destroy()`. `SetDescription(t)` troca a descrição (só funciona quando o componente foi criado com `Description`). `Callback` na criação e `OnChanged` depois recebem o valor normalizado quando ele muda. Em `Keybind`, `Callback` recebe o estado booleano de ativação; `OnChanged` recebe a tecla. Valores numéricos são limitados e ajustados ao passo antes de entrar em `Options`. Destruir um container remove seus elementos de `Options`.
 
 ```lua
 -- Com estado (Id obrigatório, entram em ExodusUi.Options)
@@ -152,7 +192,7 @@ Section:AddSlider(id,    { Title, Default = 0, Min = 0, Max = 100, Step = 1, Suf
 Section:AddInput(id,     { Title, Default = "", Placeholder = "", Callback })
 Section:AddNumber(id,    { Title, Default = 0, Min, Max, Step = 1, Callback })
 Section:AddDropdown(id,  { Title, Values = {}, Default, Multi = false, Callback })
-Section:AddSegmented(id, { Title, Values = { "Hold", "Toggle", "Auto" }, Default, Callback })
+Section:AddSegmented(id, { Title, Values = { "Hold", "Toggle", "Auto" }, Labels = { Hold = "Segurar" }, Colors = { Hold = Color3.fromRGB(0, 170, 255) }, Default, Callback })
 Section:AddRateSelector(id, { Title, Modes = {
     { Value = "CPS", Option = "RatePerSecond" },
     { Value = "MS", Option = "RateInterval" },
@@ -179,7 +219,7 @@ Os controles com estado aceitam `Locked = true`, `SetLocked(bool)` e `IsLocked()
 
 O dropdown fecha por clique fora da lista ou por Escape, igual ao modal de cor.
 
-`AddSegmented` aceita duas, três ou mais opções. `AddRateSelector` associa cada modo editável ao ID de um valor numérico em `Options`. Use `ReadOnly` em modos sem valor editável. Os nomes dos modos são livres.
+`AddSegmented` aceita duas, três ou mais opções. `Labels` renomeia os botões sem mudar os valores; `Colors` pinta cada botão. `AddRateSelector` associa cada modo editável ao ID de um valor numérico em `Options`. Use `ReadOnly` em modos sem valor editável. Os nomes dos modos são livres.
 
 Config salva valores simples, seleções múltiplas, cores (`Color3`) e teclas (`Enum.KeyCode`). Sem suporte a arquivos, `SaveConfig` retorna `false` e `LoadConfig` retorna `0`.
 
@@ -194,7 +234,7 @@ Extras por tipo: `Dropdown:SetValues(values)`; `Keybind:GetState()`; `Colorpicke
 ```lua
 Window:AddMini(id, {
     Title, Icon,
-    Shape = "circle",             -- "circle", "square", "pill" ou "panel"
+    Shape = "square",             -- "square", "circle", "pill" ou "panel"
     Size = 48, Scale = 1,         -- Scale de 0.5 a 2
     Width = nil, Height = nil, Position = nil,
     CornerRadius = nil,           -- raio do canto em px; sem ele, a forma decide
@@ -211,6 +251,7 @@ Window:AddMini(id, {
 Mini:Show() / Mini:Hide() / Mini:Toggle()
 Mini:SetPosition(udim2) / Mini:SetSize(n) / Mini:SetDimensions(w, h)
 Mini:SetScale(n) / Mini:SetSquare(b) / Mini:SetTransparency(n)
+Mini:SetShape(shape) / Mini:GetShape() -- "square" | "circle" | "pill" | "panel"
 Mini:SetCornerRadius(n) / Mini:SetInvisible(b) / Mini:IsInvisible()
 Mini:SetColor(color, state) / Mini:SetTextColor(color, role)
 Mini:SetText(t) / Mini:SetEnabled(b) / Mini:IsEnabled()
@@ -221,7 +262,7 @@ Mini:AddSettings(container, prefix)
 
 A mini começa oculta. Use `Show()`, `Toggle()` ou um toggle ligado por `VisibleWhen`. Arraste o botão compacto ou o cabeçalho do painel com mouse ou toque. `Bind` sincroniza o valor com uma opção existente. `States` percorre os estados declarados. Com `Action = true`, o botão chama `Callback` e pode avisar o script ao pressionar e soltar através de `OnPress` e `OnRelease`.
 
-Forma totalmente configurável: `Shape` escolhe o formato (`"pill"` é só uma das opções — retângulo bem arredondado), `Width`/`Height` mudam altura e largura, `CornerRadius` muda o quão arredondado é o canto (em px; sem ele, a forma decide: `"circle"` e `"pill"` são redondos, `"square"` usa 5px, `"panel"` usa o raio do painel). `SetCornerRadius(nil)` volta a deixar a forma decidir. `Invisible = true` some com a mini visualmente (fundo, texto, ícone e contorno) mas a hitbox continua — dá pra clicar e arrastar. `Locked = true` trava a mini no lugar: dá pra usar normalmente, só não dá pra mover enquanto o lock está ativo.
+Forma totalmente configurável: `Shape` escolhe o formato (`"pill"` é só uma das opções — retângulo bem arredondado), `Width`/`Height` mudam altura e largura, `CornerRadius` muda o quão arredondado é o canto (em px; sem ele, a forma decide: `"circle"` e `"pill"` são redondos, `"square"` usa 12px, `"panel"` usa o raio do painel). `SetCornerRadius(nil)` volta a deixar a forma decidir. `Invisible = true` some com a mini visualmente (fundo, texto, ícone e contorno) mas a hitbox continua — dá pra clicar e arrastar. `Locked = true` trava a mini no lugar: dá pra usar normalmente, só não dá pra mover enquanto o lock está ativo.
 
 `Config = true` faz a mini já vir com a config padrão: tamanho (`Scale`, `Width`, `Height`), cor, transparência, invisível, forma (`Square`, `CornerRadius`) e trava (`Locked`) — os controles vão para um grupo na primeira aba (se ainda não há aba, vão para a primeira criada). `Config = container` põe a config no container indicado. `AddSettings` insere os mesmos ajustes na seção ou grupo indicado. As opções ficam em `Options` sob o prefixo indicado, para salvamento e carregamento com as outras preferências.
 
@@ -232,8 +273,8 @@ O lançador (botão flutuante de reabrir) fica SEMPRE visível: com o hub aberto
 ## Dialog / Notify
 
 ```lua
-ExodusUi:Notify({ Title, Content, Duration = 5, Icon, Animations = true, Channel = "corner" })
-Window:Dialog({ Title, Content, Buttons = { { Title, Callback } } })
+ExodusUi:Notify({ Title, Content, Duration = 5, Icon, Animations = true, Channel = "corner" }) -- -> Notification
+Window:Dialog({ Title, Content, Buttons = { { Title, Callback } } }) -- -> Dialog
 Dialog:Close()
 Notification.Close()              -- handle retornado por Notify
 ```
@@ -261,6 +302,6 @@ O tema padrão é `Exodus`. Chaves desconhecidas e valores de tipo incompatível
 
 Fontes aceitas: `Enum.Font`, `Font` e nomes `"Gotham"`, `"BuilderSans"`, `"Montserrat"` ou `"SourceSans"`. `CreateWindow({ Font })` define a fonte da janela, `Window:SetFont(font)` aplica a seus textos e controles, e `ExodusUi:SetFont(font)` define o padrão para janelas novas.
 
-Marque apenas imagens brancas com `Recolorable = true` para receber `AccentLight`. Imagens coloridas usam `false` por padrão. Ícones monocromáticos embutidos usam `Icon`, inclusive os vetores. `exodus.emblem` é o fantasma monocromático padrão. `exodus.logo` usa o PNG colorido quando disponível e o desenho vetorial como alternativa. `Icon` aceita nomes registrados e URLs `rbxassetid://...`.
+Marque apenas imagens brancas com `Recolorable = true` para receber `AccentLight`. Imagens coloridas usam `false` por padrão. Ícones monocromáticos embutidos usam `Icon`, inclusive os vetores. `exodus.emblem` é o fantasma monocromático padrão (logo da janela e do launcher). `exodus.logo` é o PNG colorido embutido, usado só quando o executor permite escrever o arquivo; sem acesso a arquivo, o lugar da logo mostra o placeholder de vetor (veja o fallback em `docs/assets.md`). `Icon` aceita nomes registrados e URLs `rbxassetid://...`.
 
-Assets embutidos: `exodus.emblem`, `exodus.document`, `exodus.lock`, `exodus.adjust`, `exodus.globe`, `exodus.logo`, `exodus.close`, `exodus.check`, `exodus.information`, `exodus.home`, `exodus.settings`, `exodus.chevron`, `exodus.minimize`.
+Assets embutidos: `exodus.emblem`, `exodus.document`, `exodus.lock`, `exodus.adjust`, `exodus.globe`, `exodus.logo`, `exodus.close`, `exodus.check`, `exodus.information`, `exodus.home`, `exodus.settings`, `exodus.chevron`, `exodus.minimize`, `exodus.restart`. Catálogo opcional de 149 ícones, logo e fallback: `docs/assets.md`.

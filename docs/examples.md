@@ -34,6 +34,10 @@ ExodusUi.Options.Enabled:OnChanged(function(value)
     print("Habilitado:", value)
 end)
 ExodusUi.Options.Enabled:SetValue(false)
+
+-- Mesma coisa por acesso: GetOption devolve o handle, GetWindows as janelas.
+local toggle = ExodusUi:GetOption("Enabled")
+local windows = ExodusUi:GetWindows()
 ```
 
 Os controles numéricos armazenam o valor limitado ao intervalo e ajustado ao passo. `OnChanged` recebe o valor normalizado quando ele muda; `Input` confirma o texto ao perder o foco.
@@ -96,10 +100,10 @@ Window:AddFooterButton({
     Callback = function() Window:Destroy() end,
 })
 Window:AddFooterButton({
-    Id = "reload", Title = "Recarregar", Icon = "exodus.settings",
+    Id = "recarregar", Title = "Recarregar", Icon = "exodus.settings",
     Callback = function() print("Callback do script") end,
 })
--- Window:RemoveFooterButton("reload")
+-- Window:RemoveFooterButton("recarregar")
 ```
 
 ## Mini UI e reabrir o menu
@@ -140,6 +144,29 @@ local count = ExodusUi:LoadConfig("preferences")
 ```
 
 A config reúne os valores de `Options`, incluindo cores e teclas. O ambiente precisa oferecer suporte a arquivos.
+
+## Páginas padrão (Info e Config)
+
+```lua
+local Info = Window:AddInfoTab({
+    Name = "MeuHub", Version = "1.0.0",
+    About = "Hub de scripts para Roblox.",
+})
+-- Info:SetInfoVersion("1.1.0")
+
+local Config = Window:AddConfigTab({
+    FileName = "preferences",
+    OnSave = function(ok) print("salvou:", ok) end,
+    OnLoad = function(count) print("carregadas:", count) end,
+    Extra = function(tab)
+        tab:AddSection("Links"):AddButton({ Title = "Discord", Callback = function() end })
+    end,
+})
+-- Window:GetTab("Info") -- acha a aba pelo título ou pelo Header
+-- Window:GetTabs()      -- todas as abas
+```
+
+`AddInfoTab` já traz nome, versão e texto; `AddConfigTab` já traz salvar/carregar e a cor dos textos. `Extra(tab)` adiciona seções, e `SaveButton = false`, `LoadButton = false` ou `Appearance = false` desliga cada padrão da Config.
 
 ## Notify e Dialog
 

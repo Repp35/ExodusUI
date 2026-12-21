@@ -3,9 +3,35 @@
 -- Elemento com estado tem Id unico e entra em ExodusUi.Options[Id].
 -- Id duplicado da warn e ignora a criacao (nunca quebra a janela).
 
+local Env = require(script.Parent.Parent.core.env)
+local Config = require(script.Parent.Parent.core.config)
+
 local State = {}
 
 local options = {}
+
+-- Restauração pós-Reiniciar (seção 9): o Restart salva os Options no
+-- ambiente global (ExodusUiSavedOptions); a instância nova restaura
+-- cada Id uma só vez, quando o componente é registrado. O lookup do
+-- ambiente global acontece uma vez (e é cacheado); sem ambiente
+-- gravável, não há nada para restaurar. Um valor inválido não quebra
+-- o registro: o pcall engole e o componente nasce com o Default.
+local pendingRestore
+local function restoreValue(id, handle)
+  if pendingRestore == nil then
+    pendingRestore = false
+    local ok, env = pcall(Env.globalEnv)
+    if ok and type(env) == "table" then
+      local saved = env.ExodusUiSavedOptions
+      if type(saved) == "table" then pendingRestore = saved end
+    end
+  end
+  if type(pendingRestore) ~= "table" then return end
+  local saved = pendingRestore[id]
+  if saved == nil then return end
+  pendingRestore[id] = nil
+  pcall(Config.apply, { [id] = handle }, { [id] = saved })
+end
 
 function State.register(id, handle)
   if type(id) ~= "string" or id == "" then
@@ -17,6 +43,7 @@ function State.register(id, handle)
     return false
   end
   options[id] = handle
+  restoreValue(id, handle)
   return true
 end
 
@@ -57,36 +84,6 @@ function State.snapStep(value, step, min)
   end
   local base = min or 0
   return base + math.floor((value - base) / step + 0.5) * step
-end
-
--- Modo de input atual ("pointer" | "touch" | "gamepad"), da base.
-function State.inputMode()
-  local ok, uis = pcall(function()
-    return game:GetService("UserInputService")
-  end)
-  if not ok or not uis then
-    return "pointer"
-  end
-  local okPreferred, preferred = pcall(function()
-    return uis.PreferredInput
-  end)
-  local name = okPreferred and preferred and preferred.Name
-  if name == "Touch" then
-    return "touch"
-  end
-  if name == "Gamepad" or name == "MicroGamepad" then
-    return "gamepad"
-  end
-  if name == "KeyboardAndMouse" then
-    return "pointer"
-  end
-  if uis.KeyboardEnabled or uis.MouseEnabled then
-    return "pointer"
-  end
-  if uis.GamepadEnabled then
-    return "gamepad"
-  end
-  return uis.TouchEnabled and "touch" or "pointer"
 end
 
 function State.isBlocked()

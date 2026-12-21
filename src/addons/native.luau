@@ -4,6 +4,7 @@
 -- (require do addon). Nada aqui e carregado pelo init.luau.
 
 local Theme = require(script.Parent.Parent.theme.theme)
+local Spec = require(script.Parent.Parent.foundation.spec)
 
 local Native = {}
 
@@ -19,11 +20,11 @@ function Native.createAbilityButton(parent, config)
   button.Text = config.Title or "Ability"
   button.TextColor3 = theme.Text
   button.Font = Enum.Font.GothamMedium
-  button.TextSize = 12
-  button.Size = UDim2.new(1, 0, 0, 32)
+  button.TextSize = Spec.TEXT.body
+  button.Size = UDim2.new(1, 0, 0, Spec.NATIVE_BUTTON_H)
   button.Parent = parent
   local corner = Instance.new("UICorner")
-  corner.CornerRadius = UDim.new(0, theme.RadiusTable.Control or 8)
+  corner.CornerRadius = UDim.new(0, theme.RadiusTable.Control or Spec.RADIUS.control)
   corner.Parent = button
   local stateLabel = Instance.new("TextLabel")
   stateLabel.Name = "State"
@@ -31,10 +32,10 @@ function Native.createAbilityButton(parent, config)
   stateLabel.Text = ""
   stateLabel.TextColor3 = theme.Text
   stateLabel.Font = Enum.Font.GothamBold
-  stateLabel.TextSize = 12
+  stateLabel.TextSize = Spec.TEXT.body
   stateLabel.AnchorPoint = Vector2.new(1, 0.5)
-  stateLabel.Position = UDim2.new(1, -10, 0.5, 0)
-  stateLabel.Size = UDim2.fromOffset(40, 20)
+  stateLabel.Position = UDim2.new(1, -Spec.NATIVE_STATE_X, 0.5, 0)
+  stateLabel.Size = UDim2.fromOffset(Spec.NATIVE_STATE_W, Spec.NATIVE_STATE_H)
   stateLabel.TextXAlignment = Enum.TextXAlignment.Right
   stateLabel.Parent = button
   local ability = {}

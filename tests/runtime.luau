@@ -44,7 +44,12 @@ UDim2 = { new = function(xs,xo,ys,yo)
 end }
 function UDim2.fromOffset(x,y) return UDim2.new(0,x,0,y) end
 function UDim2.fromScale(x,y) return UDim2.new(x,0,y,0) end
-Vector2 = {new=function(x,y) return {X=x,Y=y} end}
+-- Aritmética de Vector2 (o arrastar da title bar faz input.Position -
+-- dragStart; sem ela o mock erra ao testar o drag).
+local vector2mt = {}
+vector2mt.__sub = function(a, b) return Vector2.new(a.X - b.X, a.Y - b.Y) end
+vector2mt.__add = function(a, b) return Vector2.new(a.X + b.X, a.Y + b.Y) end
+Vector2 = {new=function(x,y) return setmetatable({X=x,Y=y}, vector2mt) end}
 ColorSequence = {new=function(...) return {...} end}
 TweenInfo = {new=function(...) return {...} end}
 Font = {new=function(family,weight) return {_type="Font",Family=family,Weight=weight} end,fromEnum=function() return {Family="Gotham"} end}
@@ -173,7 +178,7 @@ local deferTweens = false
 local pendingTweens = {}
 local services={CoreGui=root,UserInputService=input,GuiService={},Players={LocalPlayer=nil},
   TweenService={Create=function(_,object,_,properties)
-    local tween={Completed=signal()}
+    local tween={Completed=signal(), _object=object, _properties=properties}
     function tween:Cancel() pendingTweens[self] = nil end
     function tween:Destroy() end
     function tween:Finish()
@@ -182,6 +187,20 @@ local services={CoreGui=root,UserInputService=input,GuiService={},Players={Local
       self.Completed:Fire()
     end
     function tween:Play()
+      -- No Roblox, um tween novo no mesmo objeto+propriedade cancela o
+      -- antigo (o ultimo criado vence). Sem isso, o mock aplica os
+      -- tweens adiados em ordem de hash e um tween de entrada velho
+      -- pode sobrescrever o fade de saida (o launcher terminava em
+      -- 0.5 em vez de 1). O Completed do tween cancelado nao dispara.
+      for other in pairs(table.clone(pendingTweens)) do
+        if other ~= self and other._object == object then
+          local overlap = false
+          for key in pairs(properties) do
+            if other._properties[key] ~= nil then overlap = true break end
+          end
+          if overlap then other:Cancel() end
+        end
+      end
       if deferTweens then pendingTweens[self] = true else self:Finish() end
     end
     return tween
@@ -383,6 +402,13 @@ local function find(parent,name,text)
   end
   error("Missing "..name.." "..tostring(text))
 end
+-- Como find, mas devolve nil em vez de erro (para afirmar ausencia).
+local function findOpt(parent,name,text)
+  for _,obj in ipairs(parent:GetDescendants()) do
+    if obj.Name == name and (not text or obj.Text == text) then return obj end
+  end
+  return nil
+end
 local function click(obj) obj.Activated:Fire() end
 -- Botao do dialog pelo icone (os 4 botoes do "Preferencias de teste"
 -- sao so icone, sem texto).
@@ -411,6 +437,33 @@ end
 -- _headers nao seta mais Position a mao (o layout manda).
 local infoBtn = find(win.Instance, "Info")
 assert(infoBtn.Position.X.Scale == 0, "header shortcut position comes from the layout")
+-- 6.12: a aba Info e o atalho da topbar usam o mesmo asset de Info.
+local function buttonIconAsset(button)
+  for _, desc in ipairs(button:GetDescendants()) do
+    local asset = desc:GetAttribute("ExodusVector")
+    if asset then return asset end
+  end
+  return nil
+end
+local infoTab = nil
+for _, tab in ipairs(win._tabs) do if tab.Title == "Info" then infoTab = tab break end end
+assert(infoTab, "info tab exists")
+assert(buttonIconAsset(infoTab.NavButton) == "exodus.information", "info tab uses the info asset")
+assert(buttonIconAsset(infoBtn) == "exodus.information", "info shortcut uses the info asset")
+-- Fechar e nativo da topbar; Reiniciar e nativo do rodape (com icone
+-- + nome) — na topbar so o icone nao deixava claro que e para reiniciar.
+assert(find(win.Instance, "Close"), "topbar has a close button")
+assert(not findOpt(win.Instance, "Restart"), "topbar has no restart button")
+local restartBtn = find(win.Instance, "FooterButton_reload")
+assert(restartBtn, "footer has a restart button")
+assert(restartBtn.Text == "Reiniciar", "footer restart button shows its name")
+-- O icone de Reiniciar e vetor (arco + seta), nao ImageLabel com
+-- imagem invalida: sem o "restart" na lista do ramo vetor do
+-- createIcon, o botao ficava vazio.
+assert(buttonIconAsset(restartBtn) == "exodus.restart", "restart button uses the restart vector icon")
+-- 6.11: o painel fica acima das minis independentes; o launcher, acima do painel.
+assert(win.Instance.ZIndex > 12, "panel above independent minis")
+assert(win.Gui:FindFirstChild("Launcher").ZIndex > win.Instance.ZIndex, "launcher above panel")
 -- Sidebar: a superficie nao tem contorno, os botoes de pagina tem.
 local rail = find(win.Instance, "NavSurface")
 assert(not rail:FindFirstChildOfClass("UIStroke"), "nav surface has no outline")
@@ -424,7 +477,7 @@ local heading = find(win.Instance,"Heading")
 local description = control("AutoFarm","Description")
 assert(heading.TextColor3.B > heading.TextColor3.R and heading.TextTransparency > 0)
 assert(description.TextColor3.B > description.TextColor3.R and description.TextTransparency > heading.TextTransparency)
-assert(opts.WalkSpeed.Value == 32 and #win._tabs == 4)
+assert(opts.WalkSpeed.Value == 32 and #win._tabs == 5) -- Teste, Universal, Config, Info, Minis
 assert(opts.InlineColor.Instance.Parent.Name == "InlineControls")
 click(control("InlineColor", "OpenColor"))
 click(find(find(root, "Dialog"), "Button", "Cancelar"))
@@ -548,19 +601,48 @@ click(find(mini,"ActionButton"))
 assert(opts.Enabled.Value and find(mini,"ActionButton").Text=="ON")
 click(find(win.Instance,"Button","Alternar pílula"))
 assert(find(root,"Mini_Pill").Visible)
+-- Aba Minis: todas as variantes nascem visíveis na tela.
+local demoMinis = { "MiniComum", "MiniQuadrada", "MiniCirculo", "MiniPilula", "MiniIcone",
+  "MiniTravada", "MiniTransparente", "MiniColorida", "MiniEstados", "MiniInvisivel", "MiniPainel" }
+for _, miniId in ipairs(demoMinis) do
+  local demoMini = find(root, "Mini_" .. miniId)
+  assert(demoMini and demoMini.Visible, "test-all shows the " .. miniId .. " mini")
+end
 local locked = opts.LockedFeature
 assert(locked:IsLocked() and find(locked.Instance, "Locked").Visible)
 local lockLayer = find(locked.Instance, "Locked")
 assert(lockLayer.BackgroundTransparency < 1 and find(lockLayer, "LockIcon"), "locked overlay covers the card with a lock")
--- Cinza escuro no bloqueio.
-assert(lockLayer.BackgroundColor3.R < 0.2 and lockLayer.BackgroundTransparency == 0.3, "locked overlay is dark grey")
--- O cadeado e um asset de imagem, nao um vetor desenhado.
+-- Cinza escuro no bloqueio (6.5): o selo era 0.3 e o titulo por baixo
+-- ficava ilegivel (contraste ~1.6:1 com o dim); com 0.5 o titulo passa
+-- a ~3.6:1 e o selo continua claramente visivel como camada escura.
+assert(lockLayer.BackgroundColor3.R < 0.2 and lockLayer.BackgroundTransparency == 0.5, "locked overlay is dark grey")
+-- O cadeado e um vetor desenhado (Frames, Lucide "lock"), nao um asset
+-- de imagem: o base64 foi removido e o lock virou vetor.
 local lockIcon = find(lockLayer, "LockIcon")
-assert(lockIcon:FindFirstChildOfClass("ImageLabel"), "lock is a real image asset")
+local lockVector = lockIcon:FindFirstChild("Icon")
+assert(lockVector and lockVector:IsA("Frame"), "lock is a vector icon (Frame)")
 -- Filhos de verdade trancam junto com o pai; o sempre-visivel nao.
 assert(opts.UnlockedChild:IsLocked() and find(opts.UnlockedChild.Instance, "Locked").Visible, "folded child locks with its parent")
 assert(not opts.SharedChild:IsLocked(), "always-visible child is not locked with the parent")
--- Filhos: sem margem gigante no fim; sempre-visivel igual ao dobrado.
+-- Experimento (Spec.CHILD_OUTLINE): o filho tem contorno proprio,
+-- igual a um componente solto — entao o selo de cadeado dele tambem
+-- desenha contorno (como o de um componente solto). O pai bloqueado
+-- mantem o contorno dele.
+assert(find(opts.UnlockedChild.Instance, "Locked"):FindFirstChildOfClass("UIStroke"), "locked child has its own outline (experiment)")
+assert(find(opts.LockedFeature.Instance, "Locked"):FindFirstChildOfClass("UIStroke"), "locked parent keeps its outline")
+-- Filhos: margem final igual a dos outros componentes (6.9, print 01)
+-- — o ultimo filho nao fica colado na borda de baixo do cartao do
+-- pai. A margem e o CARD_GAP (6), igual ao gap entre componentes.
+-- Regra (uma so): so o ULTIMO container do Branch leva PaddingBottom
+-- = CARD_GAP; os de cima levam 0. O gap entre dois containers e
+-- layout (6) + PaddingTop 1 do de baixo = 7px — o espaco visivel
+-- entre os contornos fica igual ao de entre dois componentes (4px),
+-- em vez dos 13px de antes (6 de margem + 6 de gap + 1). Vale nos
+-- dois sentidos: inline -> dobrado (AutoFarm) e dobrado ->
+-- sempre-visivel (locked).
+-- (Bloco `do`: os locais daqui nao contam para o limite de 200
+-- registradores do chunk.)
+do
 local function bodyPadding(body)
   for _, child in ipairs(body:GetChildren()) do
     if child.ClassName == "UIPadding" then return child end
@@ -571,20 +653,36 @@ local foldedBody = opts.UnlockedChild.Instance.Parent
 local inlineBody = opts.SharedChild.Instance.Parent
 local foldedPad = bodyPadding(foldedBody)
 local inlinePad = bodyPadding(inlineBody)
-assert(foldedPad and foldedPad.PaddingTop.Offset == 0 and foldedPad.PaddingBottom.Offset == 0, "folded children have no end margin")
-assert(inlinePad and inlinePad.PaddingTop.Offset == 0 and inlinePad.PaddingBottom.Offset == 0, "always-visible children have no end margin")
-assert(foldedPad.PaddingLeft.Offset == inlinePad.PaddingLeft.Offset and foldedPad.PaddingRight.Offset == inlinePad.PaddingRight.Offset, "children share the same indent")
+-- PaddingTop 1: o contorno (1px, desenhado fora do cartao) do primeiro
+-- filho precisa de 1px de margem, senao o CanvasGroup corta o pixel de
+-- cima do contorno.
+-- Locked: o dobrado (Children) NAO e o ultimo — o sempre-visivel vem
+-- depois — entao leva 0; o sempre-visivel (InlineChildren) e o ultimo
+-- e leva a margem final 6.
+assert(foldedPad and foldedPad.PaddingTop.Offset == 1 and foldedPad.PaddingBottom.Offset == 0, "folded children before always-visible ones have no end margin")
+assert(inlinePad and inlinePad.PaddingTop.Offset == 1 and inlinePad.PaddingBottom.Offset == 6, "last always-visible children keep the standard end margin")
 assert(opts.UnlockedChild.Instance.Size.Y.Offset == opts.SharedChild.Instance.Size.Y.Offset, "folded and always-visible children are the same height")
 -- Expandir e recolher usam a mesma duracao: a altura anima junto.
--- (O corpo dobrado do AutoFarm: Nested + Interval, 44 + 44 + gap 6.)
+-- (O corpo dobrado do AutoFarm: margem de cima 1 (pro contorno do
+-- primeiro filho nao ser cortado) + Nested + Interval, 44 + 44 + gap 6
+-- + margem final 6 = 101. A margem final entra na medida, senao o
+-- MaxSize cortava o padding e o ultimo filho voltava a ficar colado.)
 local autoBody = opts.Nested.Instance.Parent
 local expandConstraint = autoBody:FindFirstChildOfClass("UISizeConstraint")
 assert(expandConstraint and autoBody.ClipsDescendants, "folded children animate their height")
 opts.AutoFarm:SetExpanded(false)
 assert(expandConstraint.MaxSize.Y == 0, "collapsed children have zero height")
 opts.AutoFarm:SetExpanded(true)
-assert(expandConstraint.MaxSize.Y == 94, "expanded children size to their content")
+assert(expandConstraint.MaxSize.Y == 101, "expanded children size to their content")
+-- AutoFarm: o inline (InlineControls) nao e o ultimo — o dobrado vem
+-- depois — entao leva 0; o dobrado (Children) e o ultimo e leva 6.
+local autoInlineBody = find(opts.AutoFarm.Instance.Parent, "InlineControls")
+local autoInlinePad = autoInlineBody and bodyPadding(autoInlineBody)
+assert(autoInlinePad and autoInlinePad.PaddingTop.Offset == 1 and autoInlinePad.PaddingBottom.Offset == 0, "inline controls before folded ones have no end margin")
+local autoPad = bodyPadding(autoBody)
+assert(autoPad and autoPad.PaddingTop.Offset == 1 and autoPad.PaddingBottom.Offset == 6, "folded children last keep the standard end margin")
 assert(autoBody.Visible, "expanded children are visible")
+end
 assert(control("Amount", "Number").TextXAlignment == Enum.TextXAlignment.Center, "stepper value centred")
 assert(control("Status", "Value").AutomaticSize == Enum.AutomaticSize.X, "readout value is content-sized")
 local stars = find(opts.Rating.Instance, "Stars")
@@ -656,7 +754,8 @@ assert(manual.Position.X.Scale == 0)
 opts["Manual.Square"]:SetValue(true)
 opts["Manual.Scale"]:SetValue(150)
 opts["Manual.Transparency"]:SetValue(75)
-assert(manual:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 5)
+-- Raio da mini quadrada (6.1): era 5, agora 12 (mais arredondado).
+assert(manual:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 12)
 assert(manual.Size.X.Offset == 252 and action.BackgroundTransparency == 0.75)
 opts["Manual.Locked"]:SetValue(true)
 local position = manual.Position
@@ -728,8 +827,23 @@ click(win._tabs[2].NavButton)
 click(find(win.Instance,"Button","Restaurar valores"))
 local function finishTweens()
   while next(pendingTweens) do
-    for tween in pairs(table.clone(pendingTweens)) do
-      if pendingTweens[tween] then tween:Finish() end
+    local batch = table.clone(pendingTweens)
+    -- Fase 1: aplica o valor final de TODOS os tweens pendentes.
+    -- No Roblox os tweens rodam juntos e todos chegam ao fim; se um
+    -- Completed (ex.: o destroyNow do fade de saida) destruir o gui e
+    -- cancelar os outros, eles ja estao no valor final. Antes, o
+    -- primeiro a terminar cancelava o resto e o fade da mini (0.5)
+    -- nunca chegava a 1.
+    for tween in pairs(batch) do
+      if pendingTweens[tween] then
+        pendingTweens[tween] = nil
+        for key, value in pairs(tween._properties) do tween._object[key] = value end
+      end
+    end
+    -- Fase 2: dispara os Completed (podem criar novos tweens, que o
+    -- while pega na proxima volta).
+    for tween in pairs(batch) do
+      tween.Completed:Fire()
     end
   end
 end
@@ -767,13 +881,25 @@ finishTweens()
 assert(entering._destroyed, "exit destroys after the fade")
 assert(enteringLauncher.GroupTransparency == 1, "exit fades the mini out with the window")
 deferTweens = false
-click(find(win.Instance,"FooterButton_reload"))
+-- Fechar e nativo da topbar e Reiniciar do rodape, com Confirm Box.
+-- Cancelar preserva a janela e o estado; confirmar reinicia/fecha.
+local parentGui = win.Gui.Parent
+click(find(win.Instance, "FooterButton_reload"))
+local confirmBox = find(parentGui, "Dialog")
+assert(confirmBox and confirmBox.Visible, "restart opens a confirm box")
+click(find(confirmBox, "Button", "Cancelar"))
+assert(not win._destroyed and win.Instance.Visible, "cancel keeps the window and its state")
+click(find(win.Instance, "FooterButton_reload"))
+confirmBox = find(parentGui, "Dialog")
+click(find(confirmBox, "Button", "Reiniciar"))
 local newUi = instances[#instances]
 assert(newUi and newUi ~= demoUi, "reload loads a fresh library instance")
 local reloaded = newUi._windows[1]
 assert(win._destroyed and reloaded ~= win and reloaded.Instance.Visible)
 assert(#newUi._windows == 1 and newUi.Options.WalkSpeed.Value == 32)
-click(find(reloaded.Instance,"FooterButton_close"))
+click(find(reloaded.Instance, "Close"))
+confirmBox = find(reloaded.Gui.Parent, "Dialog")
+click(find(confirmBox, "Button", "Fechar"))
 assert(reloaded._destroyed and next(newUi.Options)==nil)
 newUi:Destroy()
 demoUi:Destroy()
@@ -784,7 +910,7 @@ local r4win = r4:CreateWindow({ Title = "R4", Animations = true, LauncherShape =
 local r4launcher = r4win.Gui:FindFirstChild("Launcher")
 assert(r4launcher and r4launcher.Visible, "launcher starts visible")
 local r4reopen = r4launcher:FindFirstChild("Reopen")
-assert(r4reopen:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 5, "launcher square radius")
+assert(r4reopen:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 12, "launcher square radius (6.1: miniSquare)")
 assert(r4reopen:FindFirstChild("Letter").Text == "R", "launcher shows first letter of the title")
 -- Launcher permanece visivel com o hub aberto, menor e transparente.
 r4win:Show()
@@ -831,12 +957,20 @@ assert(crMini.Instance:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 
 crMini:SetLocked(true)
 assert(crMini:IsLocked(), "mini locked")
 -- Chevron do Group: mesmo chevron do filho, gira ao abrir/fechar.
+do
 local chevGroup = r4tab:AddGroup({ Title = "G", Collapsible = true, Collapsed = true })
-local chevron = chevGroup.Instance:FindFirstChild("Title"):FindFirstChild("Chevron")
+local chevron = find(chevGroup.Instance, "Chevron")
 assert(chevron, "group has a chevron")
+-- Mesmo controlador do filho: o botao do chevron tem a hitbox padrao
+-- (40x40) e o cabecalho do Group tem 40px de altura.
+local collapse = find(chevGroup.Instance, "Collapse")
+assert(collapse.Size.X.Offset == 40 and collapse.Size.Y.Offset == 40, "group chevron hitbox is 40x40 like the child's")
+local header = chevGroup.Instance:FindFirstChild("Header")
+assert(header and header.Size.Y.Offset == 40, "collapsible group header is 40px tall")
 assert(chevGroup:IsCollapsed() and chevron.Rotation == 0, "group starts collapsed")
 chevGroup:SetCollapsed(false)
 assert(not chevGroup:IsCollapsed() and chevron.Rotation == 180, "group chevron rotates on expand")
+end
 -- Rate: muitas estrelas quebram pra baixo; poucas ficam numa linha.
 local bigRate = r4section:AddRate("BigRate", { Title = "Longa", Default = 7, Max = 12 })
 local rateCard = bigRate.Instance
@@ -864,14 +998,15 @@ for _, child in ipairs(actions:GetChildren()) do
 end
 assert(totalWidth - 8 <= 440 - 24, "icon dialog buttons fit")
 dlg:Close(true)
--- Filho: sem contorno interno; contorno do pai cobre; bloqueado apaga.
+-- Filho: EXPERIMENTO (Spec.CHILD_OUTLINE) — o filho tem contorno
+-- proprio, igual a um componente solto; o contorno do pai continua.
 local pToggle = r4section:AddToggle("Parent", { Title = "P" })
 local pChildren = pToggle:AddChildren()
 pChildren:AddToggle("Child", { Title = "C" })
 local branch = pToggle.Instance.Parent
 assert(branch.Name == "Branch" and branch:FindFirstChildOfClass("UIStroke"), "combined wrapper has the outline")
 local childCard = pChildren.Instance:FindFirstChild("Card")
-assert(childCard and not childCard:FindFirstChildOfClass("UIStroke"), "child card has no outline")
+assert(childCard and childCard:FindFirstChildOfClass("UIStroke"), "child card has its own outline (experiment)")
 pToggle:SetLocked(true)
 assert(branch:FindFirstChildOfClass("UIStroke").Transparency == 0.75, "locked combined outline dims")
 -- Stepper: respiro de 8px entre -, campo e +.
@@ -959,4 +1094,454 @@ for index, combo in ipairs(combos) do
 end
 r4win:Destroy()
 r4:Destroy()
+-- Rodada 4 (seções 5/8/9): arrastar, redimensionar, conteúdo dinâmico,
+-- Restart preservando o estado. A animação em si já é toda centralizada
+-- no Motion (nenhum TweenService fora de core/motion.luau); aqui vão as
+-- verificações de comportamento das seções 8 e 9.
+local r5 = loadLibrary()
+local r5win = r5:CreateWindow({ Title = "R5", Animations = true })
+local r5panel = r5win.Instance
+local r5titleBar = r5panel:FindFirstChild("TitleBar")
+local r5actions = r5titleBar:FindFirstChild("HeaderActions")
+local function fireTitleDrag(from, to)
+  r5titleBar.InputBegan:Fire({ UserInputType = Enum.UserInputType.MouseButton1, Position = from })
+  input.InputChanged:Fire({ UserInputType = Enum.UserInputType.MouseMovement, Position = to })
+  input.InputEnded:Fire({ UserInputType = Enum.UserInputType.MouseButton1 })
+end
+-- Arrastar: clique num botão do header não move a janela (seção 8).
+-- A geometria do stub é plana (tudo 0,0/580,460), então qualquer posição
+-- está sobre os botões do header — o que testa exatamente o filtro.
+local posBefore = r5panel.Position
+fireTitleDrag(Vector2.new(100, 100), Vector2.new(300, 200))
+assert(r5panel.Position.X.Offset == posBefore.X.Offset and r5panel.Position.Y.Offset == posBefore.Y.Offset,
+  "clicking a header button does not drag the window")
+-- Arrastar pela title bar (sem botão embaixo) move a janela.
+r5actions.Visible = false
+fireTitleDrag(Vector2.new(100, 100), Vector2.new(300, 200))
+-- Centro (290,230) + delta (200,100) = (490,330); Offset = centro - metade da viewport.
+assert(r5panel.Position.X.Offset == 200 and r5panel.Position.Y.Offset == 100, "dragging the title bar moves the window")
+-- Arrastar trava a janela na área disponível (seção 8).
+r5panel.Position = UDim2.fromScale(0.5, 0.5)
+fireTitleDrag(Vector2.new(100, 100), Vector2.new(2000, 2000))
+-- Centro trava em (750,630); Offset = (460,400).
+assert(r5panel.Position.X.Offset == 460 and r5panel.Position.Y.Offset == 400, "drag clamps the window inside the viewport")
+r5actions.Visible = true
+-- Redimensionar (seção 8): grip no canto, hold + arrastar.
+local grip = r5win._resizeGrip
+assert(grip and grip.Name == "ResizeGrip", "window has a resize grip")
+assert(grip:FindFirstChild("GripLine"), "resize grip has a visible handle")
+local function gripPress(pos)
+  grip.InputBegan:Fire({ UserInputType = Enum.UserInputType.MouseButton1, Position = pos })
+end
+local function gripMove(pos)
+  input.InputChanged:Fire({ UserInputType = Enum.UserInputType.MouseMovement, Position = pos })
+end
+local function gripRelease()
+  input.InputEnded:Fire({ UserInputType = Enum.UserInputType.MouseButton1 })
+end
+-- Espera real (o `os` do CLI é readonly, não dá para falsificar o
+-- relógio): 0.5s > hold de 0.45s, então o resize arma de verdade.
+local function waitHold()
+  local t0 = os.clock()
+  while os.clock() - t0 < 0.5 do end
+end
+-- Toque rápido (sem hold) não redimensiona.
+gripPress(Vector2.new(570, 450))
+gripMove(Vector2.new(600, 480))
+assert(r5panel.Size.X.Offset == 580 and r5panel.Size.Y.Offset == 460, "quick drag on the grip does not resize")
+gripRelease()
+-- Hold de 0.45s e arrastar: redimensiona (para menor, porque a viewport
+-- do stub é 580x460 e o máximo é viewport - 24).
+gripPress(Vector2.new(570, 450))
+waitHold()
+gripMove(Vector2.new(600, 480))
+-- Primeiro movimento após o hold só arma (início = posição atual).
+assert(r5panel.Size.X.Offset == 580 and r5panel.Size.Y.Offset == 460, "first move after the hold only arms the resize")
+gripMove(Vector2.new(500, 400))
+-- Delta (-100,-80) a partir do início (600,480): 480x380.
+assert(r5panel.Size.X.Offset == 480 and r5panel.Size.Y.Offset == 380, "long-press drag on the grip resizes the window")
+gripRelease()
+-- Mínimo: arrastar muito para cima/esquerda trava em 320x280.
+gripPress(Vector2.new(570, 450))
+waitHold()
+gripMove(Vector2.new(600, 480))
+gripMove(Vector2.new(0, 0))
+assert(r5panel.Size.X.Offset == 320 and r5panel.Size.Y.Offset == 280, "resize respects the minimum size")
+gripRelease()
+r5win:Destroy()
+r5:Destroy()
+-- Conteúdo dinâmico (seção 9): SetValue/SetTitle atualizam sem recriar.
+local r6 = loadLibrary()
+local r6win = r6:CreateWindow({ Title = "R6", Animations = false })
+local r6tab = r6win:AddTab({ Title = "Main" })
+local r6section = r6tab:AddSection("S")
+local dynToggle = r6section:AddToggle("dyn", { Title = "Dyn", Default = false })
+dynToggle:SetValue(true)
+assert(dynToggle.Value == true, "SetValue updates the toggle live")
+assert(find(dynToggle.Instance, "Thumb").Position.X.Scale == 1, "toggle thumb moves on SetValue")
+dynToggle:SetTitle("Novo nome")
+assert(find(dynToggle.Instance, "Title").Text == "Novo nome", "SetTitle updates the title live")
+local dynLabel = r6section:AddLabel({ Text = "Antes" })
+dynLabel:SetValue("Depois")
+assert(dynLabel.Instance.Text == "Depois", "SetValue updates the label live")
+-- Reiniciar preserva o estado (seção 9): o valor volta na instância nova.
+local keepToggle = r6section:AddToggle("keep", { Title = "Keep", Default = false })
+local keepSlider = r6section:AddSlider("vol", { Title = "Vol", Default = 10, Min = 0, Max = 100 })
+keepToggle:SetValue(true)
+keepSlider:SetValue(77)
+r6win:Restart()
+assert(shared.ExodusUiSavedOptions and shared.ExodusUiSavedOptions.keep == true
+  and shared.ExodusUiSavedOptions.vol == 77, "restart snapshots Options to the global env")
+finishTweens()
+assert(r6win._destroyed, "restart destroys the window after the exit fade")
+local r7 = loadLibrary()
+local r7win = r7:CreateWindow({ Title = "R7", Animations = false })
+local r7section = r7win:AddTab({ Title = "Main" }):AddSection("S")
+local r7toggle = r7section:AddToggle("keep", { Title = "Keep", Default = false })
+local r7slider = r7section:AddSlider("vol", { Title = "Vol", Default = 10, Min = 0, Max = 100 })
+assert(r7toggle.Value == true, "restart restores the toggle value in the new instance")
+assert(r7slider.Value == 77, "restart restores the slider value in the new instance")
+shared.ExodusUiSavedOptions = nil
+r7win:Destroy()
+r7:Destroy()
+r6:Destroy()
+-- API pública (seção 10): catálogo, acesso, páginas padrão, validação.
+-- Função própria: o chunk do teste já está perto do limite de 200
+-- registradores locais do Luau, e os locais daqui vivem só dentro dela.
+local function apiTests()
+local api = loadLibrary()
+-- GetCatalog: 149 entradas, cópia (mexer na devolvida não afeta a próxima).
+local catalog = api:GetCatalog()
+assert(type(catalog) == "table" and #catalog == 149, "catalog has 149 entries")
+assert(catalog[1].Id == "exodus.catalog.alert", "catalog first entry")
+catalog[1].Id = "x"
+assert(api:GetCatalog()[1].Id == "exodus.catalog.alert", "catalog returns a copy")
+-- GetThemes: Exodus + tema criado.
+assert(table.find(api:GetThemes(), "Exodus"), "themes list has Exodus")
+api:CreateTheme("Azul", { Accent = Color3.fromRGB(0, 120, 255) })
+assert(table.find(api:GetThemes(), "Azul"), "themes list has the new theme")
+assert(api:SetTheme("Azul") and api:GetTheme().Name == "Azul", "set theme by name")
+api:SetTheme("Exodus")
+-- GetOption / GetWindows.
+local apiWin = api:CreateWindow({ Title = "API", Animations = false })
+local apiTab = apiWin:AddTab({ Title = "Main" })
+local apiSection = apiTab:AddSection("S")
+local apiToggle = apiSection:AddToggle("apiToggle", { Title = "T", Default = true })
+assert(api:GetOption("apiToggle") == apiToggle, "GetOption returns the handle")
+assert(api:GetOption("missing") == nil, "GetOption returns nil for unknown Id")
+assert(api:GetOption(123) == nil, "GetOption ignores non-string Id")
+local wins = api:GetWindows()
+assert(#wins == 1 and wins[1] == apiWin, "GetWindows lists the window")
+table.clear(wins)
+assert(#api:GetWindows() == 1, "GetWindows returns a copy")
+-- Validação sem quebrar: nomes e configs inválidos.
+assert(api:SaveConfig(123) == false, "SaveConfig rejects a non-string name")
+assert(api:LoadConfig(nil) == 0, "LoadConfig rejects a missing name")
+assert(api:Notify("x") == nil, "Notify rejects a non-table config")
+assert(api:CreateWindow("x") == nil, "CreateWindow rejects a non-table config")
+-- MinimizeKey inválida cai para LeftControl: LeftControl alterna, X não.
+local badKeyWin = api:CreateWindow({ Title = "BadKey", MinimizeKey = "x" })
+assert(badKeyWin, "CreateWindow falls back on a bad MinimizeKey")
+input.InputBegan:Fire({ KeyCode = Enum.KeyCode.LeftControl }, false)
+assert(not badKeyWin.Instance.Visible, "fallback MinimizeKey hides on LeftControl")
+input.InputBegan:Fire({ KeyCode = Enum.KeyCode.LeftControl }, false)
+assert(badKeyWin.Instance.Visible, "fallback MinimizeKey shows on LeftControl again")
+input.InputBegan:Fire({ KeyCode = Enum.KeyCode.X }, false)
+assert(badKeyWin.Instance.Visible, "other keys do not toggle the window")
+badKeyWin:Destroy()
+-- AddMini / AddTab / AddFooterButton / Dialog com config inválida.
+assert(apiWin:AddMini(nil) == nil, "AddMini rejects a missing Id")
+assert(apiWin:AddMini("Str", "x") ~= nil, "AddMini ignores a non-table config")
+local strTab = apiWin:AddTab("x")
+assert(strTab and strTab.Title == "Tab", "AddTab ignores a non-table config")
+assert(apiWin:AddFooterButton({ Id = "reload", Title = "X", Callback = function() end }) == nil, "AddFooterButton rejects a duplicate Id")
+local badDialog = apiWin:Dialog("x")
+assert(badDialog, "Dialog ignores a non-table config")
+badDialog:Close(true)
+local badButtons = apiWin:Dialog({ Title = "B", Buttons = "x" })
+assert(badButtons, "Dialog ignores non-table Buttons")
+badButtons:Close(true)
+-- GetTab / GetTabs / IsMinimized / SetTitle / SetSubTitle / SetSize.
+assert(apiWin:GetTab("Main") == apiTab, "GetTab finds by title")
+assert(apiWin:GetTab("Missing") == nil, "GetTab returns nil when missing")
+assert(#apiWin:GetTabs() == 2, "GetTabs lists the tabs")
+assert(apiWin:IsMinimized() == false, "window starts open")
+apiWin:Hide()
+assert(apiWin:IsMinimized(), "Hide minimizes")
+apiWin:Show()
+assert(not apiWin:IsMinimized(), "Show restores")
+apiWin:SetTitle("Novo")
+assert(apiWin.Title == "Novo" and find(apiWin.Instance, "Title").Text == "Novo", "SetTitle updates the topbar")
+apiWin:SetSubTitle("Sub")
+assert(find(apiWin.Instance, "SubTitle").Text == "Sub", "SetSubTitle creates the subtitle")
+apiWin:SetSubTitle("")
+assert(not findOpt(apiWin.Instance, "SubTitle"), "SetSubTitle removes the subtitle")
+apiWin:SetSize(UDim2.fromOffset(400, 300))
+assert(apiWin.Instance.Size.X.Offset == 400 and apiWin.Instance.Size.Y.Offset == 300, "SetSize resizes the panel")
+-- SetDescription e AddRateSelector sem Modes.
+local apiDesc = apiSection:AddToggle("apiDesc", { Title = "D", Description = "Antes" })
+apiDesc:SetDescription("Depois")
+assert(find(apiDesc.Instance, "Description").Text == "Depois", "SetDescription updates the description")
+assert(apiSection:AddRateSelector("badRate", { Title = "R" }) == nil, "AddRateSelector needs Modes")
+local dd = apiSection:AddDropdown("apiDD", { Title = "DD", Values = { "A", "B" }, Default = "A" })
+dd:SetValues({ "X", "Y" })
+assert(dd.Value == "X", "SetValues resets to the first option when the current one is gone")
+dd:SetValues("x")
+assert(dd, "SetValues ignores a non-table list")
+-- Uma só conexão de DescendantAdded por gui (otimização, seção 11).
+local mergeWin = api:CreateWindow({ Title = "Merge", Animations = false })
+assert(mergeWin.Gui.DescendantAdded:Count() == 1, "one DescendantAdded listener per window gui")
+mergeWin:Destroy()
+-- AddInfoTab: página padrão, extensível, com atualização em tempo real.
+local infoTab = apiWin:AddInfoTab({
+  Name = "MeuHub", Version = "2.0", About = "Sobre o meu hub.",
+  Extra = function(tab) tab:AddSection("Extra"):AddLabel({ Text = "Extra" }) end,
+})
+assert(infoTab and infoTab.Title == "Info" and infoTab.Header == "Info", "AddInfoTab creates the Info page")
+assert(infoTab._info.Version:GetValue() == "2.0", "info page shows the version")
+infoTab:SetInfoVersion("2.1")
+assert(infoTab._info.Version:GetValue() == "2.1", "SetInfoVersion updates live")
+infoTab:SetInfoAbout("Novo texto.")
+assert(infoTab._info.About:GetValue() == "Novo texto.", "SetInfoAbout updates live")
+assert(find(apiWin.Instance, "Label", "Extra"), "info Extra runs")
+assert(find(apiWin.Instance, "Info").Visible, "Info tab lights the topbar shortcut")
+-- AddConfigTab: salvar/carregar com FileName, aparência e Extra.
+local savedOk
+local cfgTab = apiWin:AddConfigTab({
+  FileName = "teste-api",
+  OnSave = function(ok) savedOk = ok end,
+  Extra = function(tab) tab:AddSection("Mais"):AddLabel({ Text = "Mais" }) end,
+})
+assert(cfgTab and cfgTab.Title == "Config" and cfgTab.Header == "Config", "AddConfigTab creates the Config page")
+assert(find(apiWin.Instance, "Label", "Mais"), "config Extra runs")
+click(find(cfgTab.Instance, "Button", "Salvar config"))
+assert(savedOk == true, "config tab saves")
+api:GetOption("apiToggle"):SetValue(false)
+click(find(cfgTab.Instance, "Button", "Carregar config"))
+assert(api:GetOption("apiToggle").Value == true, "config tab loads and applies")
+-- Padrões desligáveis e Id duplicado do colorpicker não quebram.
+local minimal = apiWin:AddConfigTab({ Title = "Cfg2", SaveButton = false, LoadButton = false, Appearance = false })
+assert(minimal, "AddConfigTab with defaults off still creates the page")
+assert(not findOpt(minimal.Instance, "Button", "Salvar config"), "SaveButton=false omits the save button")
+local dupCfg = apiWin:AddConfigTab({})
+assert(dupCfg, "second AddConfigTab does not crash on a duplicate colorpicker Id")
+apiWin:Destroy()
+api:Destroy()
+assert(input.InputBegan:Count() == 0 and input.InputChanged:Count() == 0 and input.InputEnded:Count() == 0, "api windows release input listeners")
+end
+apiTests()
+-- Rodada 5 (seções 12/14): interações repetidas, animações
+-- interrompidas, expansões simultâneas, último item, textos longos,
+-- filhos aninhados, conteúdo dinâmico, redimensionamento, várias
+-- resoluções, mouse/toque, fechamento durante animações e
+-- reinicialização. Função própria: o chunk já está perto do limite
+-- de 200 registradores locais do Luau.
+local function r5Tests()
+local r5 = loadLibrary()
+local r5win = r5:CreateWindow({ Title = "R5T", Animations = true })
+local r5tab = r5win:AddTab({ Title = "Main" })
+local r5section = r5tab:AddSection("S")
+-- Interações repetidas: 10 alternâncias, um callback por mudança.
+local reps = 0
+local repToggle = r5section:AddToggle("rep", { Title = "Rep", Default = false,
+  Callback = function() reps += 1 end })
+for _ = 1, 10 do repToggle:SetValue(not repToggle.Value) end
+assert(repToggle.Value == false and reps == 10, "repeated toggles fire every change")
+-- Expansão/recolhimento repetidos no mesmo grupo.
+local repGroup = r5tab:AddGroup({ Title = "RG", Collapsible = true, Collapsed = true })
+for _ = 1, 5 do repGroup:SetCollapsed(false) repGroup:SetCollapsed(true) end
+assert(repGroup:IsCollapsed(), "repeated group collapse ends collapsed")
+-- Mini Show/Hide repetidos.
+local repMini = r5win:AddMini("RepMini", { Title = "R" })
+for _ = 1, 5 do repMini:Show() repMini:Hide() end
+assert(not repMini.Instance.Visible, "repeated mini show/hide ends hidden")
+-- Animações interrompidas: reabrir no meio do fade de saída vence;
+-- recolher no meio da expansão termina recolhido.
+deferTweens = true
+local intWin = r5:CreateWindow({ Title = "Int", Animations = true })
+intWin:Hide()
+intWin:Show()
+finishTweens()
+assert(intWin.Instance.Visible, "reopening during the hide fade wins")
+intWin:Hide()
+finishTweens()
+assert(not intWin.Instance.Visible, "hide completes after interruption")
+local intGroup = r5tab:AddGroup({ Title = "IG", Collapsible = true, Collapsed = true })
+intGroup:SetCollapsed(false)
+intGroup:SetCollapsed(true)
+finishTweens()
+assert(intGroup:IsCollapsed(), "collapse during expand ends collapsed")
+repMini:Show()
+repMini:Hide()
+finishTweens()
+assert(not repMini.Instance.Visible, "mini hide during show ends hidden")
+deferTweens = false
+intWin:Destroy()
+-- Expansões simultâneas: dois grupos e um filho, todos de uma vez.
+local simA = r5tab:AddGroup({ Title = "SA", Collapsible = true, Collapsed = true })
+local simB = r5tab:AddGroup({ Title = "SB", Collapsible = true, Collapsed = true })
+local simParent = r5section:AddToggle("simParent", { Title = "SP" })
+simParent:AddChildren():AddToggle("simChild", { Title = "SC" })
+simA:SetCollapsed(false)
+simB:SetCollapsed(false)
+simParent:SetExpanded(true)
+assert(not simA:IsCollapsed() and not simB:IsCollapsed() and simParent:IsExpanded(),
+  "simultaneous expansions all open")
+assert(find(simA.Instance, "Chevron").Rotation == 180, "group chevron rotates on simultaneous expand")
+-- Filhos aninhados: neto dentro do filho, dentro do pai.
+local nestParent = r5section:AddToggle("nest", { Title = "Nest" })
+local nestChild = nestParent:AddChildren():AddToggle("nestChild", { Title = "NestChild" })
+local nestGrand = nestChild:AddChildren():AddToggle("nestGrand", { Title = "NestGrand" })
+nestParent:SetExpanded(true)
+nestChild:SetExpanded(true)
+assert(nestGrand.Value == false, "nested grandchild registers")
+click(find(nestGrand.Instance, "Click"))
+assert(nestGrand.Value == true, "nested grandchild toggles")
+-- Último item: o grupo no fim da página expande e o filho aparece.
+local lastGroup = r5tab:AddGroup({ Title = "LastGroup", Collapsible = true, Collapsed = true })
+local lastChild = lastGroup:AddToggle("lastChild", { Title = "LastChild" })
+local lastToggle = r5section:AddToggle("lastToggle", { Title = "Last" })
+lastGroup:SetCollapsed(false)
+assert(lastChild.Instance.Visible and lastToggle.Instance.Visible, "last items stay visible after expanding")
+-- Textos longos: opção de dropdown e texto de input guardam tudo.
+local longText = ("Opção muito longa "):rep(4)
+local longDD = r5section:AddDropdown("longDD", { Title = "LongDD", Values = { longText, "Curta" }, Default = "Curta" })
+longDD:SetValue(longText)
+assert(longDD.Value == longText, "long dropdown option selects")
+local longInput = r5section:AddInput("longInput", { Title = "LongInput" })
+local longBox = longInput.Instance:FindFirstChild("Input")
+longBox.Text = ("texto longo "):rep(20)
+longBox.FocusLost:Fire()
+assert(longInput.Value == ("texto longo "):rep(20), "long input stores the full text")
+local longToggle = r5section:AddToggle("longToggle", { Title = ("Título muito longo "):rep(8) })
+assert(find(longToggle.Instance, "Title").Text == ("Título muito longo "):rep(8), "long title keeps the full text")
+-- Conteúdo dinâmico: SetValue/SetTitle/SetVisible em runtime, criar e
+-- destruir depois da janela aberta.
+local dynToggle = r5section:AddToggle("dyn2", { Title = "Dyn2", Default = false })
+dynToggle:SetValue(true)
+assert(dynToggle.Value == true and find(dynToggle.Instance, "Thumb").Position.X.Scale == 1, "dynamic SetValue moves the thumb")
+dynToggle:SetTitle("Dyn2 renomeado")
+assert(find(dynToggle.Instance, "Title").Text == "Dyn2 renomeado", "dynamic SetTitle renames")
+dynToggle:SetVisible(false)
+assert(not dynToggle.Instance.Visible, "dynamic SetVisible hides")
+dynToggle:SetVisible(true)
+assert(dynToggle.Instance.Visible, "dynamic SetVisible shows again")
+local late = r5section:AddToggle("late", { Title = "Late" })
+assert(r5.Options.late == late, "component created after open registers in Options")
+late:Destroy()
+assert(r5.Options.late == nil, "destroyed component leaves Options")
+-- Redimensionamento: SetSize (mesmo caminho do grip), com grupo
+-- expandido; o grupo continua expandido depois do resize.
+local rszWin = r5:CreateWindow({ Title = "Rsz", Animations = false })
+local rszPanel = rszWin.Instance
+assert(rszPanel.Size.X.Offset == 580 and rszPanel.Size.Y.Offset == 460, "window starts at the default size")
+rszWin:SetSize(UDim2.fromOffset(400, 300))
+assert(rszPanel.Size.X.Offset == 400 and rszPanel.Size.Y.Offset == 300, "SetSize resizes the panel")
+local rszGroup = rszWin:AddTab({ Title = "Main" }):AddGroup({ Title = "G", Collapsible = true, Collapsed = true })
+rszGroup:SetCollapsed(false)
+rszWin:SetSize(UDim2.fromOffset(700, 500))
+assert(not rszGroup:IsCollapsed() and rszPanel.Size.X.Offset == 700, "resize keeps the group expanded")
+rszWin:SetSize(UDim2.fromOffset(580, 460))
+-- Várias resoluções: o fit recalcula a escala quando o viewport muda.
+local rszGui = rszWin.Gui
+local rszScale = rszPanel:FindFirstChild("UIScale")
+rszGui.AbsoluteSize = { X = 300, Y = 200 }
+rszGui:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+assert(rszScale.Scale < 1, "small viewport scales the window down")
+rszGui.AbsoluteSize = { X = 1200, Y = 900 }
+rszGui:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+assert(rszScale.Scale == 1, "large viewport restores full scale")
+rszWin:Destroy()
+-- Mouse e toque: a title bar arrasta com toque; o grip com toque
+-- também respeita o hold (igual ao mouse da rodada 4).
+local touchWin = r5:CreateWindow({ Title = "Touch", Animations = false })
+local touchPanel = touchWin.Instance
+local touchBar = touchPanel:FindFirstChild("TitleBar")
+local touchActions = touchBar:FindFirstChild("HeaderActions")
+touchActions.Visible = false
+local touchStart = touchPanel.Position
+touchBar.InputBegan:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(100, 100) })
+input.InputChanged:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(200, 150) })
+input.InputEnded:Fire({ UserInputType = Enum.UserInputType.Touch })
+assert(touchPanel.Position.X.Offset == touchStart.X.Offset + 100
+  and touchPanel.Position.Y.Offset == touchStart.Y.Offset + 50, "touch drags the title bar")
+touchActions.Visible = true
+local touchGrip = touchWin._resizeGrip
+touchGrip.InputBegan:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(570, 450) })
+input.InputChanged:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(600, 480) })
+assert(touchPanel.Size.X.Offset == 580 and touchPanel.Size.Y.Offset == 460, "quick touch on the grip does not resize")
+input.InputEnded:Fire({ UserInputType = Enum.UserInputType.Touch })
+touchGrip.InputBegan:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(570, 450) })
+waitHold()
+input.InputChanged:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(600, 480) })
+input.InputChanged:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(500, 400) })
+assert(touchPanel.Size.X.Offset == 480 and touchPanel.Size.Y.Offset == 380, "long-press touch drag on the grip resizes")
+input.InputEnded:Fire({ UserInputType = Enum.UserInputType.Touch })
+touchWin:Destroy()
+-- Fechar durante animações: destruir no meio da entrada e reiniciar
+-- no meio da entrada terminam destruindo a janela.
+deferTweens = true
+local dying = r5:CreateWindow({ Title = "Dying", Animations = true })
+local dyingPanel = dying.Instance
+dying:Destroy()
+finishTweens()
+assert(dying._destroyed and not dyingPanel.Parent, "destroy during the entrance fade still destroys")
+local restarting = r5:CreateWindow({ Title = "Restarting", Animations = true })
+restarting:Restart()
+finishTweens()
+assert(restarting._destroyed, "restart during the entrance fade destroys the old window")
+shared.ExodusUiSavedOptions = nil
+deferTweens = false
+-- Mini UIs: todas as variantes (seção 6.1/12).
+local sqMini = r5win:AddMini("Sq", { Title = "Sq" })
+assert(sqMini.Instance.Size.X.Offset == 48 and sqMini.Instance.Size.Y.Offset == 48, "default mini is 48x48 square")
+assert(sqMini.Instance:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 12, "default mini corner is 12 (square)")
+assert(sqMini:GetShape() == "square", "default mini shape is square")
+local pillMini = r5win:AddMini("PillT", { Title = "P", Shape = "pill" })
+assert(pillMini.Instance.Size.X.Offset == 144 and pillMini.Instance.Size.Y.Offset == 48, "pill mini is 144x48")
+assert(pillMini:GetShape() == "pill", "pill shape")
+pillMini:SetShape("circle")
+assert(pillMini:GetShape() == "circle" and pillMini.Instance.Size.X.Offset == 48, "SetShape changes to circle")
+pillMini:SetShape("square")
+assert(pillMini:GetShape() == "square", "SetShape changes back to square")
+local circMini = r5win:AddMini("CircT", { Title = "C", Shape = "circle", Size = 56 })
+assert(circMini.Instance.Size.X.Offset == 56 and circMini.Instance.Size.Y.Offset == 56, "circle mini is Size x Size")
+local panelMini = r5win:AddMini("PanelT", { Title = "Panel", Shape = "panel", Size = 64 })
+assert(panelMini.Instance.Size.X.Offset == 224 and panelMini.Instance.Size.Y.Offset == 128, "panel mini is 224x128 at Size 64")
+assert(panelMini.Header and panelMini.Header.Text == "Panel", "panel mini has a header")
+local iconMini = r5win:AddMini("IconT", { Title = "I", Icon = "exodus.home" })
+assert(iconMini.Button.Text == "", "icon mini shows no text")
+local statesMini = r5win:AddMini("StatesT", { Title = "S", Default = "A",
+  States = { { Value = "A" }, { Value = "B" }, { Value = "C" } } })
+statesMini:Show()
+assert(statesMini:GetState() == "A", "states mini starts at the default")
+click(statesMini.Button)
+assert(statesMini:GetState() == "B", "states mini cycles on click")
+click(statesMini.Button)
+assert(statesMini:GetState() == "C", "states mini cycles again")
+local invMini = r5win:AddMini("InvT", { Title = "Inv", Invisible = true })
+invMini:Show()
+invMini:SetInvisible(true)
+assert(invMini:IsInvisible() and invMini.Button.Interactable, "invisible mini stays clickable")
+local lockMini = r5win:AddMini("LockT", { Title = "L", Locked = true })
+lockMini:Show()
+local lockPos = lockMini.Instance.Position
+local dragPointer = { UserInputType = Enum.UserInputType.MouseButton1, Position = { X = 100, Y = 100 } }
+lockMini.Button.InputBegan:Fire(dragPointer)
+dragPointer.Position = { X = 150, Y = 150 }
+input.InputChanged:Fire(dragPointer)
+input.InputEnded:Fire(dragPointer)
+assert(lockMini.Instance.Position == lockPos, "locked mini does not move")
+lockMini:SetLocked(false)
+lockMini.Button.InputBegan:Fire(dragPointer)
+dragPointer.Position = { X = 170, Y = 170 }
+input.InputChanged:Fire(dragPointer)
+input.InputEnded:Fire(dragPointer)
+assert(lockMini.Instance.Position ~= lockPos, "unlocked mini drags with the mouse")
+r5win:Destroy()
+r5:Destroy()
+assert(input.InputBegan:Count() == 0 and input.InputChanged:Count() == 0 and input.InputEnded:Count() == 0,
+  "r5 windows release input listeners")
+end
+r5Tests()
 print("Runtime lifecycle/state and test-all checks passed")

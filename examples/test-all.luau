@@ -33,14 +33,36 @@ local function mount(visible)
   -- O asset do catalogo vive na instancia: no reload ele precisa ser
   -- registrado de novo na instancia nova.
   ExodusUi:RegisterAsset("catalog", "rbxassetid://6031265976", { Recolorable = true })
+  -- Re-executa o test-all do ultimo commit (nunca o script atual). Sem
+  -- rede/HttpGet (teste), cai para o loadLibrary atual. Mora no topo
+  -- do mount para virar OnRestart do CreateWindow. O OnRestart roda
+  -- depois da saida animada e da limpeza (6.13/6.14).
+  local function reloadScript()
+    local ref
+    local ok, sha = pcall(function()
+      return game:HttpGet("https://api.github.com/repos/Repp35/ExodusUi/commits/main"):match('"sha"%s*:%s*"(%x+)"')
+    end)
+    if ok and type(sha) == "string" and sha ~= "" then ref = sha end
+    local url
+    if ref then
+      url = "https://raw.githubusercontent.com/Repp35/ExodusUi/" .. ref .. "/examples/test-all.luau"
+    else
+      url = "https://raw.githubusercontent.com/Repp35/ExodusUi/main/examples/test-all.luau?v=" .. os.time()
+    end
+    local okSrc, src = pcall(function() return game:HttpGet(url) end)
+    if okSrc and type(src) == "string" and src ~= "" then
+      return loadstring(src)()
+    end
+    ExodusUi = loadLibrary()
+    mount(true)
+  end
   local Window = ExodusUi:CreateWindow({
     Title = "Exodus",
     SubTitle = "Teste de componentes",
-    Logo = "exodus.emblem",
     Animations = true,
     AutoScale = true,
     Visible = visible,
-    LauncherShape = "pill",
+    OnRestart = reloadScript,
   })
 
   local function log(id)
@@ -106,6 +128,17 @@ local function mount(visible)
   Controles:AddSegmented("TriggerMode3", {
     Title = "Ativação com modo extra", Values = { "Hold", "Toggle", "Auto" }, Default = "Hold",
   })
+  -- Personalização avançada do Segmented: rótulos e cores por opção.
+  Controles:AddSegmented("ModeLabels", {
+    Title = "Modo (rótulos e cores)", Values = { "A", "B", "C" },
+    Labels = { A = "Alpha", B = "Beta", C = "Gama" },
+    Colors = {
+      A = Color3.fromRGB(90, 140, 255),
+      B = Color3.fromRGB(140, 90, 255),
+      C = Color3.fromRGB(90, 200, 160),
+    },
+    Default = "A", Callback = log("ModeLabels"),
+  })
   local rates = Teste:AddSection("Taxas")
   rates:AddNumber("RatePerSecond", { Title = "Por segundo", Default = 12, Min = 1, Max = 60 })
   rates:AddNumber("RateInterval", { Title = "Intervalo em ms", Default = 80, Min = 10, Max = 1000 })
@@ -133,6 +166,8 @@ local function mount(visible)
     Callback = function(active) ExodusUi.Options.Status:SetValue(active and "ON" or "OFF") end,
   })
   Controles:AddReadout("Status", { Title = "Status", Default = "Pronto" })
+  -- Texto longo: o valor tem teto de largura e não estoura o cartão.
+  Controles:AddReadout("ValorLongo", { Title = "Valor longo", Default = ("x"):rep(100) })
   Controles:AddProgressBar("Progress", { Title = "Progresso", Default = 70, Min = 0, Max = 100 })
 
   -- Combinações: dois componentes no mesmo cartão, slots esquerdo/direito.
@@ -155,6 +190,11 @@ local function mount(visible)
   Visual:AddParagraph({
     Title = "Parágrafo",
     Content = "Isto é um Paragraph — título com um texto maior embaixo, para explicar alguma coisa.",
+  })
+  -- Texto longo: o conteúdo quebra de linha e o cartão cresce.
+  Visual:AddParagraph({
+    Title = "Texto longo",
+    Content = ("Isto é um texto longo para testar a quebra de linha dentro do cartão. "):rep(12),
   })
   Visual:AddDisplay({ Title = "Catálogo", Content = "Ícone com a cor do tema", Icon = "catalog" })
   Visual:AddAlert({ Title = "Info", Content = "Isto é um Alert do tipo info.", Type = "info" })
@@ -233,6 +273,47 @@ local function mount(visible)
   grupo:AddSlider("Precision", { Title = "Precisão", Default = 50, Min = 0, Max = 100, Callback = log("Precision") })
   grupo:AddParagraph({ Title = "Estado", Content = "Tudo que tem Id vive em ExodusUi.Options." })
 
+  -- Conteúdo dinâmico: criar, mudar e mostrar/esconder em runtime,
+  -- sem recriar a janela.
+  local Dinamico = Teste:AddSection("Dinâmico")
+  local dynCount = 0
+  Dinamico:AddButton({
+    Title = "Adicionar opção",
+    Description = "Cria um toggle novo na seção, com Id único.",
+    Callback = function()
+      dynCount += 1
+      Dinamico:AddToggle("Dinamico" .. dynCount, { Title = "Opção dinâmica " .. dynCount, Default = false })
+      print("[ExodusUi] Opção dinâmica criada:", dynCount)
+    end,
+  })
+  Dinamico:AddButton({
+    Title = "Mudar título do Status",
+    Description = "Troca o título do Readout em runtime.",
+    Callback = function() ExodusUi.Options.Status:SetTitle("Status (título trocado)") end,
+  })
+  Dinamico:AddButton({
+    Title = "Mudar descrição do Auto Farm",
+    Description = "Troca a descrição do toggle em runtime.",
+    Callback = function() parent:SetDescription("Descrição trocada em runtime.") end,
+  })
+  Dinamico:AddToggle("ShowRating", {
+    Title = "Mostrar Avaliação", Default = true,
+    Callback = function(value) ExodusUi.Options.Rating:SetVisible(value) end,
+  })
+
+  -- Janela: redimensionar em runtime (mesmo caminho do grip).
+  local Janela = Teste:AddSection("Janela")
+  Janela:AddButton({
+    Title = "Janela pequena",
+    Description = "Redimensiona para 400x300 — o conteúdo se adapta.",
+    Callback = function() Window:SetSize(UDim2.fromOffset(400, 300)) end,
+  })
+  Janela:AddButton({
+    Title = "Janela normal",
+    Description = "Volta para 580x460.",
+    Callback = function() Window:SetSize(UDim2.fromOffset(580, 460)) end,
+  })
+
   -- Minis e ações do script
   Linha:AddToggle("ShowMini", { Title = "Mostrar painel" })
   Window:AddMini("Quick", {
@@ -276,42 +357,8 @@ local function mount(visible)
     Position = UDim2.fromOffset(96, 290),
   })
   Linha:AddButton({ Title = "Mostrar mini configurada", Callback = function() configured:Toggle() end })
-  -- Re-executa o test-all do ultimo commit (nunca o script atual). Sem
-  -- rede/HttpGet (teste), cai para o loadLibrary atual. Mora dentro do
-  -- mount para enxergar o mount no fallback.
-  local function reloadScript()
-    local ref
-    local ok, sha = pcall(function()
-      return game:HttpGet("https://api.github.com/repos/Repp35/ExodusUi/commits/main"):match('"sha"%s*:%s*"(%x+)"')
-    end)
-    if ok and type(sha) == "string" and sha ~= "" then ref = sha end
-    local url
-    if ref then
-      url = "https://raw.githubusercontent.com/Repp35/ExodusUi/" .. ref .. "/examples/test-all.luau"
-    else
-      url = "https://raw.githubusercontent.com/Repp35/ExodusUi/main/examples/test-all.luau?v=" .. os.time()
-    end
-    local okSrc, src = pcall(function() return game:HttpGet(url) end)
-    if okSrc and type(src) == "string" and src ~= "" then
-      return loadstring(src)()
-    end
-    ExodusUi = loadLibrary()
-    mount(true)
-  end
-  Window:AddFooterButton({
-    Id = "reload", Title = "Reiniciar",
-    Callback = function()
-      -- Reload de verdade: destroi esta janela E a instancia, busca o
-      -- test-all do ultimo commit e executa de novo. Nunca re-executa
-      -- o script atual.
-      Window:Destroy()
-      reloadScript()
-    end,
-  })
-  Window:AddFooterButton({
-    Id = "close", Title = "Fechar",
-    Callback = function() Window:Close() end,
-  })
+  -- Fechar e nativo da topbar e Reiniciar do rodape (com Confirm Box).
+  -- O Reiniciar do rodape chama OnRestart (reloadScript, acima).
 
   -- Acesso por Options (teste de leitura/escrita por script)
   ExodusUi.Options.AutoFarm:OnChanged(function(value) print("[ExodusUi] Options.AutoFarm:", value) end)
@@ -385,7 +432,10 @@ local function mount(visible)
   --------------------------------------------------------------------------------
   -- Info: sobre a UI
   --------------------------------------------------------------------------------
-  local Info = Window:AddTab({ Title = "Info", Icon = "exodus.document", Description = "Sobre a ExodusUi" })
+  -- 6.12: a aba Info usa o mesmo asset de Info da topbar
+  -- ("exodus.information"); antes usava "exodus.document" e a mesma
+  -- acao tinha dois icones diferentes.
+  local Info = Window:AddTab({ Title = "Info", Icon = "exodus.information", Description = "Sobre a ExodusUi" })
   local Sobre = Info:AddSection("Sobre")
   Sobre:AddDisplay({ Title = "UI", Content = "ExodusUi" })
   Sobre:AddDisplay({ Title = "Versão", Content = ExodusUi.Version })
@@ -396,6 +446,125 @@ local function mount(visible)
   Sobre:AddDivider()
   Sobre:AddLabel({ Text = "Minimize (botão ou LeftControl) esconde a janela e mostra o botão de reabrir." })
   Sobre:AddLabel({ Text = "A UI nunca roda duas vezes: executar o loadstring de novo destrói a instância anterior." })
+
+  --------------------------------------------------------------------------------
+  -- Minis: TODAS as variantes de mini UI, visíveis na tela
+  --------------------------------------------------------------------------------
+  -- A janela é 580x460 centralizada (viewport 1200x900: x 310-890,
+  -- y 220-680); o lançador fica no canto inferior esquerdo. As minis
+  -- ficam nas bordas, fora do painel, para todas ficarem visíveis
+  -- ao mesmo tempo. Cada uma já nasce visível (Show): os controles
+  -- da aba mostram, escondem ou mudam cada variante.
+  local Minis = Window:AddTab({ Title = "Minis", Description = "Todas as variantes de mini UI", Icon = "exodus.home" })
+  -- Mini comum: quadrada por padrão (48x48), com estado (liga/desliga).
+  local comum = Window:AddMini("MiniComum", {
+    Title = "Comum", Default = false, Position = UDim2.fromOffset(16, 98),
+  })
+  comum:Show()
+  -- Mini quadrada grande (Size 64).
+  local quadrada = Window:AddMini("MiniQuadrada", {
+    Title = "Quadrada", Shape = "square", Size = 64, Default = true,
+    Position = UDim2.fromOffset(16, 162),
+  })
+  quadrada:Show()
+  -- Mini círculo (Size x Size, redonda).
+  local circulo = Window:AddMini("MiniCirculo", {
+    Title = "Círculo", Shape = "circle", Size = 56, Default = false,
+    Position = UDim2.fromOffset(16, 242),
+  })
+  circulo:Show()
+  -- Mini pílula (retângulo bem arredondado, 144x48).
+  local pilula = Window:AddMini("MiniPilula", {
+    Title = "Pílula", Shape = "pill", Default = true,
+    Position = UDim2.fromOffset(16, 314),
+  })
+  pilula:Show()
+  -- Mini só com ícone: sem Default, Bind ou States, mostra só o ícone.
+  local icone = Window:AddMini("MiniIcone", {
+    Title = "Ícone", Icon = "exodus.home", Position = UDim2.fromOffset(16, 378),
+  })
+  icone:Show()
+  -- Mini travada: dá pra usar, mas não dá pra arrastar.
+  local travada = Window:AddMini("MiniTravada", {
+    Title = "Travada", Default = true, Locked = true,
+    Position = UDim2.fromOffset(16, 442),
+  })
+  travada:Show()
+  -- Mini transparente (50%): o fundo some pela metade, segue clicável.
+  local transparente = Window:AddMini("MiniTransparente", {
+    Title = "Transparente", Default = true, Transparency = 0.5,
+    Position = UDim2.fromOffset(16, 506),
+  })
+  transparente:Show()
+  -- Mini colorida, com raio de canto próprio (20px).
+  local colorida = Window:AddMini("MiniColorida", {
+    Title = "Colorida", Default = false, Color = Color3.fromRGB(90, 200, 160),
+    CornerRadius = 20, Position = UDim2.fromOffset(16, 570),
+  })
+  colorida:Show()
+  -- Mini com estados: cada clique avança Baixo -> Médio -> Alto.
+  local estados = Window:AddMini("MiniEstados", {
+    Title = "Nível", Shape = "square", Size = 65, Default = "Baixo",
+    Position = UDim2.fromOffset(16, 634),
+    States = {
+      { Value = "Baixo", Color = Color3.fromRGB(70, 56, 106) },
+      { Value = "Médio", Color = Color3.fromRGB(63, 73, 122) },
+      { Value = "Alto", Color = Color3.fromRGB(43, 88, 105) },
+    },
+  })
+  estados:Show()
+  -- Mini invisível: some visualmente, mas segue clicável e arrastável.
+  -- O controle da aba revela ela (SetInvisible).
+  local invisivel = Window:AddMini("MiniInvisivel", {
+    Title = "Invisível", Default = false, Invisible = true,
+    Position = UDim2.fromOffset(16, 715),
+  })
+  invisivel:Show()
+  -- Mini grande (painel): cabeçalho com título + botão grande.
+  local painelGrande = Window:AddMini("MiniPainel", {
+    Title = "Painel grande", Shape = "panel", Size = 64,
+    Action = true, ActionText = "ACIONAR",
+    Position = UDim2.fromOffset(960, 240),
+    Callback = function() ExodusUi:Notify({ Channel = "toast", Content = "Painel grande acionado" }) end,
+  })
+  painelGrande:Show()
+
+  local Variantes = Minis:AddSection("Variantes")
+  Variantes:AddLabel({ Text = "Cada mini abaixo já está visível na tela, nas bordas, fora do painel." })
+  Variantes:AddLabel({ Text = "As minis da aba Teste (Painel, Pílula, Manual, Seletor, Círculo e Configurada) continuam lá." })
+  local function miniToggle(id, title, mini)
+    Variantes:AddToggle(id, {
+      Title = title, Default = true,
+      Callback = function(value) if value then mini:Show() else mini:Hide() end end,
+    })
+  end
+  miniToggle("ShowMiniComum", "Mini comum (quadrada)", comum)
+  miniToggle("ShowMiniQuadrada", "Mini quadrada grande", quadrada)
+  miniToggle("ShowMiniCirculo", "Mini círculo", circulo)
+  miniToggle("ShowMiniPilula", "Mini pílula", pilula)
+  miniToggle("ShowMiniIcone", "Mini só com ícone", icone)
+  miniToggle("ShowMiniTransparente", "Mini transparente", transparente)
+  miniToggle("ShowMiniColorida", "Mini colorida", colorida)
+  miniToggle("ShowMiniEstados", "Mini com estados", estados)
+  miniToggle("ShowMiniPainel", "Mini grande (painel)", painelGrande)
+  Variantes:AddToggle("MiniInvisivelToggle", {
+    Title = "Mini invisível", Default = true,
+    Description = "Ligada, a mini some da tela mas segue clicável.",
+    Callback = function(value) invisivel:SetInvisible(value) end,
+  })
+  Variantes:AddToggle("MiniTravadaToggle", {
+    Title = "Mini travada", Default = true,
+    Description = "Ligada, a mini não pode ser arrastada.",
+    Callback = function(value) travada:SetLocked(value) end,
+  })
+  -- Troca de forma em runtime: a mini comum vira pílula e volta.
+  Variantes:AddButton({
+    Title = "Comum: virar pílula/quadrado",
+    Description = "Troca a forma da mini comum em runtime (SetShape).",
+    Callback = function()
+      if comum:GetShape() == "pill" then comum:SetShape("square") else comum:SetShape("pill") end
+    end,
+  })
 end
 
 mount(false)

@@ -14,6 +14,7 @@ local Theme = require(script.Parent.Parent.theme.theme)
 local Assets = require(script.Parent.Parent.theme.assets)
 local Spec = require(script.Parent.Parent.foundation.spec)
 local State = require(script.Parent.Parent.foundation.state)
+local Config = require(script.Parent.Parent.core.config)
 local Env = require(script.Parent.Parent.core.env)
 local Lifetime = require(script.Parent.Parent.core.lifetime)
 local TabModule = require(script.Parent.tab)
@@ -38,10 +39,14 @@ local function stroke(parent, color)
 end
 
 function WindowModule.create(lib, config)
-  config = config or {}
+  if type(config) ~= "table" then config = {} end
   if type(config.Title) ~= "string" or config.Title == "" then
     warn("[ExodusUi] CreateWindow precisa de um Title.")
     return nil
+  end
+  if config.OnRestart ~= nil and type(config.OnRestart) ~= "function" then
+    warn("[ExodusUi] CreateWindow: OnRestart precisa ser uma função.")
+    config.OnRestart = nil
   end
   local theme = Theme.current
   -- CreateWindow({ Theme = "Nome" }) aplica o tema (só "Exodus" vem na v1;
@@ -63,13 +68,17 @@ function WindowModule.create(lib, config)
   if typeof(size) ~= "UDim2" then
     size = UDim2.fromOffset(Spec.PANEL_W, Spec.PANEL_H)
   end
-  local tabWidth = State.clampNumber(config.TabWidth, 80, 320, Spec.TAB_WIDTH)
+  local tabWidth = State.clampNumber(config.TabWidth, Spec.TAB_WIDTH_MIN, Spec.TAB_WIDTH_MAX, Spec.TAB_WIDTH)
   local navLimit = math.floor(State.clampNumber(config.NavLimit, 1, 100, 8))
   local footerLimit = math.floor(State.clampNumber(config.FooterLimit, 1, 20, 4))
   local font = Spec.resolveFont(config.Font or lib._defaultFont or Enum.Font.Gotham)
-  local logo = config.Logo or lib._defaultLogo or "exodus.emblem"
+  local logo = config.Logo or lib._defaultLogo or "exodus.logo"
   local folder = config.Folder or lib._configFolder or "ExodusUi"
   local minimizeKey = config.MinimizeKey or Enum.KeyCode.LeftControl
+  if typeof(minimizeKey) ~= "EnumItem" or minimizeKey.EnumType ~= Enum.KeyCode then
+    warn("[ExodusUi] CreateWindow: MinimizeKey precisa ser um Enum.KeyCode.")
+    minimizeKey = Enum.KeyCode.LeftControl
+  end
 
   local gui = Instance.new("ScreenGui")
   gui.Name = "ExodusUi"
@@ -83,9 +92,14 @@ function WindowModule.create(lib, config)
     if not player then gui:Destroy() lifetime:destroy() return nil end
     gui.Parent = player:WaitForChild("PlayerGui")
   end
-  lifetime:connect(gui.DescendantAdded, applyFont)
-  lifetime:connect(gui.DescendantAdded, Spec.refreshTextColor)
-  lifetime:connect(gui.DescendantAdded,function(object) Motion.feedback(object,motion,theme) end)
+  -- Uma só conexão de DescendantAdded para o gui inteiro: fonte, cor
+  -- de texto e feedback de botão para cada descendente novo. Antes eram
+  -- três conexões separadas, e cada instância criada disparava as três.
+  lifetime:connect(gui.DescendantAdded, function(object)
+    applyFont(object)
+    Spec.refreshTextColor(object)
+    Motion.feedback(object, motion, theme)
+  end)
 
   local panel = Instance.new(config.Animations == false and "Frame" or "CanvasGroup")
   panel.Name = "Panel"
@@ -99,8 +113,10 @@ function WindowModule.create(lib, config)
   -- animacao de entrada. Nascer visivel pulava a entrada, porque o Show
   -- so aplicava o estado inicial se o painel estivesse escondido.
   panel.Visible = false
+  -- Camada do painel (6.11): acima das minis independentes.
+  panel.ZIndex = Spec.LAYER.Panel
   panel.Parent = gui
-  corner(panel, theme.RadiusTable.Panel or 14)
+  corner(panel, theme.RadiusTable.Panel or Spec.RADIUS.panel)
   local panelStroke = stroke(panel)
   if config.Acrylic ~= false then
     Theme.blur(panel, lifetime)
@@ -112,19 +128,19 @@ function WindowModule.create(lib, config)
   titleBar.Name = "TitleBar"
   titleBar.BackgroundColor3 = theme.TitleBar
   titleBar.BorderSizePixel = 0
-  local topBarInset = 6
-  local contentTop = topBarInset + Spec.TITLE_H + 4
+  local topBarInset = Spec.TITLEBAR_INSET
+  local contentTop = topBarInset + Spec.TITLE_H + Spec.TITLEBAR_CONTENT_GAP
   titleBar.Position = UDim2.fromOffset(topBarInset, topBarInset)
   titleBar.Size = UDim2.new(1, -2 * topBarInset, 0, Spec.TITLE_H)
   titleBar.Parent = panel
-  corner(titleBar, theme.RadiusTable.TitleBar or 14)
+  corner(titleBar, theme.RadiusTable.TitleBar or Spec.RADIUS.titleBar)
   local titleBarStroke = stroke(titleBar, theme.TitleBarLine)
   local logoHolder = Instance.new("Frame")
   logoHolder.Name = "LogoHolder"
   logoHolder.BackgroundTransparency = 1
   logoHolder.AnchorPoint = Vector2.new(0, 0.5)
-  logoHolder.Position = UDim2.new(0, 12, 0.5, 0)
-  logoHolder.Size = UDim2.fromOffset(28, 28)
+  logoHolder.Position = UDim2.new(0, Spec.INSET, 0.5, 0)
+  logoHolder.Size = UDim2.fromOffset(Spec.LOGO_SIZE, Spec.LOGO_SIZE)
   logoHolder.Parent = titleBar
   local titleLabel = Instance.new("TextLabel")
   titleLabel.Name = "Title"
@@ -135,8 +151,8 @@ function WindowModule.create(lib, config)
   titleLabel.Font = Enum.Font.GothamBold
   titleLabel.TextSize = Spec.TITLE_TEXT_SIZE
   titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-  titleLabel.Position = UDim2.fromOffset(48, config.SubTitle and 8 or 15)
-  titleLabel.Size = UDim2.new(1, -176, 0, 20)
+  titleLabel.Position = UDim2.fromOffset(Spec.INSET + Spec.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, config.SubTitle and Spec.TITLEBAR_TITLE_Y_SUB or Spec.TITLEBAR_TITLE_Y)
+  titleLabel.Size = UDim2.new(1, -Spec.TITLEBAR_TITLE_RIGHT, 0, Spec.TITLEBAR_TITLE_H)
   titleLabel.Parent = titleBar
   local subtitleLabel
   if config.SubTitle then
@@ -148,10 +164,10 @@ function WindowModule.create(lib, config)
     subtitleLabel.TextColor3 = Spec.textColor(subtitleLabel, theme.TextMuted)
     subtitleLabel.TextTransparency = theme.TransparencyTable.SecondaryText or 0.4
     subtitleLabel.Font = Enum.Font.Gotham
-    subtitleLabel.TextSize = 11
+    subtitleLabel.TextSize = Spec.TEXT.small
     subtitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-    subtitleLabel.Position = UDim2.fromOffset(48, 28)
-    subtitleLabel.Size = UDim2.new(1, -176, 0, 16)
+    subtitleLabel.Position = UDim2.fromOffset(Spec.INSET + Spec.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, Spec.TITLEBAR_TITLE_Y_SUB + Spec.TITLEBAR_TITLE_H)
+    subtitleLabel.Size = UDim2.new(1, -Spec.TITLEBAR_TITLE_RIGHT, 0, Spec.TITLEBAR_SUB_H)
     subtitleLabel.Parent = titleBar
   end
 
@@ -211,8 +227,8 @@ function WindowModule.create(lib, config)
   footerLayout.VerticalAlignment = Enum.VerticalAlignment.Center
   footerLayout.Parent = footer
   local footerPadding = Instance.new("UIPadding")
-  footerPadding.PaddingLeft = UDim.new(0, 12)
-  footerPadding.PaddingRight = UDim.new(0, 12)
+  footerPadding.PaddingLeft = UDim.new(0, Spec.INSET)
+  footerPadding.PaddingRight = UDim.new(0, Spec.INSET)
   footerPadding.Parent = footer
   local function updateFooterScroll()
     local content = footerLayout.AbsoluteContentSize
@@ -227,21 +243,22 @@ function WindowModule.create(lib, config)
   -- Lançador flutuante: mini de abrir/fechar o hub. Fica SEMPRE
   -- visivel: com o hub aberto fica menor e transparente, com o hub
   -- fechado volta ao tamanho e opacidade normais.
-  -- Forma editavel: LauncherShape = "circle" (padrao, 48x48),
-  -- "square" (48x48, cantos 5px) ou "pill" (72x48).
+  -- Forma editavel (6.1): LauncherShape = "square" (padrao, 48x48,
+  -- cantos 12px), "circle" (48x48) ou "pill" (72x48, sob demanda).
   local launcherShape = config.LauncherShape
-  if launcherShape ~= "square" and launcherShape ~= "pill" then launcherShape = "circle" end
-  local launcherW = launcherShape == "pill" and 72 or 48
-  local launcherH = 48
+  if launcherShape ~= "square" and launcherShape ~= "pill" and launcherShape ~= "circle" then launcherShape = "square" end
+  local launcherW = launcherShape == "pill" and Spec.LAUNCHER_PILL_W or Spec.LAUNCHER_SIZE
+  local launcherH = Spec.LAUNCHER_SIZE
   local launcher = Instance.new(config.Animations == false and "Frame" or "CanvasGroup")
   launcher.Name = "Launcher"
   launcher.BackgroundTransparency = 1
   launcher.BorderSizePixel = 0
   launcher.AnchorPoint = Vector2.new(0, 1)
-  launcher.Position = UDim2.new(0, 16, 1, -16)
+  launcher.Position = UDim2.new(0, Spec.LAUNCHER_MARGIN, 1, -Spec.LAUNCHER_MARGIN)
   launcher.Size = UDim2.fromOffset(launcherW, launcherH)
   launcher.Visible = false
-  launcher.ZIndex = 11
+  -- Camada do launcher (6.11): acima do painel, segue clicavel.
+  launcher.ZIndex = Spec.LAYER.Launcher
   launcher.Parent = gui
   local reopen = Instance.new("TextButton")
   reopen.Name = "Reopen"
@@ -251,14 +268,14 @@ function WindowModule.create(lib, config)
   reopen.Text = ""
   reopen.TextColor3 = Spec.textColor(reopen, theme.Text)
   reopen.Font = Enum.Font.GothamMedium
-  reopen.TextSize = 13
-  reopen.Position = UDim2.fromOffset(1, 1)
-  reopen.Size = UDim2.new(1, -2, 1, -2)
+  reopen.TextSize = Spec.TEXT.control
+  reopen.Position = UDim2.fromOffset(Spec.LAUNCHER_INSET, Spec.LAUNCHER_INSET)
+  reopen.Size = UDim2.new(1, -2 * Spec.LAUNCHER_INSET, 1, -2 * Spec.LAUNCHER_INSET)
   reopen.Parent = launcher
   local reopenLogo = Instance.new("Frame")
   reopenLogo.AnchorPoint = Vector2.new(0.5, 0.5)
   reopenLogo.Position = UDim2.fromScale(0.5, 0.5)
-  reopenLogo.Size = UDim2.fromOffset(26,26)
+  reopenLogo.Size = UDim2.fromOffset(Spec.LAUNCHER_LOGO, Spec.LAUNCHER_LOGO)
   reopenLogo.BackgroundTransparency = 1
   reopenLogo.Parent = reopen
   -- Conteudo: logo do hub (padrao, aplicado por applyLogo) ou, com
@@ -269,7 +286,7 @@ function WindowModule.create(lib, config)
   reopenLetter.BackgroundTransparency = 1
   reopenLetter.Size = UDim2.fromScale(1, 1)
   reopenLetter.Font = Enum.Font.GothamBold
-  reopenLetter.TextSize = 20
+  reopenLetter.TextSize = Spec.TEXT.glyph
   reopenLetter.TextColor3 = Spec.textColor(reopenLetter, theme.Text)
   reopenLetter.TextXAlignment = Enum.TextXAlignment.Center
   reopenLetter.TextYAlignment = Enum.TextYAlignment.Center
@@ -287,7 +304,7 @@ function WindowModule.create(lib, config)
     end
   end
   applyLauncherContent()
-  corner(reopen, launcherShape == "square" and (Spec.RADIUS.square or 5) or (theme.RadiusTable.Pill or 999))
+  corner(reopen, launcherShape == "square" and (Spec.RADIUS.miniSquare or 12) or (theme.RadiusTable.Pill or 999))
   local reopenStroke = stroke(reopen)
   -- Pressao do launcher: so a escala (PressScale). A transparencia e
   -- do estado aberto/fechado, nao da pressao — senao a pressao brigava
@@ -297,7 +314,7 @@ function WindowModule.create(lib, config)
   launcherPressScale.Scale = 1
   launcherPressScale.Parent = launcher
   local function launcherPress()
-    motion:to(launcherPressScale, { Scale = 0.9 }, Motion.Duration.Feedback)
+    motion:to(launcherPressScale, { Scale = Spec.LAUNCHER_PRESS_SCALE }, Motion.Duration.Feedback)
   end
   local function launcherRelease()
     motion:to(launcherPressScale, { Scale = 1 }, Motion.Duration.Feedback)
@@ -350,6 +367,14 @@ function WindowModule.create(lib, config)
     pcall(function()
       gui:Destroy()
     end)
+    -- Reiniciar (6.13/6.14): depois da saida animada e da limpeza,
+    -- chama OnRestart (o script recarrega a UI de novo — no test-all,
+    -- o loadstring do ultimo commit). Sem OnRestart, Reiniciar so
+    -- fecha a janela: a library nao sabe como recarregar o script.
+    if window._restartPending and type(config.OnRestart) == "function" then
+      window._restartPending = false
+      pcall(config.OnRestart)
+    end
   end
   function window:Destroy()
     if window._destroyed or window._closing then return end
@@ -400,7 +425,7 @@ function WindowModule.create(lib, config)
   -- a transparencia e do estado, nao da pressao.
   local function launcherOpen(open, easing)
     local revealScale = launcher:FindFirstChild("Reveal")
-    if revealScale then motion:to(revealScale, { Scale = open and 0.9 or 1 }, Motion.Duration.Surface, nil, easing) end
+    if revealScale then motion:to(revealScale, { Scale = open and Spec.LAUNCHER_OPEN_SCALE or 1 }, Motion.Duration.Surface, nil, easing) end
     if launcher:IsA("CanvasGroup") then motion:to(launcher, { GroupTransparency = open and 0.5 or 0 }, Motion.Duration.Surface, nil, easing) end
   end
 
@@ -452,8 +477,8 @@ function WindowModule.create(lib, config)
   -- Linha acima do rodape, de ponta a ponta: nav e pagina terminam nela.
   local divider = Instance.new("Frame")
   divider.Name = "FooterLine"
-  divider.Position = UDim2.new(0, 12, 1, -Spec.FOOTER_H)
-  divider.Size = UDim2.new(1, -24, 0, 1)
+  divider.Position = UDim2.new(0, Spec.INSET, 1, -Spec.FOOTER_H)
+  divider.Size = UDim2.new(1, -2 * Spec.INSET, 0, Spec.LINE_H)
   divider.BackgroundColor3 = theme.Divider
   divider.BorderSizePixel = 0
   divider.Parent = panel
@@ -463,12 +488,12 @@ function WindowModule.create(lib, config)
   rail.BackgroundColor3 = theme.Surface
   rail.BackgroundTransparency = .68
   rail.BorderSizePixel = 0
-  rail.Position = UDim2.fromOffset(5, contentTop + 5)
-  rail.Size = UDim2.new(0, tabWidth - 10, 1, -contentTop - Spec.FOOTER_H - 10)
-  rail.ZIndex = 1
+  rail.Position = UDim2.fromOffset(Spec.RAIL_INSET, contentTop + Spec.RAIL_INSET)
+  rail.Size = UDim2.new(0, tabWidth - 2 * Spec.RAIL_INSET, 1, -contentTop - Spec.FOOTER_H - 2 * Spec.RAIL_INSET)
+  rail.ZIndex = Spec.LAYER.Rail
   rail.ClipsDescendants = true
   rail.Parent = panel
-  nav.ZIndex = 2
+  nav.ZIndex = Spec.LAYER.Nav
   corner(nav, theme.RadiusTable.Card)
   corner(rail, theme.RadiusTable.Card)
   -- A superficie da sidebar (o local onde os botoes de pagina ficam)
@@ -487,8 +512,12 @@ function WindowModule.create(lib, config)
   actionsBar.BackgroundTransparency = 1
   actionsBar.BorderSizePixel = 0
   actionsBar.AnchorPoint = Vector2.new(1, 0)
-  actionsBar.Position = UDim2.new(1, -10, 0, 8)
-  actionsBar.Size = UDim2.fromOffset(146, 34)
+  actionsBar.Position = UDim2.new(1, -Spec.HEADER_ACTIONS_RIGHT, 0, Spec.HEADER_ACTIONS_TOP)
+  -- 4 botoes no maximo (Info, Config, Minimizar, Fechar):
+  -- 4x30 + 3x7 de gap + 4 de padding = 145. O Reiniciar fica no
+  -- rodape (com icone + nome), nao na topbar: so o icone em cima nao
+  -- deixa claro que e para reiniciar.
+  actionsBar.Size = UDim2.fromOffset(Spec.HEADER_ACTIONS_MAX * Spec.HEADER_ACTION + (Spec.HEADER_ACTIONS_MAX - 1) * Spec.HEADER_ACTIONS_GAP + 2 * Spec.HEADER_ACTIONS_PAD, Spec.HEADER_ACTION + 2 * Spec.HEADER_ACTIONS_PAD)
   actionsBar.ScrollingDirection = Enum.ScrollingDirection.X
   actionsBar.ScrollBarThickness = 0
   actionsBar.AutomaticCanvasSize = Enum.AutomaticSize.None
@@ -499,13 +528,13 @@ function WindowModule.create(lib, config)
   actionsLayout.SortOrder = Enum.SortOrder.LayoutOrder
   actionsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
   actionsLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-  actionsLayout.Padding = UDim.new(0, 7)
+  actionsLayout.Padding = UDim.new(0, Spec.HEADER_ACTIONS_GAP)
   actionsLayout.Parent = actionsBar
   local actionsPadding = Instance.new("UIPadding")
-  actionsPadding.PaddingTop = UDim.new(0, 2)
-  actionsPadding.PaddingBottom = UDim.new(0, 2)
-  actionsPadding.PaddingLeft = UDim.new(0, 2)
-  actionsPadding.PaddingRight = UDim.new(0, 2)
+  actionsPadding.PaddingTop = UDim.new(0, Spec.HEADER_ACTIONS_PAD)
+  actionsPadding.PaddingBottom = UDim.new(0, Spec.HEADER_ACTIONS_PAD)
+  actionsPadding.PaddingLeft = UDim.new(0, Spec.HEADER_ACTIONS_PAD)
+  actionsPadding.PaddingRight = UDim.new(0, Spec.HEADER_ACTIONS_PAD)
   actionsPadding.Parent = actionsBar
   local function headerAction(name,image,order,callback)
     local action = Instance.new("TextButton")
@@ -515,15 +544,15 @@ function WindowModule.create(lib, config)
     action.BackgroundTransparency = .12
     action.BorderSizePixel = 0
     action.LayoutOrder = order
-    action.Size = UDim2.fromOffset(30,30)
+    action.Size = UDim2.fromOffset(Spec.HEADER_ACTION, Spec.HEADER_ACTION)
     action.Parent = actionsBar
     local edge = stroke(action,theme.Outline)
     edge.Transparency = .35
     corner(action, theme.RadiusTable.HeaderButton)
     local holder = Instance.new("Frame")
     holder.BackgroundTransparency = 1
-    holder.Size = UDim2.fromOffset(18,18)
-    holder.Position = UDim2.fromOffset(6,6)
+    holder.Size = UDim2.fromOffset(Spec.ICON, Spec.ICON)
+    holder.Position = UDim2.fromOffset((Spec.HEADER_ACTION - Spec.ICON) / 2, (Spec.HEADER_ACTION - Spec.ICON) / 2)
     holder.Parent = action
     Assets.createIcon(holder,image)
     lifetime:connect(action.Activated,callback)
@@ -533,7 +562,34 @@ function WindowModule.create(lib, config)
     end
     return action
   end
+  -- Fechar (X) na topbar, com Confirm Box. O Reiniciar fica no rodape
+  -- (com icone + nome), nao na topbar. Cancelar preserva a janela e o
+  -- estado; confirmar inicia a transicao adequada (fechar destroi,
+  -- reiniciar destroi e chama OnRestart, se houver).
+  local function askClose()
+    if Overlay.busy() then return end
+    Overlay.confirm(lifetime, {
+      Title = "Fechar",
+      Content = "Fechar a janela? Ela será destruída.",
+      ConfirmTitle = "Fechar",
+      ConfirmStyle = "danger",
+      OnConfirm = function() window:Close() end,
+    }, lib._lifetime, selectedFont, config.Animations)
+  end
+  local function askRestart()
+    if Overlay.busy() then return end
+    Overlay.confirm(lifetime, {
+      Title = "Reiniciar",
+      Content = "Reiniciar o script? Ele será destruído e carregado de novo.",
+      ConfirmTitle = "Reiniciar",
+      ConfirmStyle = "primary",
+      OnConfirm = function() window:Restart() end,
+    }, lib._lifetime, selectedFont, config.Animations)
+  end
+  -- Ordem na topbar (esquerda -> direita): Info, Config, Minimizar,
+  -- Fechar (X no extremo direito).
   local minimize = headerAction("Minimize","exodus.minimize",3,function() window:Hide() end)
+  headerAction("Close","exodus.close",4,askClose)
   local shortcuts = {}
   for index,key in ipairs({"Config","Info"}) do
     local shortcut = headerAction(key,key == "Config" and "exodus.adjust" or "exodus.information",3-index,function()
@@ -582,14 +638,14 @@ function WindowModule.create(lib, config)
     button.Text = buttonConfig.Title or tostring(id)
     button.TextColor3 = Spec.textColor(button, theme.Text)
     button.Font = Enum.Font.GothamBold
-    button.TextSize = 12
-    button.Size = UDim2.fromOffset(120,30)
+    button.TextSize = Spec.TEXT.body
+    button.Size = UDim2.fromOffset(Spec.FOOTER_BUTTON_W, Spec.FOOTER_BUTTON_H)
     button.LayoutOrder = #window._footerButtons + 1
     button.TextTruncate = Enum.TextTruncate.AtEnd
     button.Parent = footer
     local buttonCtx = Scope.attach(ctx, button)
     local buttonLifetime = buttonCtx.lifetime
-    corner(button, theme.RadiusTable.HeaderButton or 9)
+    corner(button, theme.RadiusTable.HeaderButton or Spec.RADIUS.headerButton)
     local buttonStroke = stroke(button)
     local padding = Instance.new("UIPadding")
     padding.Parent = button
@@ -610,14 +666,14 @@ function WindowModule.create(lib, config)
       if holder then
         holder:Destroy()
       end
-      padding.PaddingLeft = UDim.new(0,icon and 22 or 0)
+      padding.PaddingLeft = UDim.new(0, icon and Spec.FOOTER_BUTTON_ICON_PAD or 0)
       if icon then
         local newHolder = Instance.new("Frame")
         newHolder.Name = "IconHolder"
         newHolder.BackgroundTransparency = 1
         newHolder.AnchorPoint = Vector2.new(0, 0.5)
-        newHolder.Position = UDim2.new(0,8,.5,0)
-        newHolder.Size = UDim2.fromOffset(16, 16)
+        newHolder.Position = UDim2.new(0, Spec.FOOTER_BUTTON_ICON_X, 0.5, 0)
+        newHolder.Size = UDim2.fromOffset(Spec.ICON_SM, Spec.ICON_SM)
         newHolder.Parent = button
         Assets.createIcon(newHolder, icon)
       end
@@ -668,6 +724,12 @@ function WindowModule.create(lib, config)
     return footerButton
   end
 
+  -- Reiniciar nativo no rodape (com icone + nome), nao na topbar: so
+  -- o icone em cima nao deixa claro que e para reiniciar. Abre o
+  -- mesmo Confirm Box; confirmar destroi e chama OnRestart.
+  local restartButton = makeFooterButton({ Id = "reload", Title = "Reiniciar", Icon = "exodus.restart", Callback = askRestart })
+  window._restartButton = restartButton
+
   function window:_refreshFooter()
     local count = 0
     for _, item in ipairs(window._footerButtons) do
@@ -687,12 +749,12 @@ function WindowModule.create(lib, config)
   overflowButton.Text = "..."
   overflowButton.TextColor3 = Spec.textColor(overflowButton, theme.Text)
   overflowButton.Font = Enum.Font.GothamBold
-  overflowButton.TextSize = 14
-  overflowButton.Size = UDim2.new(0, 40, 0, 30)
+  overflowButton.TextSize = Spec.TEXT.button
+  overflowButton.Size = UDim2.new(0, Spec.OVERFLOW_BUTTON_W, 0, Spec.FOOTER_BUTTON_H)
   overflowButton.Visible = false
   overflowButton.LayoutOrder = 1000
   overflowButton.Parent = footer
-  corner(overflowButton, theme.RadiusTable.HeaderButton or 9)
+  corner(overflowButton, theme.RadiusTable.HeaderButton or Spec.RADIUS.headerButton)
   window._overflowButton = overflowButton
   stroke(overflowButton)
   local overflowMenu
@@ -707,10 +769,10 @@ function WindowModule.create(lib, config)
     overflowMenu.BackgroundColor3 = Theme.current.DropdownHolder
     overflowMenu.BorderSizePixel = 0
     overflowMenu.AnchorPoint = Vector2.new(1, 1)
-    overflowMenu.Position = UDim2.new(1, -12, 1, -Spec.FOOTER_H - 4)
+    overflowMenu.Position = UDim2.new(1, -Spec.INSET, 1, -Spec.FOOTER_H - Spec.OVERFLOW_MENU_GAP)
     overflowMenu.AutomaticSize = Enum.AutomaticSize.Y
-    overflowMenu.Size = UDim2.new(0, 180, 0, 0)
-    overflowMenu.ZIndex = 8
+    overflowMenu.Size = UDim2.new(0, Spec.OVERFLOW_MENU_W, 0, 0)
+    overflowMenu.ZIndex = Spec.LAYER.OverflowMenu
     overflowMenu.Parent = panel
     local menuCtx = Scope.attach(ctx, overflowMenu)
     local visibleIndex = 0
@@ -721,10 +783,10 @@ function WindowModule.create(lib, config)
     menuLayout.Padding = UDim.new(0, Spec.CARD_GAP)
     menuLayout.Parent = overflowMenu
     local menuPadding = Instance.new("UIPadding")
-    menuPadding.PaddingTop = UDim.new(0, 6)
-    menuPadding.PaddingBottom = UDim.new(0, 6)
-    menuPadding.PaddingLeft = UDim.new(0, 6)
-    menuPadding.PaddingRight = UDim.new(0, 6)
+    menuPadding.PaddingTop = UDim.new(0, Spec.OVERFLOW_MENU_PAD)
+    menuPadding.PaddingBottom = UDim.new(0, Spec.OVERFLOW_MENU_PAD)
+    menuPadding.PaddingLeft = UDim.new(0, Spec.OVERFLOW_MENU_PAD)
+    menuPadding.PaddingRight = UDim.new(0, Spec.OVERFLOW_MENU_PAD)
     menuPadding.Parent = overflowMenu
     for index, footerButton in ipairs(window._footerButtons) do
       if footerButton._visible then visibleIndex += 1 end
@@ -735,14 +797,14 @@ function WindowModule.create(lib, config)
         item.Text = footerButton.Title
         item.TextColor3 = Spec.textColor(item, Theme.current.Text)
         item.Font = Enum.Font.Gotham
-        item.TextSize = 12
+        item.TextSize = Spec.TEXT.body
         item.TextXAlignment = Enum.TextXAlignment.Left
         item.TextTruncate = Enum.TextTruncate.AtEnd
-        item.Size = UDim2.new(1, 0, 0, 28)
+        item.Size = UDim2.new(1, 0, 0, Spec.CONTROL_H)
         item.Parent = overflowMenu
         local itemPadding = Instance.new("UIPadding")
-        itemPadding.PaddingLeft = UDim.new(0, 10)
-        itemPadding.PaddingRight = UDim.new(0, 10)
+        itemPadding.PaddingLeft = UDim.new(0, Spec.OVERFLOW_ITEM_PAD)
+        itemPadding.PaddingRight = UDim.new(0, Spec.OVERFLOW_ITEM_PAD)
         itemPadding.Parent = item
         corner(item, theme.RadiusTable.Control)
         stroke(item)
@@ -760,24 +822,47 @@ function WindowModule.create(lib, config)
   local scale = Instance.new("UIScale")
   scale.Parent = panel
   local targetScale = 1
+  -- Tamanho atual do painel: o de config, ou o do redimensionamento
+  -- manual (seção 8). O fit usa ele, nao o `size` original, senao a
+  -- janela redimensionada voltava a escala do tamanho antigo.
+  local manualSize = nil
   local function fit()
     if config.AutoScale == false then return end
     local viewport = gui.AbsoluteSize
     if viewport.X <= 0 or viewport.Y <= 0 then return end
-    local width = size.X.Scale * viewport.X + size.X.Offset
-    local height = size.Y.Scale * viewport.Y + size.Y.Offset
-    targetScale = math.min(1, math.max(0.1, (viewport.X - 24) / math.max(width, 1)),
-      math.max(0.1, (viewport.Y - 24) / math.max(height, 1)))
+    local base = manualSize or size
+    local width = base.X.Scale * viewport.X + base.X.Offset
+    local height = base.Y.Scale * viewport.Y + base.Y.Offset
+    targetScale = math.min(1, math.max(0.1, (viewport.X - Spec.WINDOW_EDGE_MARGIN) / math.max(width, 1)),
+      math.max(0.1, (viewport.Y - Spec.WINDOW_EDGE_MARGIN) / math.max(height, 1)))
     if not window._minimized then motion:to(scale, { Scale = targetScale }) end
   end
   lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"), fit)
   fit()
+  -- Mantem a janela utilizavel na area disponivel (seção 8): pelo
+  -- menos DRAG_MIN_VISIBLE_X px de largura e a topbar (60px) na tela.
+  -- O painel e centrado (AnchorPoint 0.5, 0.5): trava o centro.
+  local function clampPanelPosition()
+    local viewport = gui.AbsoluteSize
+    if viewport.X <= 0 or viewport.Y <= 0 then return end
+    local w, h = panel.AbsoluteSize.X, panel.AbsoluteSize.Y
+    if w <= 0 or h <= 0 then return end
+    local centerX = panel.Position.X.Scale * viewport.X + panel.Position.X.Offset
+    local centerY = panel.Position.Y.Scale * viewport.Y + panel.Position.Y.Offset
+    local minCenterX = w / 2 - (w - Spec.DRAG_MIN_VISIBLE_X)
+    local maxCenterX = viewport.X - (w / 2 - (w - Spec.DRAG_MIN_VISIBLE_X))
+    local minCenterY = h / 2
+    local maxCenterY = viewport.Y - Spec.DRAG_MIN_VISIBLE_Y + h / 2
+    centerX = math.clamp(centerX, minCenterX, maxCenterX)
+    centerY = math.clamp(centerY, minCenterY, maxCenterY)
+    panel.Position = UDim2.new(0.5, centerX - viewport.X * 0.5, 0.5, centerY - viewport.Y * 0.5)
+  end
   function window:Show()
     if window._destroyed or window._closing then return end
     window._minimized = false
     panel.Interactable = true
     if not panel.Visible then
-      scale.Scale = targetScale * 0.96
+      scale.Scale = targetScale * Spec.ENTER_SCALE
       if panel:IsA("CanvasGroup") then panel.GroupTransparency = 1 end
       -- O contorno nao segue o GroupTransparency: sem animar ele junto,
       -- aparecia antes do painel e sumia depois do resto.
@@ -789,11 +874,11 @@ function WindowModule.create(lib, config)
     -- O Sine espalha o fade pela duracao inteira e a entrada fica visivel.
     local enterEasing = Enum.EasingStyle.Sine
     if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 0 }, Motion.Duration.Surface, nil, enterEasing) end
-    motion:to(panelStroke, { Transparency = 0.46 }, Motion.Duration.Surface, nil, enterEasing)
+    motion:to(panelStroke, { Transparency = Spec.OUTLINE_TRANSPARENCY }, Motion.Duration.Surface, nil, enterEasing)
     motion:to(scale, { Scale = targetScale }, Motion.Duration.Surface, nil, enterEasing)
     -- O launcher PERMANECE VISIVEL com o hub aberto: fica menor e
     -- transparente (estado "aberto") e segue clicavel para fechar.
-    if not launcher.Visible then Motion.reveal(motion, launcher, true, nil, enterEasing) end
+    if not launcher.Visible then Motion.reveal(motion, launcher, true, nil, enterEasing, Motion.Duration.MiniReveal) end
     reopen.Interactable = true
     launcherOpen(true, enterEasing)
   end
@@ -804,11 +889,11 @@ function WindowModule.create(lib, config)
     if panel.Visible then
       if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 1 }, Motion.Duration.Surface) end
       motion:to(panelStroke, { Transparency = 1 }, Motion.Duration.Surface)
-      motion:to(scale, { Scale = targetScale * 0.96 }, Motion.Duration.Surface, function()
+      motion:to(scale, { Scale = targetScale * Spec.ENTER_SCALE }, Motion.Duration.Surface, function()
         if window._minimized then panel.Visible = false end
       end)
     end
-    if not launcher.Visible then Motion.reveal(motion, launcher, true) end
+    if not launcher.Visible then Motion.reveal(motion, launcher, true, nil, nil, Motion.Duration.MiniReveal) end
     reopen.Interactable = true
     launcherOpen(false)
   end
@@ -824,16 +909,16 @@ function WindowModule.create(lib, config)
       -- Janela minimizada: so a mini esta na tela. Espera o fade dela
       -- terminar antes de desmontar; sem nada na tela, desmonta na hora.
       if launcher.Visible then
-        Motion.reveal(motion, launcher, false, destroyNow)
+        Motion.reveal(motion, launcher, false, destroyNow, nil, Motion.Duration.MiniReveal)
       else
         destroyNow()
       end
       return
     end
-    if launcher.Visible then Motion.reveal(motion, launcher, false) end
+    if launcher.Visible then Motion.reveal(motion, launcher, false, nil, nil, Motion.Duration.MiniReveal) end
     if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 1 }, Motion.Duration.Surface) end
     motion:to(panelStroke, { Transparency = 1 }, Motion.Duration.Surface)
-    motion:to(scale, { Scale = targetScale * 0.96 }, Motion.Duration.Surface, function()
+    motion:to(scale, { Scale = targetScale * Spec.ENTER_SCALE }, Motion.Duration.Surface, function()
       destroyNow()
     end)
   end
@@ -843,6 +928,25 @@ function WindowModule.create(lib, config)
     else
       window:Show()
     end
+  end
+  -- Reiniciar (6.13/6.14): sai com a animacao de saida, limpa tudo e
+  -- chama config.OnRestart. Idempotente: se ja esta fechando, nao faz
+  -- nada (evita duplicar a instancia num duplo clique).
+  function window:Restart()
+    if window._destroyed or window._closing then return end
+    -- Reiniciar preserva o estado (seção 9): salva os Options atuais
+    -- no ambiente global antes da saída; a instância nova restaura
+    -- cada Id quando o componente é registrado (State.register).
+    -- Sem ambiente gravável, o snapshot é pulado e o reinício segue
+    -- normal (a janela nova nasce com os Defaults).
+    local env = Env.globalEnv()
+    if type(env) == "table" then
+      pcall(function()
+        env.ExodusUiSavedOptions = Config.snapshot(lib.Options)
+      end)
+    end
+    window._restartPending = true
+    window:Close()
   end
 
   if config.Visible ~= false then window:Show() else window:Hide() end
@@ -867,7 +971,7 @@ function WindowModule.create(lib, config)
     launcherDragged = false
   end)
 
-  -- Arrastar pela title bar.
+  -- Arrastar pela title bar (seção 8).
   local okUis, uis = pcall(function()
     return game:GetService("UserInputService")
   end)
@@ -876,6 +980,25 @@ function WindowModule.create(lib, config)
     local dragStart, startPosition
     lifetime:connect(titleBar.InputBegan, function(input)
       if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        -- Clique num botão do header (Info/Config/Reiniciar/Minimizar/
+        -- Fechar) NÃO arrasta: o input chega no titleBar também, então
+        -- verifica se há um botão de ação naquela posição. Sem a API
+        -- (ambiente sem GetGuiObjectsAtPosition), arrasta como antes.
+        local overAction = false
+        local okObjects, objects = pcall(function()
+          return gui:GetGuiObjectsAtPosition(input.Position.X, input.Position.Y)
+        end)
+        if okObjects and type(objects) == "table" then
+          for _, object in ipairs(objects) do
+            local node = object
+            while node do
+              if node == actionsBar then overAction = true break end
+              node = node.Parent
+            end
+            if overAction then break end
+          end
+        end
+        if overAction then return end
         dragging = true
         dragStart = input.Position
         startPosition = panel.Position
@@ -890,6 +1013,7 @@ function WindowModule.create(lib, config)
           startPosition.Y.Scale,
           startPosition.Y.Offset + delta.Y
         )
+        clampPanelPosition()
       end
     end)
     lifetime:connect(uis.InputEnded, function(input)
@@ -897,6 +1021,101 @@ function WindowModule.create(lib, config)
         dragging = false
       end
     end)
+    -- Redimensionar pela borda (seção 8): pressionar-e-segurar o grip
+    -- no canto inferior direito por RESIZE_HOLD e arrastar. O hold
+    -- diferencia do arrastar (que move a janela) e do clique — sem
+    -- ele, qualquer toque na borda redimensionaria sem querer.
+    -- Respeita mínimo/máximo; o conteúdo se adapta (nav/páginas/
+    -- footer usam UDim2 relativo ao painel) e o fit recalcula a escala.
+    if config.Resizable ~= false then
+      -- Frame (não TextButton): um botão aqui, com ZIndex alto, viraria
+      -- o "botão do topo" em qualquer clique (o input chega em todos os
+      -- botões sobrepostos) e roubaria o feedback dos outros botões.
+      -- Frame com Active recebe InputBegan/InputEnded do mesmo jeito e
+      -- não entra na lista de botões do GetGuiObjectsAtPosition.
+      local grip = Instance.new("Frame")
+      grip.Name = "ResizeGrip"
+      grip.Active = true
+      grip.BackgroundTransparency = 1
+      grip.BorderSizePixel = 0
+      grip.AnchorPoint = Vector2.new(1, 1)
+      grip.Position = UDim2.new(1, -Spec.RESIZE_GRIP_OFFSET, 1, -Spec.RESIZE_GRIP_OFFSET)
+      grip.Size = UDim2.fromOffset(Spec.RESIZE_GRIP, Spec.RESIZE_GRIP)
+      grip.ZIndex = Spec.LAYER.ResizeGrip
+      grip.Parent = panel
+      -- Grip visual: 3 linhas diagonais, sutis; clareiam quando o
+      -- resize arma, para o usuário ver que segurou o bastante.
+      local gripLines = {}
+      for i = 1, Spec.RESIZE_GRIP_LINES do
+        local line = Instance.new("Frame")
+        line.Name = "GripLine"
+        line.BorderSizePixel = 0
+        line.BackgroundColor3 = theme.TextMuted
+        line.BackgroundTransparency = 0.6
+        line.AnchorPoint = Vector2.new(1, 1)
+        line.Position = UDim2.new(1, -Spec.RESIZE_GRIP_OFFSET, 1, -Spec.RESIZE_GRIP_OFFSET - (i - 1) * Spec.RESIZE_GRIP_LINE_GAP)
+        line.Size = UDim2.fromOffset(Spec.RESIZE_GRIP_LINE_W + i * Spec.RESIZE_GRIP_LINE_STEP, Spec.RESIZE_GRIP_LINE_H)
+        line.Rotation = -45
+        line.Parent = grip
+        gripLines[i] = line
+      end
+      local function gripGlow(armed)
+        for _, line in ipairs(gripLines) do
+          line.BackgroundTransparency = armed and 0.1 or 0.6
+          line.BackgroundColor3 = armed and theme.Accent or theme.TextMuted
+        end
+      end
+      local pressTime, pressPos, resizing, resizeStart, resizeSize
+      local function cancelResize()
+        pressTime = nil
+        pressPos = nil
+        if resizing then
+          resizing = false
+          gripGlow(false)
+          fit()
+          clampPanelPosition()
+        end
+      end
+      lifetime:connect(grip.InputBegan, function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+          pressTime = os.clock()
+          pressPos = input.Position
+          resizing = false
+        end
+      end)
+      lifetime:connect(uis.InputChanged, function(input)
+        if not pressTime then return end
+        if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
+        if not resizing then
+          -- Só arma depois do hold: arrastar antes disso é clique/
+          -- toque normal, não resize. O início do resize é a posição
+          -- atual (não a do press), para o painel não pular.
+          if os.clock() - pressTime < Spec.RESIZE_HOLD then return end
+          resizing = true
+          resizeStart = input.Position
+          resizeSize = Vector2.new(panel.Size.X.Offset, panel.Size.Y.Offset)
+          gripGlow(true)
+          return
+        end
+        local viewport = gui.AbsoluteSize
+        if viewport.X <= 0 or viewport.Y <= 0 then return end
+        local dx = input.Position.X - resizeStart.X
+        local dy = input.Position.Y - resizeStart.Y
+        local newW = math.clamp(resizeSize.X + dx, Spec.WINDOW_MIN_W, math.max(Spec.WINDOW_MIN_W, viewport.X - Spec.WINDOW_EDGE_MARGIN))
+        local newH = math.clamp(resizeSize.Y + dy, Spec.WINDOW_MIN_H, math.max(Spec.WINDOW_MIN_H, viewport.Y - Spec.WINDOW_EDGE_MARGIN))
+        manualSize = UDim2.fromOffset(newW, newH)
+        panel.Size = manualSize
+        fit()
+        clampPanelPosition()
+      end)
+      lifetime:connect(uis.InputEnded, function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+          cancelResize()
+        end
+      end)
+      lifetime:connect(uis.WindowFocusReleased, cancelResize)
+      window._resizeGrip = grip
+    end
     -- MinimizeKey reabre/fecha o menu.
     if minimizeKey then
       lifetime:connect(uis.InputBegan, function(input, gameProcessed)
@@ -927,7 +1146,7 @@ function WindowModule.create(lib, config)
     mini:AddSettings(group)
   end
   function window:AddTab(tabConfig)
-    tabConfig = tabConfig or {}
+    if type(tabConfig) ~= "table" then tabConfig = {} end
     local navButton = Instance.new("TextButton")
     navButton.Name = "NavButton"
     navButton.BackgroundColor3 = theme.PageButton
@@ -936,7 +1155,7 @@ function WindowModule.create(lib, config)
     navButton.Text = ""
     navButton.Size = UDim2.new(1, 0, 0, Spec.NAV_BUTTON_H)
     navButton.Parent = nav
-    corner(navButton, theme.RadiusTable.TitleBar or 14)
+    corner(navButton, theme.RadiusTable.TitleBar or Spec.RADIUS.titleBar)
     local navButtonStroke = stroke(navButton)
     local navLabel = Instance.new("TextLabel")
     navLabel.Name = "Title"
@@ -945,7 +1164,7 @@ function WindowModule.create(lib, config)
     navLabel.TextTruncate = Enum.TextTruncate.AtEnd
     navLabel.TextColor3 = Spec.textColor(navLabel, theme.Text)
     navLabel.Font = Enum.Font.GothamMedium
-    navLabel.TextSize = 12
+    navLabel.TextSize = Spec.TEXT.body
     navLabel.TextXAlignment = Enum.TextXAlignment.Left
     navLabel.Parent = navButton
     local tab = TabModule.create(ctx, pages, navButton, tabConfig)
@@ -959,7 +1178,7 @@ function WindowModule.create(lib, config)
       navLabel.TextColor3 = Spec.textColor(navLabel, t.Text)
       navButtonStroke.Color = t.Outline
       local navCorner = navButton:FindFirstChildOfClass("UICorner")
-      if navCorner then navCorner.CornerRadius = UDim.new(0, t.RadiusTable.TitleBar or 14) end
+      if navCorner then navCorner.CornerRadius = UDim.new(0, t.RadiusTable.TitleBar or Spec.RADIUS.titleBar) end
     end
     local navCtx = Scope.attach(ctx, navButton)
     window._paints[tab._paint] = tab._paint
@@ -988,7 +1207,7 @@ function WindowModule.create(lib, config)
     if window._selectedTab == tab then return end
     local previous = window._selectedTab
     window._selectedTab = tab
-    tab.Instance.Position = UDim2.fromOffset(0,8)
+    tab.Instance.Position = UDim2.fromOffset(0, Spec.PAGE_SLIDE)
     motion:to(tab.Instance, { Position = UDim2.fromOffset(0, 0) }, Motion.Duration.Surface)
     if pages:IsA("CanvasGroup") then
       pages.GroupTransparency = 0.75
@@ -1010,7 +1229,7 @@ function WindowModule.create(lib, config)
   end
 
   function window:AddFooterButton(buttonConfig)
-    buttonConfig = buttonConfig or {}
+    if type(buttonConfig) ~= "table" then buttonConfig = {} end
     if buttonConfig.Id and window._footerButtonsById[buttonConfig.Id] then
       warn("[ExodusUi] FooterButton '" .. tostring(buttonConfig.Id) .. "' ja existe. Use SetFooterButtons para trocar.")
       return nil
@@ -1021,6 +1240,7 @@ function WindowModule.create(lib, config)
   end
 
   function window:SetFooterButtons(list)
+    if type(list) ~= "table" then list = {} end
     minimize.Visible = false
     for _, footerButton in ipairs(window._footerButtons) do
       footerButton._destroyed = true
@@ -1030,7 +1250,10 @@ function WindowModule.create(lib, config)
     end
     window._footerButtons = {}
     window._footerButtonsById = {}
-    for _, buttonConfig in ipairs(list or {}) do
+    for _, buttonConfig in ipairs(list) do
+      if type(buttonConfig) ~= "table" then
+        warn("[ExodusUi] SetFooterButtons: botão ignorado (precisa ser uma tabela).")
+      else
       -- So o `minimize` tem comportamento padrao quando vem sem Callback.
       -- `close`/`reload` NAO tem comportamento embutido: o script precisa
       -- passar o proprio Callback (ex.: fechar via Window:Destroy()).
@@ -1040,6 +1263,7 @@ function WindowModule.create(lib, config)
         end
       end
       makeFooterButton(buttonConfig)
+      end
     end
     window:_refreshFooter()
   end
@@ -1050,6 +1274,60 @@ function WindowModule.create(lib, config)
     if footerButton then
       footerButton:Destroy()
     end
+  end
+
+  -- Troca o título em runtime (topbar e lançador, quando ele mostra a
+  -- letra do título). O subtítulo acompanha: SetSubTitle("") remove.
+  function window:SetTitle(text)
+    text = text or ""
+    window.Title = text
+    titleLabel.Text = text
+    if launcherLetter then
+      reopenLetter.Text = text ~= "" and text:sub(1, 1):upper() or "E"
+    end
+  end
+
+  function window:SetSubTitle(text)
+    if text == nil or text == "" then
+      if subtitleLabel then
+        subtitleLabel:Destroy()
+        subtitleLabel = nil
+      end
+      titleLabel.Position = UDim2.fromOffset(Spec.INSET + Spec.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, Spec.TITLEBAR_TITLE_Y)
+      return
+    end
+    if not subtitleLabel then
+      subtitleLabel = Instance.new("TextLabel")
+      subtitleLabel.Name = "SubTitle"
+      subtitleLabel.BackgroundTransparency = 1
+      subtitleLabel.TextTruncate = Enum.TextTruncate.AtEnd
+      subtitleLabel.TextColor3 = Spec.textColor(subtitleLabel, Theme.current.TextMuted)
+      subtitleLabel.TextTransparency = Theme.current.TransparencyTable.SecondaryText or 0.4
+      subtitleLabel.Font = Enum.Font.Gotham
+      subtitleLabel.TextSize = Spec.TEXT.small
+      subtitleLabel.TextXAlignment = Enum.TextXAlignment.Left
+      subtitleLabel.Position = UDim2.fromOffset(Spec.INSET + Spec.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, Spec.TITLEBAR_TITLE_Y_SUB + Spec.TITLEBAR_TITLE_H)
+      subtitleLabel.Size = UDim2.new(1, -Spec.TITLEBAR_TITLE_RIGHT, 0, Spec.TITLEBAR_SUB_H)
+      subtitleLabel.Parent = titleBar
+    end
+    subtitleLabel.Text = text
+    titleLabel.Position = UDim2.fromOffset(Spec.INSET + Spec.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, Spec.TITLEBAR_TITLE_Y_SUB)
+  end
+
+  -- Redimensiona a janela em runtime (mesmo caminho do grip manual:
+  -- o fit recalcula a escala e o conteúdo se adapta).
+  function window:SetSize(size)
+    if typeof(size) ~= "UDim2" then
+      warn("[ExodusUi] SetSize precisa de um UDim2.")
+      return
+    end
+    manualSize = size
+    panel.Size = size
+    fit()
+  end
+
+  function window:IsMinimized()
+    return window._minimized == true
   end
 
   function window:SetLogo(image)
@@ -1070,6 +1348,14 @@ function WindowModule.create(lib, config)
   end
 
   function window:AddMini(id, miniConfig)
+    if type(id) ~= "string" or id == "" then
+      warn("[ExodusUi] AddMini precisa de um Id (string).")
+      return nil
+    end
+    if miniConfig ~= nil and type(miniConfig) ~= "table" then
+      warn("[ExodusUi] AddMini('" .. id .. "'): config precisa ser uma tabela.")
+      miniConfig = nil
+    end
     local mini = MiniModule.create(ctx, id, miniConfig)
     -- Config = true: a mini ja vem com a config padrao (tamanho, cor,
     -- transparencia, invisivel, forma, travada) na primeira aba.
@@ -1089,8 +1375,118 @@ function WindowModule.create(lib, config)
     return mini
   end
 
+  -- Acha uma aba pelo título ou pelo Header ("Config"/"Info"). Devolve
+  -- a aba ou nil. Para listar todas, use GetTabs().
+  function window:GetTab(title)
+    for _, tab in ipairs(window._tabs) do
+      if tab.Title == title or tab.Header == title then
+        return tab
+      end
+    end
+    return nil
+  end
+
+  -- Abas desta janela (cópia; mexer na tabela não afeta a janela).
+  function window:GetTabs()
+    return table.clone(window._tabs)
+  end
+
+  -- Página padrão Info: aba com o asset de Info (o mesmo da topbar),
+  -- seção "Sobre" com o nome, a versão e um texto sobre a UI. Tudo
+  -- extensível: Extra(tab) recebe a aba para adicionar seções, e
+  -- SetInfoVersion/SetInfoAbout/SetInfoName atualizam o conteúdo em
+  -- tempo real, sem recriar a página.
+  -- config: { Title, Icon, Description, Name, Version, About,
+  --   AboutTitle, SectionTitle, Extra }
+  function window:AddInfoTab(infoConfig)
+    if type(infoConfig) ~= "table" then infoConfig = {} end
+    local tab = window:AddTab({
+      Title = infoConfig.Title or "Info",
+      Icon = infoConfig.Icon or "exodus.information",
+      Description = infoConfig.Description or "Sobre a ExodusUi",
+      Header = "Info",
+    })
+    if not tab then return nil end
+    local about = tab:AddSection(infoConfig.SectionTitle or "Sobre")
+    local uiName = about:AddDisplay({ Title = "UI", Content = infoConfig.Name or "ExodusUi" })
+    local version = about:AddDisplay({ Title = "Versão", Content = infoConfig.Version or lib.Version })
+    local aboutText = about:AddParagraph({
+      Title = infoConfig.AboutTitle or "ExodusUi",
+      Content = infoConfig.About or "UI open source para Roblox. Um tema, poucos componentes, um jeito só de fazer cada coisa.",
+    })
+    tab._info = { Name = uiName, Version = version, About = aboutText }
+    function tab:SetInfoName(text)
+      if tab._info and tab._info.Name then tab._info.Name:SetValue(text) end
+    end
+    function tab:SetInfoVersion(text)
+      if tab._info and tab._info.Version then tab._info.Version:SetValue(text) end
+    end
+    function tab:SetInfoAbout(text)
+      if tab._info and tab._info.About then tab._info.About:SetValue(text) end
+    end
+    if type(infoConfig.Extra) == "function" then pcall(infoConfig.Extra, tab) end
+    return tab
+  end
+
+  -- Página padrão Config: aba com salvar/carregar (usa SaveConfig/
+  -- LoadConfig da library, com o FileName indicado) e uma seção de
+  -- aparência com a cor dos textos. Cada padrão pode ser desligado
+  -- (SaveButton/LoadButton/Appearance = false) e Extra(tab) adiciona
+  -- seções. O colorpicker usa o Id "<IdPrefix>.TextColor" (padrão
+  -- "Config.TextColor"); mude IdPrefix se criar duas páginas Config.
+  -- config: { Title, Icon, Description, FileName = "default",
+  --   IdPrefix = "Config", SaveButton, LoadButton, Appearance,
+  --   SaveTitle, LoadTitle, SectionTitle, AppearanceTitle,
+  --   OnSave(ok), OnLoad(count), Extra }
+  function window:AddConfigTab(cfg)
+    if type(cfg) ~= "table" then cfg = {} end
+    local fileName = type(cfg.FileName) == "string" and cfg.FileName ~= "" and cfg.FileName or "default"
+    local prefix = cfg.IdPrefix or "Config"
+    local tab = window:AddTab({
+      Title = cfg.Title or "Config",
+      Icon = cfg.Icon or "exodus.settings",
+      Description = cfg.Description or "Configurações e aparência",
+      Header = "Config",
+    })
+    if not tab then return nil end
+    local section = tab:AddSection(cfg.SectionTitle or "Config")
+    if cfg.SaveButton ~= false then
+      section:AddButton({
+        Title = cfg.SaveTitle or "Salvar config",
+        Description = cfg.SaveDescription or ("Salva os Values de Options em " .. fileName .. ".json."),
+        Callback = function()
+          local ok = lib:SaveConfig(fileName)
+          if type(cfg.OnSave) == "function" then pcall(cfg.OnSave, ok) end
+          lib:Notify({ Title = "Config", Content = ok and "Config salva" or "Gravação indisponível", Channel = "toast" })
+        end,
+      })
+    end
+    if cfg.LoadButton ~= false then
+      section:AddButton({
+        Title = cfg.LoadTitle or "Carregar config",
+        Description = cfg.LoadDescription or ("Carrega " .. fileName .. ".json e aplica nos componentes."),
+        Callback = function()
+          local count = lib:LoadConfig(fileName)
+          if type(cfg.OnLoad) == "function" then pcall(cfg.OnLoad, count) end
+          lib:Notify({ Title = "Config", Content = "Opções carregadas: " .. tostring(count), Channel = "toast" })
+        end,
+      })
+    end
+    if cfg.Appearance ~= false then
+      local appearance = tab:AddSection(cfg.AppearanceTitle or "Aparência")
+      appearance:AddColorpicker(prefix .. ".TextColor", {
+        Title = "Cor dos textos",
+        Default = Color3.fromRGB(233, 240, 255),
+        Callback = function(color) window:SetTextColor(color) end,
+      })
+    end
+    if type(cfg.Extra) == "function" then pcall(cfg.Extra, tab) end
+    return tab
+  end
+
   function window:Dialog(dialogConfig)
-    dialogConfig = table.clone(dialogConfig or {})
+    if type(dialogConfig) ~= "table" then dialogConfig = {} end
+    dialogConfig = table.clone(dialogConfig)
     dialogConfig.TextColor = dialogConfig.TextColor or gui:GetAttribute("ExodusTextColor")
     local dialog = Overlay.dialog(lifetime, dialogConfig, lib._lifetime, selectedFont, config.Animations)
     if not dialog then return nil end
@@ -1102,6 +1498,7 @@ function WindowModule.create(lib, config)
         return TabModule.createSection(dialogCtx, self.Body, title)
       end
       function dialog:AddGroup(properties)
+        if type(properties) ~= "table" then properties = {} end
         return TabModule.createGroup(dialogCtx, self.Body, properties)
       end
       if type(dialogConfig.Build) == "function" then dialogConfig.Build(dialog) end

@@ -22,30 +22,50 @@ function Picker.open(ctx, handle, title)
       frame.Parent = box
       return frame
     end
-    local sv = field("Frame","SV",18,46,160,160)
+    local sv = field("Frame", "SV", Spec.PICKER_PAD, Spec.PICKER_SV_Y, Spec.PICKER_SV_SIZE, Spec.PICKER_SV_SIZE)
     local motion = Motion.new(life, ctx.animations)
-    local preview = field("Frame","Preview",194,46,148,72)
+    local preview = field("Frame", "Preview", Spec.PICKER_PAD + Spec.PICKER_SV_SIZE + Spec.PICKER_GAP, Spec.PICKER_SV_Y, Spec.PICKER_SIDE_W, Spec.PICKER_PREVIEW_H)
     Controls.corner(preview, theme.RadiusTable.Control)
     Motion.outline(preview, theme.Outline)
-    local hex = field("TextBox","Hex",194,130,148,36)
+    local hex = field("TextBox", "Hex", Spec.PICKER_PAD + Spec.PICKER_SV_SIZE + Spec.PICKER_GAP, Spec.PICKER_SV_Y + Spec.PICKER_PREVIEW_H + Spec.CARD_GAP, Spec.PICKER_SIDE_W, Spec.PICKER_HEX_H)
     Controls.field(hex)
     local function caption(name, x, y, width)
-      local label = field("TextLabel", name, x, y, width, 17)
+      local label = field("TextLabel", name, x, y, width, Spec.PICKER_CAPTION_H)
       label.BackgroundTransparency = 1
       label.TextColor3 = Spec.textColor(label, theme.TextMuted)
       label.TextTransparency = theme.TransparencyTable.SecondaryText
-      label.TextSize = 12
+      label.TextSize = Spec.TEXT.body
       label.TextXAlignment = Enum.TextXAlignment.Left
       return label
     end
-    local opacity = caption("Opacity", 18, 261, 324)
-    caption("HueCaption", 18, 214, 324).Text = "Matiz"
+    local opacity = caption("Opacity", Spec.PICKER_PAD, Spec.PICKER_OPACITY_Y, Spec.PICKER_SLIDER_W)
+    caption("HueCaption", Spec.PICKER_PAD, Spec.PICKER_HUE_CAPTION_Y, Spec.PICKER_SLIDER_W).Text = "Matiz"
     local hue = Controls.slider(box, life, motion, {
-      Name = "Hue", Position = UDim2.fromOffset(18, 239), Size = UDim2.fromOffset(324, 9),
+      Name = "Hue", Position = UDim2.fromOffset(Spec.PICKER_PAD, Spec.PICKER_HUE_Y), Size = UDim2.fromOffset(Spec.PICKER_SLIDER_W, Spec.SLIDER_RAIL_H),
     })
     local alphaSlider = Controls.slider(box, life, motion, {
-      Name = "Alpha", Position = UDim2.fromOffset(18, 286), Size = UDim2.fromOffset(324, 9),
+      Name = "Alpha", Position = UDim2.fromOffset(Spec.PICKER_PAD, Spec.PICKER_ALPHA_Y), Size = UDim2.fromOffset(Spec.PICKER_SLIDER_W, Spec.SLIDER_RAIL_H),
     })
+    -- Gradiente de opacidade (6.3): o trilho mostra listras de contraste
+    -- por baixo e, por cima, a cor indo de transparente (esquerda) a
+    -- opaca (direita). Antes era uma barra escura lisa (o Fill solido
+    -- cobria o trilho). O Fill fica transparente, igual ao de matiz,
+    -- para nao cobrir o gradiente; o thumb marca o valor.
+    alphaSlider.Fill.BackgroundTransparency = 1
+    local fillEdge = alphaSlider.Fill:FindFirstChildOfClass("UIStroke")
+    if fillEdge then fillEdge.Transparency = 1 end
+    local function stripeSequence()
+      local light = Color3.new(0.62, 0.62, 0.62)
+      local dark = Color3.new(0.32, 0.32, 0.32)
+      local keys = {}
+      local stripes = 8
+      for i = 0, stripes - 1 do
+        local color = i % 2 == 0 and light or dark
+        keys[#keys + 1] = ColorSequenceKeypoint.new(i / stripes, color)
+        keys[#keys + 1] = ColorSequenceKeypoint.new((i + 1) / stripes, color)
+      end
+      return ColorSequence.new(keys)
+    end
     Controls.corner(sv, theme.RadiusTable.Control)
     Motion.outline(sv, theme.Outline)
     local function gradient(parent,rotation,colors,fade)
@@ -72,6 +92,29 @@ function Picker.open(ctx, handle, title)
     hue.Rail.BackgroundColor3 = white
     hue.Fill.BackgroundTransparency = 1
     gradient(hue.Rail, 0, ColorSequence.new(keys))
+    -- Listras de contraste por baixo do gradiente de opacidade, para a
+    -- ponta transparente ser visivel (fundo discreto, 6.3).
+    local checker = Instance.new("Frame")
+    checker.Name = "Checker"
+    checker.BackgroundColor3 = Color3.new(1, 1, 1)
+    checker.BorderSizePixel = 0
+    checker.Size = UDim2.fromScale(1, 1)
+    checker.ZIndex = 0
+    checker.Parent = alphaSlider.Rail
+    Controls.corner(checker, theme.RadiusTable.Pill)
+    gradient(checker, 0, stripeSequence())
+    local alphaGradient = Instance.new("Frame")
+    alphaGradient.Name = "AlphaGradient"
+    alphaGradient.BackgroundColor3 = draft
+    alphaGradient.BorderSizePixel = 0
+    alphaGradient.Size = UDim2.fromScale(1, 1)
+    alphaGradient.ZIndex = 0
+    alphaGradient.Parent = alphaSlider.Rail
+    Controls.corner(alphaGradient, theme.RadiusTable.Pill)
+    local alphaFade = Instance.new("UIGradient")
+    alphaFade.Rotation = 0
+    alphaFade.Transparency = NumberSequence.new(1, 0)
+    alphaFade.Parent = alphaGradient
     local function cursor(parent,w,height)
       local mark = Instance.new("Frame")
       mark.Size = UDim2.fromOffset(w,height)
@@ -81,7 +124,7 @@ function Picker.open(ctx, handle, title)
       mark.Parent = parent
       return mark
     end
-    local point = cursor(sv, 10, 10)
+    local point = cursor(sv, Spec.PICKER_CURSOR, Spec.PICKER_CURSOR)
     Controls.corner(point, theme.RadiusTable.Pill)
     local function refresh()
       sv.BackgroundColor3 = Color3.fromHSV(h,1,1)
@@ -90,7 +133,7 @@ function Picker.open(ctx, handle, title)
       alphaSlider:SetValue(1 - alpha)
       preview.BackgroundColor3 = draft
       preview.BackgroundTransparency = alpha
-      alphaSlider.Fill.BackgroundColor3 = draft
+      alphaGradient.BackgroundColor3 = draft
       opacity.Text = "Opacidade "..math.round((1-alpha)*100).."%"
       hex.Text = "#"..draft:ToHex():upper()
       hex.TextColor3 = Spec.textColor(hex, theme.Text)
@@ -127,7 +170,7 @@ function Picker.open(ctx, handle, title)
     refresh()
   end
   return Overlay.dialog(ctx.lifetime,{
-    Title = title, Height = 356, Render = render, _ParentDialog = ctx.dialog,
+    Title = title, Height = Spec.PICKER_DIALOG_H, Render = render, _ParentDialog = ctx.dialog,
     Buttons = {
       {Title="Aplicar",Validate=function() return handle._enabled and validate() end,Callback=function()
         handle:SetTransparency(alpha)
