@@ -379,14 +379,12 @@ function WindowModule.create(lib, config)
   function window:Destroy()
     if window._destroyed or window._closing then return end
     -- Fechar era instantaneo ("duro"): o Destroy destruia o gui na hora.
-    -- Com a UI na tela (janela visivel ou so a mini), some com fade e
-    -- so depois desmonta. Minimizada, so a mini esta na tela e ela some
-    -- com fade pelo Close() tambem.
-    if (panel.Visible or launcher.Visible) and panel:IsA("CanvasGroup") then
-      window:Close()
-      return
-    end
-    destroyNow()
+    -- Nunca destroi direto: sempre passa pelo Close() (atraso + fade
+    -- de saida + destroy como onComplete), mesmo sem nada visivel na
+    -- tela e mesmo com Animations = false (nesse caso o fade e
+    -- instantaneo, mas o atraso do Close() garante que nao e na hora).
+    window._mountPending = false
+    window:Close()
   end
 
   lifetime:connect(gui.Destroying, function() window:Destroy() end)
@@ -414,7 +412,7 @@ function WindowModule.create(lib, config)
       for _, child in ipairs(reopenLogo:GetChildren()) do
         child:Destroy()
       end
-      Assets.createIcon(reopenLogo, logo or "exodus.emblem")
+      Assets.createIcon(reopenLogo, logo or "exodus.emblem", { Size = UDim2.fromScale(1,1) })
     end
   end
   applyLogo()
@@ -562,10 +560,8 @@ function WindowModule.create(lib, config)
     end
     return action
   end
-  -- Fechar (X) na topbar, com Confirm Box. O Reiniciar fica no rodape
-  -- (com icone + nome), nao na topbar. Cancelar preserva a janela e o
-  -- estado; confirmar inicia a transicao adequada (fechar destroi,
-  -- reiniciar destroi e chama OnRestart, se houver).
+  -- Fechar (X) na topbar, com Confirm Box. Cancelar preserva a janela
+  -- e o estado; confirmar fecha (destroi a janela).
   local function askClose()
     if Overlay.busy() then return end
     Overlay.confirm(lifetime, {
@@ -574,16 +570,6 @@ function WindowModule.create(lib, config)
       ConfirmTitle = "Fechar",
       ConfirmStyle = "danger",
       OnConfirm = function() window:Close() end,
-    }, lib._lifetime, selectedFont, config.Animations)
-  end
-  local function askRestart()
-    if Overlay.busy() then return end
-    Overlay.confirm(lifetime, {
-      Title = "Reiniciar",
-      Content = "Reiniciar o script? Ele será destruído e carregado de novo.",
-      ConfirmTitle = "Reiniciar",
-      ConfirmStyle = "primary",
-      OnConfirm = function() window:Restart() end,
     }, lib._lifetime, selectedFont, config.Animations)
   end
   -- Ordem na topbar (esquerda -> direita): Info, Config, Minimizar,
@@ -724,11 +710,10 @@ function WindowModule.create(lib, config)
     return footerButton
   end
 
-  -- Reiniciar nativo no rodape (com icone + nome), nao na topbar: so
-  -- o icone em cima nao deixa claro que e para reiniciar. Abre o
-  -- mesmo Confirm Box; confirmar destroi e chama OnRestart.
-  local restartButton = makeFooterButton({ Id = "reload", Title = "Reiniciar", Icon = "exodus.restart", Callback = askRestart })
-  window._restartButton = restartButton
+  -- Reiniciar nao e nativo: o desenvolvedor cria o proprio botao de
+  -- reiniciar via AddFooterButton (com o asset que quiser), mostra o
+  -- Dialog dele e chama window:Restart(). Um botao nativo brigaria
+  -- com o hub e executaria a UI 2 vezes em vez de 1.
 
   function window:_refreshFooter()
     local count = 0
@@ -758,13 +743,20 @@ function WindowModule.create(lib, config)
   window._overflowButton = overflowButton
   stroke(overflowButton)
   local overflowMenu
+  -- Fechar o menu do "..." com a animacao de saida (fade + escala) e
+  -- so depois destruir: antes ele sumia seco (Destroy na hora).
+  local function closeOverflowMenu()
+    if not overflowMenu then return end
+    local menu = overflowMenu
+    overflowMenu = nil
+    Motion.reveal(motion, menu, false, function() menu:Destroy() end)
+  end
   lifetime:connect(overflowButton.Activated, function()
     if overflowMenu then
-      overflowMenu:Destroy()
-      overflowMenu = nil
+      closeOverflowMenu()
       return
     end
-    overflowMenu = Instance.new("Frame")
+    overflowMenu = Instance.new(config.Animations == false and "Frame" or "CanvasGroup")
     overflowMenu.Name = "OverflowMenu"
     overflowMenu.BackgroundColor3 = Theme.current.DropdownHolder
     overflowMenu.BorderSizePixel = 0
@@ -773,6 +765,8 @@ function WindowModule.create(lib, config)
     overflowMenu.AutomaticSize = Enum.AutomaticSize.Y
     overflowMenu.Size = UDim2.new(0, Spec.OVERFLOW_MENU_W, 0, 0)
     overflowMenu.ZIndex = Spec.LAYER.OverflowMenu
+    -- Nasce escondido: quem mostra e o reveal no fim (fade + escala).
+    overflowMenu.Visible = false
     overflowMenu.Parent = panel
     local menuCtx = Scope.attach(ctx, overflowMenu)
     local visibleIndex = 0
@@ -809,14 +803,16 @@ function WindowModule.create(lib, config)
         corner(item, theme.RadiusTable.Control)
         stroke(item)
         menuCtx.lifetime:connect(item.Activated, function()
-          overflowMenu:Destroy()
-          overflowMenu = nil
+          closeOverflowMenu()
           if footerButton._enabled and type(footerButton.Callback) == "function" then
             pcall(footerButton.Callback)
           end
         end)
       end
     end
+    -- O menu aparece com fade + escala (reveal, entrada Sine): antes
+    -- ele nascia visivel, sem animacao de entrada.
+    Motion.reveal(motion, overflowMenu, true)
   end)
 
   local scale = Instance.new("UIScale")
@@ -859,6 +855,7 @@ function WindowModule.create(lib, config)
   end
   function window:Show()
     if window._destroyed or window._closing then return end
+    window._mountPending = false
     window._minimized = false
     panel.Interactable = true
     if not panel.Visible then
@@ -878,12 +875,22 @@ function WindowModule.create(lib, config)
     motion:to(scale, { Scale = targetScale }, Motion.Duration.Surface, nil, enterEasing)
     -- O launcher PERMANECE VISIVEL com o hub aberto: fica menor e
     -- transparente (estado "aberto") e segue clicavel para fechar.
-    if not launcher.Visible then Motion.reveal(motion, launcher, true, nil, enterEasing, Motion.Duration.MiniReveal) end
+    -- O reveal e o launcherOpen mexem nos mesmos tweens
+    -- (GroupTransparency e o "Reveal"): se o launcherOpen rodar na
+    -- hora, ele cancela o reveal de 0.5s e a mini aparece seca. Por
+    -- isso o launcherOpen roda como onComplete do reveal (quando o
+    -- launcher nasceu escondido); quando ele ja estava visivel, e so
+    -- a troca de estado.
+    if not launcher.Visible then
+      Motion.reveal(motion, launcher, true, function() launcherOpen(true, enterEasing) end, enterEasing, Motion.Duration.MiniReveal)
+    else
+      launcherOpen(true, enterEasing)
+    end
     reopen.Interactable = true
-    launcherOpen(true, enterEasing)
   end
   function window:Hide()
     if window._destroyed or window._closing then return end
+    window._mountPending = false
     window._minimized = true
     panel.Interactable = false
     if panel.Visible then
@@ -893,33 +900,49 @@ function WindowModule.create(lib, config)
         if window._minimized then panel.Visible = false end
       end)
     end
-    if not launcher.Visible then Motion.reveal(motion, launcher, true, nil, nil, Motion.Duration.MiniReveal) end
+    -- O reveal e o launcherOpen mexem nos mesmos tweens: o launcherOpen
+    -- roda como onComplete do reveal (quando o launcher nasceu
+    -- escondido), senao ele cancela o reveal de 0.5s e a mini some
+    -- seca. Quando o launcher ja estava visivel, e so a troca de estado.
+    if not launcher.Visible then
+      Motion.reveal(motion, launcher, true, function() launcherOpen(false) end, nil, Motion.Duration.MiniReveal)
+    else
+      launcherOpen(false)
+    end
     reopen.Interactable = true
-    launcherOpen(false)
   end
   function window:Close()
     if window._destroyed or window._closing then return end
     window._closing = true
+    window._mountPending = false
     panel.Interactable = false
     launcher.Interactable = false
-    -- A mini some junto com a janela: sem o fade ela ficava congelada
-    -- no estado "aberto" (0.9 / 0.5) e sumia seca quando o gui era
-    -- destruido, sem nenhuma animacao.
-    if not panel.Visible then
-      -- Janela minimizada: so a mini esta na tela. Espera o fade dela
-      -- terminar antes de desmontar; sem nada na tela, desmonta na hora.
-      if launcher.Visible then
-        Motion.reveal(motion, launcher, false, destroyNow, nil, Motion.Duration.MiniReveal)
-      else
-        destroyNow()
+    -- Fechar com atraso: o painel so comeca a sair depois de
+    -- CLOSE_DELAY, e o destroy so acontece depois do fade de saida
+    -- terminar (como onComplete). Nunca destroi na hora, nem quando
+    -- nao ha nada visivel na tela — nesse caso espera o atraso e
+    -- desmonta (o atraso e o que garante que nao e instantaneo).
+    lifetime:delay(Spec.CLOSE_DELAY, function()
+      if window._destroyed then return end
+      -- A mini some junto com a janela: sem o fade ela ficava congelada
+      -- no estado "aberto" (0.9 / 0.5) e sumia seca quando o gui era
+      -- destruido, sem nenhuma animacao.
+      if not panel.Visible then
+        -- Janela minimizada: so a mini esta na tela. Espera o fade dela
+        -- terminar antes de desmontar.
+        if launcher.Visible then
+          Motion.reveal(motion, launcher, false, destroyNow, nil, Motion.Duration.MiniReveal)
+        else
+          destroyNow()
+        end
+        return
       end
-      return
-    end
-    if launcher.Visible then Motion.reveal(motion, launcher, false, nil, nil, Motion.Duration.MiniReveal) end
-    if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 1 }, Motion.Duration.Surface) end
-    motion:to(panelStroke, { Transparency = 1 }, Motion.Duration.Surface)
-    motion:to(scale, { Scale = targetScale * Spec.ENTER_SCALE }, Motion.Duration.Surface, function()
-      destroyNow()
+      if launcher.Visible then Motion.reveal(motion, launcher, false, nil, nil, Motion.Duration.MiniReveal) end
+      if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 1 }, Motion.Duration.Surface) end
+      motion:to(panelStroke, { Transparency = 1 }, Motion.Duration.Surface)
+      motion:to(scale, { Scale = targetScale * Spec.ENTER_SCALE }, Motion.Duration.Surface, function()
+        destroyNow()
+      end)
     end)
   end
   function window:Toggle()
@@ -949,7 +972,17 @@ function WindowModule.create(lib, config)
     window:Close()
   end
 
-  if config.Visible ~= false then window:Show() else window:Hide() end
+  -- Entrada com atraso: a UI nunca aparece na mesma hora que o script
+  -- executa. O painel e o launcher nascem escondidos e so entram
+  -- depois de ENTER_DELAY (com o fade). Se o dev chamar Show/Hide
+  -- antes do atraso terminar, o mount pendente e cancelado (a acao
+  -- do dev vence) e a entrada roda na hora.
+  window._mountPending = true
+  lifetime:delay(Spec.ENTER_DELAY, function()
+    if not window._mountPending or window._destroyed or window._closing then return end
+    window._mountPending = false
+    if config.Visible ~= false then window:Show() else window:Hide() end
+  end)
 
   local launcherStart, launcherAbsolute, launcherDragged
   Controls.drag(lifetime, reopen, function(event)
@@ -1021,10 +1054,114 @@ function WindowModule.create(lib, config)
         dragging = false
       end
     end)
-    -- Redimensionar pela borda (seção 8): pressionar-e-segurar o grip
-    -- no canto inferior direito por RESIZE_HOLD e arrastar. O hold
-    -- diferencia do arrastar (que move a janela) e do clique — sem
-    -- ele, qualquer toque na borda redimensionaria sem querer.
+    -- Borda: arrastar e redimensionar (qualquer lado/canto).
+    -- Modelo: a faixa externa (EDGE_RESIZE, 8px) redimensiona e a faixa
+    -- logo dentro (EDGE_MOVE, 12px) move a janela. O topo ja move pela
+    -- topbar; os outros 3 lados ganham a faixa de mover. O resize segue
+    -- o cursor na borda arrastada e a borda oposta fica fixa (o painel
+    -- nao cresce do centro). Clicar num botao nao inicia arraste: a
+    -- faixa de mover fica abaixo do conteudo (EdgeMove = 0) e os botoes
+    -- continuam por cima e clicaveis; a de resize fica por cima
+    -- (ResizeGrip = 30) porque a borda e so dela.
+    local function panelCenter()
+      local viewport = gui.AbsoluteSize
+      return Vector2.new(
+        panel.Position.X.Scale * viewport.X + panel.Position.X.Offset,
+        panel.Position.Y.Scale * viewport.Y + panel.Position.Y.Offset
+      )
+    end
+    local function setPanelCenter(center)
+      local viewport = gui.AbsoluteSize
+      panel.Position = UDim2.new(0.5, center.X - viewport.X * 0.5, 0.5, center.Y - viewport.Y * 0.5)
+    end
+    -- axisX: -1 borda esquerda, 0, 1 borda direita; axisY: -1 topo, 0, 1 baixo.
+    -- Ligacao manual (igual a title bar), nao Controls.drag: o drag
+    -- casa por UserInputType, nao por identidade do evento, entao o
+    -- toque funciona tanto no Roblox (InputObject reutilizado) quanto
+    -- no mock de teste (cada Fire cria um evento novo).
+    local function edgeResize(handle, axisX, axisY)
+      local startCursor, startCenter, startSize
+      local resizing = false
+      lifetime:connect(handle.InputBegan, function(event)
+        if Overlay.busy() then return end
+        local kind = event.UserInputType
+        if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then return end
+        resizing = true
+        startCursor = event.Position
+        startCenter = panelCenter()
+        startSize = Vector2.new(panel.Size.X.Offset, panel.Size.Y.Offset)
+      end)
+      lifetime:connect(uis.InputChanged, function(event)
+        if not resizing then return end
+        if event.UserInputType ~= Enum.UserInputType.MouseMovement and event.UserInputType ~= Enum.UserInputType.Touch then return end
+        local viewport = gui.AbsoluteSize
+        if viewport.X <= 0 or viewport.Y <= 0 then return end
+        local dx = event.Position.X - startCursor.X
+        local dy = event.Position.Y - startCursor.Y
+        local newW, newH = startSize.X, startSize.Y
+        local newCenter = startCenter
+        local maxW = math.max(Spec.WINDOW_MIN_W, viewport.X - Spec.WINDOW_EDGE_MARGIN)
+        local maxH = math.max(Spec.WINDOW_MIN_H, viewport.Y - Spec.WINDOW_EDGE_MARGIN)
+        if axisX == 1 then
+          -- Borda direita segue o cursor; esquerda fixa.
+          newW = math.clamp(startSize.X + dx, Spec.WINDOW_MIN_W, maxW)
+          newCenter = Vector2.new((startCenter.X - startSize.X / 2) + newW / 2, newCenter.Y)
+        elseif axisX == -1 then
+          -- Borda esquerda segue o cursor; direita fixa.
+          newW = math.clamp(startSize.X - dx, Spec.WINDOW_MIN_W, maxW)
+          newCenter = Vector2.new((startCenter.X + startSize.X / 2) - newW / 2, newCenter.Y)
+        end
+        if axisY == 1 then
+          -- Borda de baixo segue o cursor; topo fixo.
+          newH = math.clamp(startSize.Y + dy, Spec.WINDOW_MIN_H, maxH)
+          newCenter = Vector2.new(newCenter.X, (startCenter.Y - startSize.Y / 2) + newH / 2)
+        elseif axisY == -1 then
+          -- Borda de cima segue o cursor; baixo fixo.
+          newH = math.clamp(startSize.Y - dy, Spec.WINDOW_MIN_H, maxH)
+          newCenter = Vector2.new(newCenter.X, (startCenter.Y + startSize.Y / 2) - newH / 2)
+        end
+        manualSize = UDim2.fromOffset(newW, newH)
+        panel.Size = manualSize
+        setPanelCenter(newCenter)
+        fit()
+        clampPanelPosition()
+      end)
+      lifetime:connect(uis.InputEnded, function(event)
+        if event.UserInputType == Enum.UserInputType.MouseButton1 or event.UserInputType == Enum.UserInputType.Touch then
+          resizing = false
+        end
+      end)
+    end
+    local function edgeMove(handle)
+      local startCursor, startCenter
+      local moving = false
+      lifetime:connect(handle.InputBegan, function(event)
+        if Overlay.busy() then return end
+        local kind = event.UserInputType
+        if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch then return end
+        moving = true
+        startCursor = event.Position
+        startCenter = panelCenter()
+      end)
+      lifetime:connect(uis.InputChanged, function(event)
+        if not moving then return end
+        if event.UserInputType ~= Enum.UserInputType.MouseMovement and event.UserInputType ~= Enum.UserInputType.Touch then return end
+        local dx = event.Position.X - startCursor.X
+        local dy = event.Position.Y - startCursor.Y
+        setPanelCenter(Vector2.new(startCenter.X + dx, startCenter.Y + dy))
+        clampPanelPosition()
+      end)
+      lifetime:connect(uis.InputEnded, function(event)
+        if event.UserInputType == Enum.UserInputType.MouseButton1 or event.UserInputType == Enum.UserInputType.Touch then
+          moving = false
+        end
+      end)
+    end
+    -- Redimensionar pela borda (seção 8): a faixa externa da borda
+    -- (EDGE_RESIZE) redimensiona em qualquer lado/canto; a faixa logo
+    -- dentro (EDGE_MOVE) move a janela. O grip do canto inferior
+    -- direito e o canto BR (mesmo handler dos outros cantos). Nao ha
+    -- mais hold de 0.45s: a zona e por posicao, nao por tempo.
     -- Respeita mínimo/máximo; o conteúdo se adapta (nav/páginas/
     -- footer usam UDim2 relativo ao painel) e o fit recalcula a escala.
     if config.Resizable ~= false then
@@ -1041,11 +1178,13 @@ function WindowModule.create(lib, config)
       grip.AnchorPoint = Vector2.new(1, 1)
       grip.Position = UDim2.new(1, -Spec.RESIZE_GRIP_OFFSET, 1, -Spec.RESIZE_GRIP_OFFSET)
       grip.Size = UDim2.fromOffset(Spec.RESIZE_GRIP, Spec.RESIZE_GRIP)
-      grip.ZIndex = Spec.LAYER.ResizeGrip
+      -- Um acima das faixas de borda: o grip (visivel, 3 linhas) ganha
+      -- o input onde ele se sobrepoe as faixas de baixo/direita, entao
+      -- arrastar o grip sempre redimensiona os dois eixos (canto BR),
+      -- nao so um.
+      grip.ZIndex = Spec.LAYER.ResizeGrip + 1
       grip.Parent = panel
-      -- Grip visual: 3 linhas diagonais, sutis; clareiam quando o
-      -- resize arma, para o usuário ver que segurou o bastante.
-      local gripLines = {}
+      -- Grip visual: 3 linhas diagonais, sutis.
       for i = 1, Spec.RESIZE_GRIP_LINES do
         local line = Instance.new("Frame")
         line.Name = "GripLine"
@@ -1057,65 +1196,57 @@ function WindowModule.create(lib, config)
         line.Size = UDim2.fromOffset(Spec.RESIZE_GRIP_LINE_W + i * Spec.RESIZE_GRIP_LINE_STEP, Spec.RESIZE_GRIP_LINE_H)
         line.Rotation = -45
         line.Parent = grip
-        gripLines[i] = line
       end
-      local function gripGlow(armed)
-        for _, line in ipairs(gripLines) do
-          line.BackgroundTransparency = armed and 0.1 or 0.6
-          line.BackgroundColor3 = armed and theme.Accent or theme.TextMuted
-        end
-      end
-      local pressTime, pressPos, resizing, resizeStart, resizeSize
-      local function cancelResize()
-        pressTime = nil
-        pressPos = nil
-        if resizing then
-          resizing = false
-          gripGlow(false)
-          fit()
-          clampPanelPosition()
-        end
-      end
-      lifetime:connect(grip.InputBegan, function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-          pressTime = os.clock()
-          pressPos = input.Position
-          resizing = false
-        end
-      end)
-      lifetime:connect(uis.InputChanged, function(input)
-        if not pressTime then return end
-        if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
-        if not resizing then
-          -- Só arma depois do hold: arrastar antes disso é clique/
-          -- toque normal, não resize. O início do resize é a posição
-          -- atual (não a do press), para o painel não pular.
-          if os.clock() - pressTime < Spec.RESIZE_HOLD then return end
-          resizing = true
-          resizeStart = input.Position
-          resizeSize = Vector2.new(panel.Size.X.Offset, panel.Size.Y.Offset)
-          gripGlow(true)
-          return
-        end
-        local viewport = gui.AbsoluteSize
-        if viewport.X <= 0 or viewport.Y <= 0 then return end
-        local dx = input.Position.X - resizeStart.X
-        local dy = input.Position.Y - resizeStart.Y
-        local newW = math.clamp(resizeSize.X + dx, Spec.WINDOW_MIN_W, math.max(Spec.WINDOW_MIN_W, viewport.X - Spec.WINDOW_EDGE_MARGIN))
-        local newH = math.clamp(resizeSize.Y + dy, Spec.WINDOW_MIN_H, math.max(Spec.WINDOW_MIN_H, viewport.Y - Spec.WINDOW_EDGE_MARGIN))
-        manualSize = UDim2.fromOffset(newW, newH)
-        panel.Size = manualSize
-        fit()
-        clampPanelPosition()
-      end)
-      lifetime:connect(uis.InputEnded, function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-          cancelResize()
-        end
-      end)
-      lifetime:connect(uis.WindowFocusReleased, cancelResize)
+      -- O grip e o canto inferior direito (direita + baixo).
+      edgeResize(grip, 1, 1)
       window._resizeGrip = grip
+      -- Outros lados e cantos (o BR ja e o grip). Cada handle e um
+      -- Frame invisivel com Active, por cima da borda (ResizeGrip).
+      local function resizeHandle(name, anchor, position, size, axisX, axisY)
+        local handle = Instance.new("Frame")
+        handle.Name = name
+        handle.Active = true
+        handle.BackgroundTransparency = 1
+        handle.BorderSizePixel = 0
+        handle.AnchorPoint = anchor
+        handle.Position = position
+        handle.Size = size
+        handle.ZIndex = Spec.LAYER.ResizeGrip
+        handle.Parent = panel
+        edgeResize(handle, axisX, axisY)
+        return handle
+      end
+      local er, ec = Spec.EDGE_RESIZE, Spec.EDGE_CORNER
+      resizeHandle("ResizeLeft", Vector2.new(0, 0), UDim2.new(0, 0, 0, ec), UDim2.new(0, er, 1, -2 * ec), -1, 0)
+      resizeHandle("ResizeRight", Vector2.new(1, 0), UDim2.new(1, 0, 0, ec), UDim2.new(0, er, 1, -2 * ec), 1, 0)
+      resizeHandle("ResizeTop", Vector2.new(0, 0), UDim2.new(0, ec, 0, 0), UDim2.new(1, -2 * ec, 0, er), 0, -1)
+      resizeHandle("ResizeBottom", Vector2.new(0, 1), UDim2.new(0, ec, 1, 0), UDim2.new(1, -2 * ec, 0, er), 0, 1)
+      resizeHandle("ResizeTL", Vector2.new(0, 0), UDim2.new(0, 0, 0, 0), UDim2.fromOffset(ec, ec), -1, -1)
+      resizeHandle("ResizeTR", Vector2.new(1, 0), UDim2.new(1, 0, 0, 0), UDim2.fromOffset(ec, ec), 1, -1)
+      resizeHandle("ResizeBL", Vector2.new(0, 1), UDim2.new(0, 0, 1, 0), UDim2.fromOffset(ec, ec), -1, 1)
     end
+    -- Mover pela borda: faixa logo dentro da de resize (8-20px) nos
+    -- lados esquerdo, direito e inferior. O topo ja move pela topbar.
+    -- A faixa fica abaixo do conteudo (EdgeMove = 0): os botoes
+    -- continuam clicaveis por cima dela; so o vazio da borda move.
+    -- Nao depende de Resizable (mover nao e redimensionar).
+    local function moveBand(name, anchor, position, size)
+      local handle = Instance.new("Frame")
+      handle.Name = name
+      handle.Active = true
+      handle.BackgroundTransparency = 1
+      handle.BorderSizePixel = 0
+      handle.AnchorPoint = anchor
+      handle.Position = position
+      handle.Size = size
+      handle.ZIndex = Spec.LAYER.EdgeMove
+      handle.Parent = panel
+      edgeMove(handle)
+      return handle
+    end
+    moveBand("MoveLeft", Vector2.new(0, 0), UDim2.new(0, Spec.EDGE_RESIZE, 0, 0), UDim2.new(0, Spec.EDGE_MOVE, 1, 0))
+    moveBand("MoveRight", Vector2.new(1, 0), UDim2.new(1, -Spec.EDGE_RESIZE, 0, 0), UDim2.new(0, Spec.EDGE_MOVE, 1, 0))
+    moveBand("MoveBottom", Vector2.new(0, 1), UDim2.new(0, 0, 1, -Spec.EDGE_RESIZE), UDim2.new(1, 0, 0, Spec.EDGE_MOVE))
     -- MinimizeKey reabre/fecha o menu.
     if minimizeKey then
       lifetime:connect(uis.InputBegan, function(input, gameProcessed)

@@ -688,6 +688,9 @@ function Elements.addDropdown(ctx, parent, id, config)
     opened = show
     -- Altura da lista: n opcoes de 28 + (n-1) gaps de 6 + padding 8+8.
     local height = math.min(Spec.DROPDOWN_MAX_H, #currentValues * (Spec.CONTROL_H + Spec.CARD_GAP) + 2 * Spec.DROPDOWN_LIST_PAD - Spec.CARD_GAP)
+    -- Entrada Sine, saida Quart (como a janela e o dialog): a entrada
+    -- com Quart parecia seca, a lista ja nascia aberta.
+    local easing = show and Enum.EasingStyle.Sine or Enum.EasingStyle.Quart
     if opened then
       if not listSurface.Visible and listSurface:IsA("CanvasGroup") then listSurface.GroupTransparency = 1 end
       listSurface.Visible = true
@@ -695,13 +698,13 @@ function Elements.addDropdown(ctx, parent, id, config)
     end
     list.Interactable = opened
     ctx.motion:to(chevronHolder, { Rotation = opened and Spec.CHEVRON_ROTATION_OPEN or 0 })
-    ctx.motion:to(card, { Size = UDim2.new(card.Size.X.Scale, card.Size.X.Offset, 0, opened and height + Spec.CARD_H + 2 * Spec.DROPDOWN_LIST_INSET + Spec.DROPDOWN_LIST_PAD or Spec.CARD_H) }, Motion.Duration.Surface)
+    ctx.motion:to(card, { Size = UDim2.new(card.Size.X.Scale, card.Size.X.Offset, 0, opened and height + Spec.CARD_H + 2 * Spec.DROPDOWN_LIST_INSET + Spec.DROPDOWN_LIST_PAD or Spec.CARD_H) }, Motion.Duration.Surface, nil, easing)
     local properties = { Size = UDim2.new(1, -14, 0, opened and height + 2 * Spec.DROPDOWN_LIST_INSET or 0) }
     if listSurface:IsA("CanvasGroup") then properties.GroupTransparency = opened and 0 or 1 end
     ctx.motion:to(listSurface, properties, Motion.Duration.Surface, function()
       listSurface.Visible = opened
       list.Visible = opened
-    end)
+    end, easing)
   end
   local options = {}
   local listLifetime

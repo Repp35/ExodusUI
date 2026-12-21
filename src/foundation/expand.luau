@@ -71,12 +71,28 @@ function Expand.setExpanded(motion, container, show, chevron)
     motion:to(chevron, { Rotation = show and Spec.CHEVRON_ROTATION_OPEN or 0 })
   end
   local contentHeight = measureHeight(container)
+  -- Crescer (entrada) usa Sine, encolher (saida) usa Quart, como o
+  -- resto da UI: o Quart na abertura fazia a altura pular quase toda
+  -- no primeiro frame.
+  local easing = show and Enum.EasingStyle.Sine or Enum.EasingStyle.Quart
   if show then
     sizeConstraint.MaxSize = Vector2.new(math.huge, 0)
     container.Visible = true
-    motion:to(sizeConstraint, { MaxSize = Vector2.new(math.huge, contentHeight) }, Motion.Duration.Surface)
+    -- Depois da expansao, o MaxSize NAO pode ficar travado na medida
+    -- antiga: conteudo adicionado depois (filho/grupo nascido
+    -- expandido com o container vazio, ou filho novo num container
+    -- ja expandido) seria cortado e o componente ficaria fechado E
+    -- aberto ao mesmo tempo (chevron aberto, conteudo invisivel).
+    -- Solta o MaxSize quando a animacao termina; o recolher trava
+    -- na altura atual antes de encolher (abaixo).
+    motion:to(sizeConstraint, { MaxSize = Vector2.new(math.huge, contentHeight) }, Motion.Duration.Surface, function()
+      pcall(function() sizeConstraint.MaxSize = Vector2.new(math.huge, math.huge) end)
+    end, easing)
   else
-    motion:to(sizeConstraint, { MaxSize = Vector2.new(math.huge, 0) }, Motion.Duration.Surface)
+    -- O MaxSize pode estar solto (inf) depois da expansao: trava na
+    -- altura atual antes de encolher, senao o tween parte do infinito.
+    sizeConstraint.MaxSize = Vector2.new(math.huge, contentHeight)
+    motion:to(sizeConstraint, { MaxSize = Vector2.new(math.huge, 0) }, Motion.Duration.Surface, nil, easing)
   end
   Motion.reveal(motion, container, show)
 end

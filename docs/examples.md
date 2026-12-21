@@ -92,7 +92,7 @@ shortcut:OnChanged(function(key) print("Tecla:", key.Name) end)
 
 ## FooterButtons
 
-`minimize` é o único botão padrão. Botões de fechar e reload pertencem ao script:
+`minimize` é o único botão padrão. Botões de fechar e reload pertencem ao script. Reiniciar não é nativo: o script cria o botão, mostra o Dialog e chama `Window:Restart()`. O `Restart()` destrói a UI e chama `OnRestart` (passado no `CreateWindow`) — o reload do script/hub:
 
 ```lua
 Window:AddFooterButton({
@@ -100,10 +100,19 @@ Window:AddFooterButton({
     Callback = function() Window:Destroy() end,
 })
 Window:AddFooterButton({
-    Id = "recarregar", Title = "Recarregar", Icon = "exodus.settings",
-    Callback = function() print("Callback do script") end,
+    Id = "reload", Title = "Reiniciar", Icon = "exodus.restart",
+    Callback = function()
+        Window:Dialog({
+            Title = "Reiniciar",
+            Content = "Reiniciar o script? Ele será destruído e carregado de novo.",
+            Buttons = {
+                { Title = "Cancelar", Style = "secondary" },
+                { Title = "Reiniciar", Style = "primary", Callback = function() Window:Restart() end },
+            },
+        })
+    end,
 })
--- Window:RemoveFooterButton("recarregar")
+-- Window:RemoveFooterButton("reload")
 ```
 
 ## Mini UI e reabrir o menu

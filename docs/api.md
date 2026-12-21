@@ -97,7 +97,23 @@ Window:AddFooterButton({
 
 Apenas `minimize` possui callback padrão. Outros botões precisam de um `Callback`.
 
-O botão nativo `reload` (Reiniciar, no rodapé) já existe e não pode ser criado de novo com `AddFooterButton` — Id duplicado retorna `nil`. Reiniciar destrói a UI e chama `OnRestart` (o script/hub inteiro, não só a interface); sem `OnRestart`, só destrói.
+Reiniciar não é nativo: o dev cria o próprio botão no rodapé, mostra o Dialog dele e chama `Window:Restart()`. `Restart()` destrói a UI e chama `OnRestart` (o script/hub inteiro, não só a interface); sem `OnRestart`, só destrói. Um botão nativo brigaria com o hub e executaria a UI 2 vezes em vez de 1. Receita:
+
+```lua
+Window:AddFooterButton({
+    Id = "reload", Title = "Reiniciar", Icon = "exodus.restart",
+    Callback = function()
+        Window:Dialog({
+            Title = "Reiniciar",
+            Content = "Reiniciar o script? Ele será destruído e carregado de novo.",
+            Buttons = {
+                { Title = "Cancelar", Style = "secondary" },
+                { Title = "Reiniciar", Style = "primary", Callback = function() Window:Restart() end },
+            },
+        })
+    end,
+})
+```
 
 Os handles de FooterButton oferecem `SetTitle(t)`, `SetIcon(icon)`, `SetVisible(b)`, `SetEnabled(b)` e `Destroy()`.
 

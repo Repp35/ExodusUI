@@ -264,7 +264,9 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   lifetime:connect(box.DescendantAdded, function(object) Motion.feedback(object, motion, theme) end)
   if box:IsA("CanvasGroup") then
     box.GroupTransparency = 1
-    motion:to(box, { GroupTransparency = 0 }, Motion.Duration.Surface)
+    -- Entrada usa Sine (como a janela): o Quart faz 80% do fade no
+    -- primeiro frame e o dialog parecia aparecer seco.
+    motion:to(box, { GroupTransparency = 0 }, Motion.Duration.Surface, nil, Enum.EasingStyle.Sine)
   end
   local scale = Instance.new("UIScale")
   scale.Parent = box
@@ -272,12 +274,12 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     local size = gui.AbsoluteSize
     local goal = math.clamp(math.min((size.X - Spec.DIALOG_FIT_MARGIN) / width, (size.Y - Spec.DIALOG_FIT_MARGIN) / height), 0.1, 1)
     if scale.Scale == 1 then scale.Scale = goal * Spec.ENTER_SCALE end
-    motion:to(scale,{Scale=goal})
+    motion:to(scale, { Scale = goal }, Motion.Duration.Surface, nil, Enum.EasingStyle.Sine)
   end
   fit()
   lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"),fit)
   holder.BackgroundTransparency = 1
-  motion:to(holder,{BackgroundTransparency=theme.TransparencyTable.DialogHolder})
+  motion:to(holder, { BackgroundTransparency = theme.TransparencyTable.DialogHolder }, Motion.Duration.Surface, nil, Enum.EasingStyle.Sine)
   local corner = Instance.new("UICorner")
   corner.CornerRadius = UDim.new(0, theme.RadiusTable.Card or Spec.RADIUS.card)
   corner.Parent = box

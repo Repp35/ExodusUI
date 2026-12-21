@@ -44,6 +44,7 @@ function Lifetime:add(item)
 end
 
 function Lifetime:remove(item)
+  if item == nil then return end
   self._items[item] = nil
 end
 

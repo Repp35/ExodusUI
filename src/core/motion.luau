@@ -54,6 +54,11 @@ function Motion.new(lifetime, enabled)
 end
 
 function Motion.reveal(motion, container, show, onComplete, easing, duration)
+  -- Entrada usa Sine, saida usa Quart (padrao quando o chamador nao
+  -- passa easing): o Quart faz 80% do fade no primeiro frame e a
+  -- entrada parecia seca, sem animacao (foi o mesmo motivo da entrada
+  -- da janela, que ja usa Sine). A saida continua Quart.
+  easing = easing or (show and Enum.EasingStyle.Sine or Enum.EasingStyle.Quart)
   local scale = container:FindFirstChild("Reveal")
   if not scale then
     scale = Instance.new("UIScale")
@@ -70,24 +75,32 @@ function Motion.reveal(motion, container, show, onComplete, easing, duration)
   -- sem ele o contorno pisca (aparece antes ou some depois do fade).
   -- Superficie sem contorno (ex.: mini invisivel): nao animar o
   -- contorno, senao o reveal reexibe o contorno escondido.
-  -- Inclui o contorno dos filhos diretos (ex.: o do botao dentro do
-  -- launcher): sem isso ele ficava visivel com o objeto transparente
-  -- e sumia depois do resto. Ao mostrar, o contorno nasce invisivel
-  -- (Transparency 1) e clareia junto; antes o tween ia de 0.46 para
-  -- 0.46 e o contorno aparecia na hora, antes do fade.
+  -- Inclui o contorno de TODOS os descendentes (nao so dos filhos
+  -- diretos): o UIStroke nao segue o GroupTransparency, entao um
+  -- cartao dentro de um dialog/painel que some com fade ficava com o
+  -- contorno flutuando, visivel, enquanto o resto sumia. Ao mostrar,
+  -- o contorno nasce invisivel (Transparency 1) e clareia junto;
+  -- antes o tween ia de 0.46 para 0.46 e o contorno aparecia na hora,
+  -- antes do fade.
+  -- O valor de repouso de cada contorno e preservado (atributo
+  -- ExodusOutlineRest): o bloqueado usa 0.75 e o normal 0.46 — sem
+  -- isso, todo contorno voltava como 0.46 ao reaparecer.
   local edges = {}
   local edge = container:FindFirstChildOfClass("UIStroke")
   if edge then table.insert(edges, edge) end
-  for _, child in ipairs(container:GetChildren()) do
-    if child:IsA("GuiObject") then
-      local childEdge = child:FindFirstChildOfClass("UIStroke")
-      if childEdge then table.insert(edges, childEdge) end
-    end
+  for _, descendant in ipairs(container:GetDescendants()) do
+    if descendant:IsA("UIStroke") then table.insert(edges, descendant) end
   end
   if not container:GetAttribute("NoOutline") then
     for _, e in ipairs(edges) do
-      if show and not container.Visible then e.Transparency = 1 end
-      motion:to(e, { Transparency = show and Spec.OUTLINE_TRANSPARENCY or 1 }, duration, nil, easing)
+      if show then
+        local rest = e:GetAttribute("ExodusOutlineRest") or Spec.OUTLINE_TRANSPARENCY
+        if not container.Visible then e.Transparency = 1 end
+        motion:to(e, { Transparency = rest }, duration, nil, easing)
+      else
+        if e.Transparency ~= 1 then e:SetAttribute("ExodusOutlineRest", e.Transparency) end
+        motion:to(e, { Transparency = 1 }, duration, nil, easing)
+      end
     end
   end
   if show then container.Visible = true end

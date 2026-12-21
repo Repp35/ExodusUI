@@ -357,8 +357,25 @@ local function mount(visible)
     Position = UDim2.fromOffset(96, 290),
   })
   Linha:AddButton({ Title = "Mostrar mini configurada", Callback = function() configured:Toggle() end })
-  -- Fechar e nativo da topbar e Reiniciar do rodape (com Confirm Box).
-  -- O Reiniciar do rodape chama OnRestart (reloadScript, acima).
+  -- Reiniciar via API (nao e nativo): o dev cria o proprio botao no
+  -- rodape, mostra o Dialog dele e chama window:Restart(). O Restart
+  -- chama OnRestart (reloadScript, acima). Fechar continua nativo na
+  -- topbar.
+  Window:AddFooterButton({
+    Id = "reload",
+    Title = "Reiniciar",
+    Icon = "exodus.restart",
+    Callback = function()
+      Window:Dialog({
+        Title = "Reiniciar",
+        Content = "Reiniciar o script? Ele será destruído e carregado de novo.",
+        Buttons = {
+          { Title = "Cancelar", Style = "secondary" },
+          { Title = "Reiniciar", Style = "primary", Callback = function() Window:Restart() end },
+        },
+      })
+    end,
+  })
 
   -- Acesso por Options (teste de leitura/escrita por script)
   ExodusUi.Options.AutoFarm:OnChanged(function(value) print("[ExodusUi] Options.AutoFarm:", value) end)

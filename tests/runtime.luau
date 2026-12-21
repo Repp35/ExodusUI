@@ -154,7 +154,24 @@ function methods:Destroy()
     -- Global input connections must be explicitly removed by lifetimes.
   end
 end
-task = {delay=function(_,callback) return coroutine.create(callback) end,
+-- No mock, o task.delay roda o callback na hora (sincrono) para atrasos
+-- curtos (<= 1s, ex.: entrada/saida da janela, 0.7s): nao ha relogio
+-- para avancar o tempo. Atrasos longos (ex.: auto-close do toast, 5s)
+-- sao enfileirados e nao disparam sozinhos, para o toast continuar
+-- visivel no teste. No Roblox real, task.delay espera os segundos de
+-- verdade. O atraso existe no codigo (Lifetime:delay com a duracao
+-- certa); o mock so nao consegue esperar de verdade.
+local delayedQueue = {}
+task = {delay=function(seconds,callback)
+    if type(seconds) == "number" and seconds <= 1 then
+      local thread = coroutine.create(callback)
+      coroutine.resume(thread)
+      return thread
+    end
+    local thread = coroutine.create(callback)
+    delayedQueue[#delayedQueue + 1] = thread
+    return thread
+  end,
   cancel=function(thread) coroutine.close(thread) end}
 local udimMath = {}
 udimMath.__add = function(a,b) return UDim2.new(a.X.Scale+b.X.Scale,a.X.Offset+b.X.Offset,a.Y.Scale+b.Y.Scale,a.Y.Offset+b.Y.Offset) end
@@ -450,8 +467,10 @@ for _, tab in ipairs(win._tabs) do if tab.Title == "Info" then infoTab = tab bre
 assert(infoTab, "info tab exists")
 assert(buttonIconAsset(infoTab.NavButton) == "exodus.information", "info tab uses the info asset")
 assert(buttonIconAsset(infoBtn) == "exodus.information", "info shortcut uses the info asset")
--- Fechar e nativo da topbar; Reiniciar e nativo do rodape (com icone
--- + nome) — na topbar so o icone nao deixava claro que e para reiniciar.
+-- Fechar e nativo da topbar; Reiniciar NAO e nativo — o test-all cria
+-- o proprio botao no rodape via AddFooterButton (com icone + nome),
+-- como o dev faria. Na topbar so o icone nao deixava claro que e
+-- para reiniciar.
 assert(find(win.Instance, "Close"), "topbar has a close button")
 assert(not findOpt(win.Instance, "Restart"), "topbar has no restart button")
 local restartBtn = find(win.Instance, "FooterButton_reload")
@@ -673,7 +692,11 @@ assert(expandConstraint and autoBody.ClipsDescendants, "folded children animate 
 opts.AutoFarm:SetExpanded(false)
 assert(expandConstraint.MaxSize.Y == 0, "collapsed children have zero height")
 opts.AutoFarm:SetExpanded(true)
-assert(expandConstraint.MaxSize.Y == 101, "expanded children size to their content")
+-- Depois da expansao o MaxSize fica solto (inf): conteudo adicionado
+-- depois (filho novo, ou grupo nascido expandido com o container
+-- vazio) nao pode ser cortado por uma medida antiga. A altura real
+-- continua sendo a do conteudo (AutomaticSize).
+assert(expandConstraint.MaxSize.Y == math.huge, "expanded children release MaxSize so later content is not clipped")
 -- AutoFarm: o inline (InlineControls) nao e o ultimo — o dobrado vem
 -- depois — entao leva 0; o dobrado (Children) e o ultimo e leva 6.
 local autoInlineBody = find(opts.AutoFarm.Instance.Parent, "InlineControls")
@@ -881,8 +904,9 @@ finishTweens()
 assert(entering._destroyed, "exit destroys after the fade")
 assert(enteringLauncher.GroupTransparency == 1, "exit fades the mini out with the window")
 deferTweens = false
--- Fechar e nativo da topbar e Reiniciar do rodape, com Confirm Box.
--- Cancelar preserva a janela e o estado; confirmar reinicia/fecha.
+-- Fechar e nativo da topbar; Reiniciar vem do botao que o test-all
+-- criou via AddFooterButton, com Dialog. Cancelar preserva a janela
+-- e o estado; confirmar reinicia/fecha.
 local parentGui = win.Gui.Parent
 click(find(win.Instance, "FooterButton_reload"))
 local confirmBox = find(parentGui, "Dialog")
@@ -1139,35 +1163,52 @@ end
 local function gripRelease()
   input.InputEnded:Fire({ UserInputType = Enum.UserInputType.MouseButton1 })
 end
--- Espera real (o `os` do CLI é readonly, não dá para falsificar o
--- relógio): 0.5s > hold de 0.45s, então o resize arma de verdade.
-local function waitHold()
-  local t0 = os.clock()
-  while os.clock() - t0 < 0.5 do end
-end
--- Toque rápido (sem hold) não redimensiona.
+-- Arrastar o grip redimensiona na hora (sem hold): a borda segue o
+-- cursor e a borda oposta fica fixa. O máximo é viewport - 24.
 gripPress(Vector2.new(570, 450))
 gripMove(Vector2.new(600, 480))
-assert(r5panel.Size.X.Offset == 580 and r5panel.Size.Y.Offset == 460, "quick drag on the grip does not resize")
-gripRelease()
--- Hold de 0.45s e arrastar: redimensiona (para menor, porque a viewport
--- do stub é 580x460 e o máximo é viewport - 24).
-gripPress(Vector2.new(570, 450))
-waitHold()
-gripMove(Vector2.new(600, 480))
--- Primeiro movimento após o hold só arma (início = posição atual).
-assert(r5panel.Size.X.Offset == 580 and r5panel.Size.Y.Offset == 460, "first move after the hold only arms the resize")
+-- Delta (+30,+30) a partir do início (570,450): 610x490, travado no
+-- máximo (580-24=556, 460-24=436).
+assert(r5panel.Size.X.Offset == 556 and r5panel.Size.Y.Offset == 436, "drag on the grip resizes immediately (clamped to viewport - 24)")
 gripMove(Vector2.new(500, 400))
--- Delta (-100,-80) a partir do início (600,480): 480x380.
-assert(r5panel.Size.X.Offset == 480 and r5panel.Size.Y.Offset == 380, "long-press drag on the grip resizes the window")
+-- Delta (-70,-50) a partir do início (570,450): 510x410.
+assert(r5panel.Size.X.Offset == 510 and r5panel.Size.Y.Offset == 410, "drag on the grip resizes the window")
 gripRelease()
 -- Mínimo: arrastar muito para cima/esquerda trava em 320x280.
 gripPress(Vector2.new(570, 450))
-waitHold()
-gripMove(Vector2.new(600, 480))
 gripMove(Vector2.new(0, 0))
 assert(r5panel.Size.X.Offset == 320 and r5panel.Size.Y.Offset == 280, "resize respects the minimum size")
 gripRelease()
+-- Borda: os 7 handles de resize e as 3 faixas de mover existem.
+for _, name in ipairs({ "ResizeLeft", "ResizeRight", "ResizeTop", "ResizeBottom", "ResizeTL", "ResizeTR", "ResizeBL" }) do
+  assert(r5panel:FindFirstChild(name), "edge resize handle exists: " .. name)
+end
+for _, name in ipairs({ "MoveLeft", "MoveRight", "MoveBottom" }) do
+  assert(r5panel:FindFirstChild(name), "edge move band exists: " .. name)
+end
+-- Arrastar a borda direita redimensiona só a largura (a esquerda fica).
+local edgeBeforeW = r5panel.Size.X.Offset
+local edgeBeforeH = r5panel.Size.Y.Offset
+local rightEdge = r5panel:FindFirstChild("ResizeRight")
+rightEdge.InputBegan:Fire({ UserInputType = Enum.UserInputType.MouseButton1, Position = Vector2.new(448, 230) })
+input.InputChanged:Fire({ UserInputType = Enum.UserInputType.MouseMovement, Position = Vector2.new(500, 230) })
+assert(r5panel.Size.X.Offset == edgeBeforeW + 52 and r5panel.Size.Y.Offset == edgeBeforeH, "drag on the right edge resizes only the width")
+input.InputEnded:Fire({ UserInputType = Enum.UserInputType.MouseButton1 })
+-- Arrastar a faixa de mover da esquerda move a janela sem mudar o tamanho.
+local moveBeforePos = r5panel.Position
+local moveLeft = r5panel:FindFirstChild("MoveLeft")
+moveLeft.InputBegan:Fire({ UserInputType = Enum.UserInputType.MouseButton1, Position = Vector2.new(140, 230) })
+input.InputChanged:Fire({ UserInputType = Enum.UserInputType.MouseMovement, Position = Vector2.new(180, 260) })
+assert(r5panel.Position.X.Offset == moveBeforePos.X.Offset + 40 and r5panel.Position.Y.Offset == moveBeforePos.Y.Offset + 30, "drag on the move band moves the window")
+assert(r5panel.Size.X.Offset == edgeBeforeW + 52 and r5panel.Size.Y.Offset == edgeBeforeH, "move band does not resize")
+input.InputEnded:Fire({ UserInputType = Enum.UserInputType.MouseButton1 })
+-- Resizable = false: sem grip e sem handles de resize, mas com mover.
+local noRsz = r5:CreateWindow({ Title = "NoRsz", Resizable = false })
+local noRszPanel = noRsz.Instance
+assert(noRszPanel:FindFirstChild("ResizeGrip") == nil, "Resizable=false has no grip")
+assert(noRszPanel:FindFirstChild("ResizeRight") == nil, "Resizable=false has no edge resize handle")
+assert(noRszPanel:FindFirstChild("MoveLeft"), "Resizable=false still has the move band")
+noRsz:Destroy()
 r5win:Destroy()
 r5:Destroy()
 -- Conteúdo dinâmico (seção 9): SetValue/SetTitle atualizam sem recriar.
@@ -1297,7 +1338,8 @@ assert(apiWin:AddMini(nil) == nil, "AddMini rejects a missing Id")
 assert(apiWin:AddMini("Str", "x") ~= nil, "AddMini ignores a non-table config")
 local strTab = apiWin:AddTab("x")
 assert(strTab and strTab.Title == "Tab", "AddTab ignores a non-table config")
-assert(apiWin:AddFooterButton({ Id = "reload", Title = "X", Callback = function() end }) == nil, "AddFooterButton rejects a duplicate Id")
+assert(apiWin:AddFooterButton({ Id = "dup", Title = "X", Callback = function() end }) ~= nil, "AddFooterButton adds a button")
+assert(apiWin:AddFooterButton({ Id = "dup", Title = "X", Callback = function() end }) == nil, "AddFooterButton rejects a duplicate Id")
 local badDialog = apiWin:Dialog("x")
 assert(badDialog, "Dialog ignores a non-table config")
 badDialog:Close(true)
@@ -1446,6 +1488,19 @@ local lastChild = lastGroup:AddToggle("lastChild", { Title = "LastChild" })
 local lastToggle = r5section:AddToggle("lastToggle", { Title = "Last" })
 lastGroup:SetCollapsed(false)
 assert(lastChild.Instance.Visible and lastToggle.Instance.Visible, "last items stay visible after expanding")
+-- Grupo nascido expandido (sem Collapsed) no fim da pagina: o MaxSize
+-- nao pode ficar travado em 0 (medido com o container vazio na
+-- criacao), senao os filhos adicionados depois ficam invisiveis
+-- (fechado E aberto ao mesmo tempo: chevron aberto, conteudo cortado).
+local bornOpen = r5tab:AddGroup({ Title = "BornOpen", Collapsible = true })
+local bornChild1 = bornOpen:AddToggle("born1", { Title = "Born1" })
+local bornChild2 = bornOpen:AddToggle("born2", { Title = "Born2" })
+finishTweens()
+local bornContainer = bornOpen.Instance:FindFirstChild("Container")
+local bornConstraint = bornContainer and bornContainer:FindFirstChildOfClass("UISizeConstraint")
+assert(bornConstraint and bornConstraint.MaxSize.Y == math.huge, "group born expanded releases MaxSize so children added later show")
+assert(bornChild1.Instance.Visible and bornChild2.Instance.Visible, "children of a group born expanded are visible")
+assert(not bornOpen:IsCollapsed(), "group born expanded reports expanded")
 -- Textos longos: opção de dropdown e texto de input guardam tudo.
 local longText = ("Opção muito longa "):rep(4)
 local longDD = r5section:AddDropdown("longDD", { Title = "LongDD", Values = { longText, "Curta" }, Default = "Curta" })
@@ -1510,15 +1565,12 @@ assert(touchPanel.Position.X.Offset == touchStart.X.Offset + 100
   and touchPanel.Position.Y.Offset == touchStart.Y.Offset + 50, "touch drags the title bar")
 touchActions.Visible = true
 local touchGrip = touchWin._resizeGrip
+-- Toque no grip redimensiona na hora (sem hold), igual ao mouse.
 touchGrip.InputBegan:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(570, 450) })
 input.InputChanged:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(600, 480) })
-assert(touchPanel.Size.X.Offset == 580 and touchPanel.Size.Y.Offset == 460, "quick touch on the grip does not resize")
-input.InputEnded:Fire({ UserInputType = Enum.UserInputType.Touch })
-touchGrip.InputBegan:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(570, 450) })
-waitHold()
-input.InputChanged:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(600, 480) })
+assert(touchPanel.Size.X.Offset == 556 and touchPanel.Size.Y.Offset == 436, "touch drag on the grip resizes immediately (clamped to viewport - 24)")
 input.InputChanged:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(500, 400) })
-assert(touchPanel.Size.X.Offset == 480 and touchPanel.Size.Y.Offset == 380, "long-press touch drag on the grip resizes")
+assert(touchPanel.Size.X.Offset == 510 and touchPanel.Size.Y.Offset == 410, "touch drag on the grip resizes the window")
 input.InputEnded:Fire({ UserInputType = Enum.UserInputType.Touch })
 touchWin:Destroy()
 -- Fechar durante animações: destruir no meio da entrada e reiniciar

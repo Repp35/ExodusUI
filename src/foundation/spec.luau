@@ -56,6 +56,14 @@ Spec.EXPAND_GAP = 2
 Spec.PRESS_SCALE = 0.96
 Spec.FEEDBACK_PRESS_SCALE = 0.97
 Spec.ENTER_SCALE = 0.96
+-- Atrasos de entrada/saída (segundos): a UI nunca pode aparecer ou
+-- sumir na mesma hora. Na entrada (mount), as minis/launcher só
+-- aparecem depois de ENTER_DELAY; ao fechar, o painel só começa a
+-- sair depois de CLOSE_DELAY e o destroy só acontece depois do fade
+-- de saída terminar. 0.7s é referência, não valor cravado — o ponto
+-- é que nunca pode ser instantâneo.
+Spec.ENTER_DELAY = 0.7
+Spec.CLOSE_DELAY = 0.7
 Spec.RADIUS = { panel = 14, card = 10, control = 8, pill = 999, square = 5, miniSquare = 12, headerButton = 9, titleBar = 14 }
 -- Experimento visual: componentes dentro do filho (dobravel) e do
 -- avancado (Group colapsavel) tem contorno proprio, igual a um
@@ -84,6 +92,9 @@ Spec.CHILD_INDENT = 18
 -- do painel (segue clicavel); modal e toast nao usam ZIndex aqui —
 -- vivem no gui de overlay (DisplayOrder 100), acima da janela.
 Spec.LAYER = {
+  -- Faixa de mover na borda (0): abaixo de tudo, para os botoes do
+  -- conteudo continuarem clicaveis por cima dela.
+  EdgeMove = 0,
   Rail = 1,
   Nav = 2,
   OverflowMenu = 8,
@@ -96,13 +107,19 @@ Spec.LAYER = {
   -- criado depois, pinta por cima em caso de empate.
   DialogHolder = 20,
 }
--- Redimensionar (seção 8): tamanho mínimo da janela, tempo de
--- pressionar-e-segurar na borda para armar o resize e tamanho do grip
+-- Redimensionar (seção 8): tamanho mínimo da janela e tamanho do grip
 -- no canto inferior direito.
 Spec.WINDOW_MIN_W = 320
 Spec.WINDOW_MIN_H = 280
-Spec.RESIZE_HOLD = 0.45
 Spec.RESIZE_GRIP = 16
+-- Borda (arrastar + redimensionar): a faixa externa (8px) redimensiona
+-- e a faixa logo dentro (12px) move a janela; o canto (12x12)
+-- redimensiona os dois eixos. O grip do canto inferior direito e o
+-- canto BR. O hold de 0.45s nao existe mais: a zona e por posicao
+-- (borda = resize, faixa dentro = mover), nao por tempo.
+Spec.EDGE_RESIZE = 8
+Spec.EDGE_MOVE = 12
+Spec.EDGE_CORNER = 12
 -- Grip de resize: 2px da borda, 3 linhas diagonais com 4px de gap
 -- entre elas; a linha i tem 4 + i*2 px de largura e 2px de altura.
 Spec.RESIZE_GRIP_OFFSET = 2
@@ -136,11 +153,11 @@ Spec.PAGE_HEADING_PAD = 4
 -- entre logo e título, Y do título (com/sem subtítulo), alturas.
 Spec.TITLEBAR_INSET = 6
 Spec.TITLEBAR_CONTENT_GAP = 4
-Spec.LOGO_SIZE = 28
+Spec.LOGO_SIZE = 36
 Spec.TITLEBAR_TITLE_GAP = 8
 Spec.TITLEBAR_TITLE_Y = 15
 Spec.TITLEBAR_TITLE_Y_SUB = 8
-Spec.TITLEBAR_TITLE_H = 20
+Spec.TITLEBAR_TITLE_H = 14 -- rotulo do titulo: o texto tem 16px mas os glifos ocupam ~10px, entao 14 nao corta; o subtitulo sobe 2px e fica colado no titulo
 Spec.TITLEBAR_SUB_H = 16
 -- Título da topbar termina 176px antes da borda direita: a faixa de
 -- ações tem 145px a 10px da borda, mais 21px de respiro.
