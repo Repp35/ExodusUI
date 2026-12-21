@@ -905,24 +905,29 @@ function WindowModule.create(lib, config)
     window:Fit()
   end
   lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"), function() fit() clampPanelPosition(true) end)
-  local function presentLauncher(open)
-    local duration = open and launcher.Visible and Motion.Duration.LauncherOpen or Motion.Duration.MiniReveal
+  local function presentLauncher(open, startup)
+    local duration = startup and Motion.Duration.FloatingIntro
+      or (open and launcher.Visible and Motion.Duration.LauncherOpen or Motion.Duration.MiniReveal)
     Motion.reveal(motion, launcher, true, nil, Motion.Curve.Enter, duration,
-      open and 0.5 or 1, open and Spec.LAUNCHER_OPEN_SCALE or 1)
+      open and 0.5 or 1, open and Spec.LAUNCHER_OPEN_SCALE or 1, startup)
     reopen.Interactable = true
   end
-  local function presentFloating(open, launcherPrepared)
-    if not launcherPrepared then presentLauncher(open) end
+  local function presentFloating(open, launcherPrepared, startup)
+    if not launcherPrepared then presentLauncher(open, startup) end
     for _, mini in pairs(window.Minis) do
-      if not mini.Instance.Visible then mini:_present() end
+      if not mini.Instance.Visible then mini:_present(startup) end
     end
   end
 
   local function panelScale(alpha)
     scale.Scale = targetScale * (Spec.ENTER_SCALE + (1 - Spec.ENTER_SCALE) * alpha)
   end
-  local function showPanel(initial)
+  local openedOnce = false
+  local function showPanel()
     if window._destroyed or window._closing or window._intro then return end
+    local initial = not openedOnce
+    local mounting = window._mountPending
+    openedOnce = true
     window._mountPending = false
     window._minimized = false
     local duration = initial and State.clampNumber(config.IntroDuration, 0, nil, Motion.Duration.Intro) or Motion.Duration.Surface
@@ -931,14 +936,16 @@ function WindowModule.create(lib, config)
       panelScale(0)
     end
     window._intro = initial and motion.Enabled and duration > 0
+    window._introMount = mounting and window._intro
     panel.Interactable = not window._intro
     local launcherPrepared = launcher.Visible
     if launcherPrepared then presentLauncher(true) end
     motion:fade(panel, true, duration, {
-      intro = window._intro, step = panelScale,
+      frame = true, step = panelScale,
       easing = initial and Motion.Curve.Smooth or Motion.Curve.Enter,
       done = function()
         window._intro = false
+        window._introMount = false
         panel.Interactable = true
         presentFloating(true, launcherPrepared)
       end,
@@ -947,36 +954,41 @@ function WindowModule.create(lib, config)
 
   function window:Show()
     cancelBarAction()
-    showPanel(window._mountPending)
+    showPanel()
   end
   function window:Hide()
     cancelBarAction()
     if window._destroyed or window._closing then return end
+    local startup = window._mountPending
     window._intro = false
+    window._introMount = false
     window._mountPending = false
     window._minimized = true
     panel.Interactable = false
     if panel.Visible then
-      motion:fade(panel, false, Motion.Duration.Surface, {step=panelScale})
+      motion:fade(panel, false, Motion.Duration.PanelExit, {frame=true, step=panelScale})
     end
-    presentFloating(false)
+    presentFloating(false, nil, startup)
   end
   function window:Close()
     cancelBarAction()
     if window._destroyed or window._closing then return end
     window._intro = false
+    window._introMount = false
     window._closing = true
     window._mountPending = false
     panel.Interactable = false
     launcher.Interactable = false
     for _, mini in pairs(window.Minis) do mini:Hide() end
-    local duration = Motion.Duration.MiniReveal
+    local duration = Motion.Duration.PanelExit
     Overlay.closeDialogs(lifetime)
-    if panel.Visible and launcher.Visible then Motion.reveal(motion, launcher, false, nil, nil, duration) end
+    if panel.Visible and launcher.Visible then
+      Motion.reveal(motion, launcher, false, nil, nil, Motion.Duration.MiniReveal, nil, nil, true)
+    end
     if panel.Visible then
-      motion:fade(panel, false, duration, {step=panelScale, done=destroyNow})
+      motion:fade(panel, false, duration, {frame=true, step=panelScale, done=destroyNow})
     elseif launcher.Visible then
-      Motion.reveal(motion, launcher, false, destroyNow, nil, duration)
+      Motion.reveal(motion, launcher, false, destroyNow, nil, duration, nil, nil, true)
     else
       destroyNow()
     end

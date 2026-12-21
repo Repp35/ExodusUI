@@ -7,7 +7,7 @@ local Fade = require(script.Parent.fade)
 local Motion = {
   TextPulse = 0.12,
   Duration = {
-    Intro = 0.4, Surface = 0.2, Expand = 0.2, MiniReveal = 0.18,
+    Intro = 0.4, Surface = 0.2, PanelExit = 0.26, FloatingIntro = 0.24, Expand = 0.2, MiniReveal = 0.18,
     Control = 0.14, Feedback = 0.1, Press = 0.09, Release = 0.14,
     OutlineIn = 0.20, OutlineOut = 0.32, LauncherOpen = 0.055, EdgeReturn = 0.32, BarAction = 0.12,
   },
@@ -134,6 +134,7 @@ function Motion.new(lifetime, enabled)
     elseif layer.stop then
       layer.stop()
       layer.stop = nil
+      layer.step = nil
       layer.clock.Value = layer.alpha
     end
     layer.step = options.step
@@ -149,8 +150,13 @@ function Motion.new(lifetime, enabled)
       end
       if options.done then options.done() end
     end
-    if options.intro then
-      layer.stop = Motion.intro(lifetime, duration, function(value)
+    if options.frame and motion.Enabled and duration > 0 then
+      -- A animação por quadro parte da opacidade atual, inclusive quando
+      -- uma abertura é interrompida por um fechamento (ou vice-versa).
+      local from = layer.alpha
+      motion:to(layer.clock, {Value = from}, 0)
+      layer.stop = Motion.frames(lifetime, duration, function(progress)
+        local value = from + (target - from) * progress
         layer:draw(value)
         if layer.step then layer.step(value) end
       end, finish)
@@ -168,7 +174,7 @@ end
 
 -- Um quadro transparente antes da entrada. Uma pausa longa no carregamento
 -- não pode consumir todo o fade antes que a primeira imagem seja exibida.
-function Motion.intro(lifetime, duration, draw, finish)
+function Motion.frames(lifetime, duration, draw, finish)
   local ok, run = pcall(function() return game:GetService("RunService") end)
   if not ok or not run then return end
   local elapsed, first, connection = 0, true, nil
@@ -194,7 +200,7 @@ function Motion.returnToBounds(motion, object, position)
   motion:to(object, {Position = position}, Motion.Duration.EdgeReturn, nil, Motion.Curve.Spring)
 end
 
-function Motion.reveal(motion, container, show, onComplete, easing, duration, opacity, size)
+function Motion.reveal(motion, container, show, onComplete, easing, duration, opacity, size, frame)
   -- Escala e opacidade usam a mesma curva em ambas as direções.
   local style, direction = resolveCurve(easing, nil, show and Motion.Curve.Enter or Motion.Curve.Smooth)
   local scale = container:FindFirstChild("Reveal")
@@ -206,9 +212,22 @@ function Motion.reveal(motion, container, show, onComplete, easing, duration, op
   end
   duration = duration or Motion.Duration.Surface
   container.Interactable = show
-  motion:to(scale, {Scale = show and (size or 1) or Spec.REVEAL_SCALE}, duration, nil, style, direction)
+  local goal = show and (size or 1) or Spec.REVEAL_SCALE
+  local step
+  if frame then
+    local from, startAlpha = scale.Scale, nil
+    local target = show and (opacity or 1) or 0
+    motion:to(scale, {Scale=from}, 0)
+    step = function(alpha)
+      if startAlpha == nil then startAlpha = alpha end
+      local progress = startAlpha == target and 1 or math.clamp((alpha - startAlpha) / (target - startAlpha), 0, 1)
+      scale.Scale = from + (goal - from) * progress
+    end
+  else
+    motion:to(scale, {Scale=goal}, duration, nil, style, direction)
+  end
   motion:fade(container, show, duration, {
-    done=onComplete, easing=style, direction=direction, opacity=opacity,
+    done=onComplete, easing=style, direction=direction, opacity=opacity, frame=frame, step=step,
   })
 end
 

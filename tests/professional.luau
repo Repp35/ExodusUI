@@ -344,11 +344,14 @@ local function entranceAndComponents()
   for tween in pairs(pendingTweens) do
     if tween._object.Name=="Opacity" then tween._object.Value=0.5 end
   end
+  frames:Fire(0.01)
+  for _=1,13 do frames:Fire(0.01) end
   local nested = find(child.Instance,"Title")
   assert(math.abs(nested.TextTransparency-0.75)<0.001, "parent and child opacity compose")
   window:Show()
   audio:SetExpanded(true)
   finishTweens()
+  for _=1,14 do frames:Fire(1/60) end
   assert(nested.TextTransparency==0 and panel.BackgroundTransparency==resting and panel.Visible)
   assert(star.ImageTransparency==0 and find(star,"Fill").ImageTransparency==0)
   deferTweens=false
@@ -387,12 +390,16 @@ local function entranceAndComponents()
   assert(building.Instance.Visible and building.Instance.BackgroundTransparency==1)
   task.delay=realDelay
   building:Destroy()
+  for _=1,18 do frames:Fire(1/60) end
+  assert(building._destroyed)
   local paused = lib:CreateWindow({Visible=true})
   frames:Fire(1/60)
   frames:Fire(5)
   assert(paused.Instance.BackgroundTransparency>0.95, "stall cannot skip the fade")
   paused:Hide()
   frames:Fire(1)
+  assert(paused.Instance.Visible, "exit retains the panel until its fade finishes")
+  for _=1,18 do frames:Fire(1/60) end
   assert(not paused.Instance.Visible and frames:Count()==0)
   local slowed = lib:CreateWindow({IntroDuration=0.8, Visible=true})
   frames:Fire(1/30)
@@ -402,11 +409,43 @@ local function entranceAndComponents()
   assert(slowed.Instance.Interactable and frames:Count()==0)
   local closed = lib:CreateWindow({IntroDuration=2, Visible=true})
   closed:Destroy()
+  for _=1,18 do frames:Fire(1/60) end
   assert(closed._destroyed and frames:Count()==0)
   local off = lib:CreateWindow({Animations=false, Visible=true})
   assert(off.Instance.Visible and frames:Count()==0)
-  local quiet = lib:CreateWindow({Visible=false})
+  local quiet = lib:CreateWindow({DeferMount=true})
+  local floating = quiet:AddMini("Ativa", {Visible=true})
+  local enabled = quiet:AddToggle("Ativo", {Default=true})
+  local reopen = quiet.Gui:FindFirstChild("Launcher")
+  quiet:Mount()
   assert(not quiet.Instance.Visible and quiet:IsMinimized())
+  assert(floating:IsVisible() and floating.Instance.Visible and enabled.Value and reopen.Visible)
+  assert(floating.Button.BackgroundTransparency==1 and reopen:FindFirstChild("Reopen").BackgroundTransparency==1)
+  for _=1,9 do frames:Fire(1/60) end
+  assert(reopen:FindFirstChild("Reopen").BackgroundTransparency<1 and floating.Button.BackgroundTransparency<1)
+  for _=1,8 do frames:Fire(1/60) end
+  assert(frames:Count()==0)
+  reopen:FindFirstChild("Reopen").Activated:Fire()
+  assert(quiet.Instance.Visible and not quiet.Instance.Interactable and quiet.Instance.BackgroundTransparency==1)
+  for _=1,13 do frames:Fire(1/60) end
+  assert(math.abs(quiet.Instance.BackgroundTransparency-(1+resting)/2)<0.001)
+  assert(floating.Instance.Visible and floating:IsEnabled() and enabled.Value)
+  for _=1,13 do frames:Fire(1/60) end
+  assert(quiet.Instance.Interactable and quiet.Instance.BackgroundTransparency==resting)
+  quiet:Hide()
+  for _=1,8 do frames:Fire(1/60) end
+  local midway = quiet.Instance.BackgroundTransparency
+  assert(midway>resting and midway<1)
+  quiet:Show()
+  assert(quiet.Instance.BackgroundTransparency==midway)
+  for _=1,14 do frames:Fire(1/60) end
+  assert(quiet.Instance.BackgroundTransparency==resting and floating:IsVisible() and enabled.Value)
+  quiet:Close()
+  assert(not quiet._destroyed and quiet.Instance.Visible)
+  for _=1,8 do frames:Fire(1/60) end
+  assert(quiet.Instance.BackgroundTransparency>resting and quiet.Instance.BackgroundTransparency<1 and not quiet._destroyed)
+  for _=1,10 do frames:Fire(1/60) end
+  assert(quiet._destroyed and frames:Count()==0)
   lib:Destroy(true)
   services.RunService=nil
 end

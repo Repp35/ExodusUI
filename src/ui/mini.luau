@@ -366,10 +366,11 @@ function Mini.create(ctx, id, config)
     miniRelease()
     if type(config.OnRelease) == "function" then pcall(config.OnRelease) end
   end
-  function mini:_present()
+  function mini:_present(startup)
     if not shown or life._destroyed then return end
     button.Interactable = enabled
-    Motion.reveal(motion, root, true, nil, nil, invisible and 0 or Motion.Duration.MiniReveal)
+    local duration = startup and Motion.Duration.FloatingIntro or Motion.Duration.MiniReveal
+    Motion.reveal(motion, root, true, nil, nil, invisible and 0 or duration, nil, nil, startup and not invisible)
   end
   local function syncVisibility()
     if mini.ConfigToggle and mini.ConfigToggle.Value ~= shown then mini.ConfigToggle:SetValue(shown) end
@@ -380,7 +381,7 @@ function Mini.create(ctx, id, config)
     if life._destroyed or ctx.window._closing or shown then return end
     shown = true
     syncVisibility()
-    if not ctx.window._mountPending and not ctx.window._intro then mini:_present() end
+    if not ctx.window._mountPending and not ctx.window._introMount then mini:_present() end
   end
   function mini:Hide()
     if not shown then return end
