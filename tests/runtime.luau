@@ -549,6 +549,14 @@ for _, tint in ipairs({Color3.fromRGB(140,45,50), Color3.fromRGB(45,125,65), Col
   clickArea.InputEnded:Fire(press)
   assert(border.Color == demoUi:GetTheme().Outline and border.Transparency == resting, "press restores the resting outline")
 end
+for _, tint in ipairs({Color3.fromRGB(245,215,120), Color3.fromRGB(135,240,170), Color3.fromRGB(240,170,230)}) do
+  track.BackgroundColor3 = tint
+  clickArea.InputBegan:Fire(press)
+  local h,s,v = tint:ToHSV()
+  local edgeH,edgeS,edgeV = border.Color:ToHSV()
+  assert(math.abs(edgeH-h) < 1e-6 and edgeS > s and edgeV < v, "bright components get a darker same-hue outline")
+  clickArea.InputEnded:Fire(press)
+end
 track.BackgroundColor3 = Color3.fromRGB(255,255,255)
 clickArea.InputBegan:Fire(press)
 local _, neutralS, neutralV = border.Color:ToHSV()
@@ -928,7 +936,7 @@ deferTweens = false
 assert(win.Instance.Visible)
 -- Minis e launcher cruzam a borda durante o arraste e retornam ao soltar.
 do
-  local dragWindow = demoUi:CreateWindow({Title="Retorno"})
+  local dragWindow = demoUi:CreateWindow({Title="Retorno", Size=UDim2.fromOffset(400,300)})
   local reported
   local mini = dragWindow:AddMini("Return", {Position=UDim2.fromOffset(10,10), OnDragEnd=function(position)
     reported = position
@@ -948,7 +956,12 @@ do
     for tween in pairs(pendingTweens) do
       if tween._object == target and tween._properties.Position then returnTween = tween end
     end
-    assert(returnTween and returnTween._info[1] == 0.14 and returnTween._info[2] == Enum.EasingStyle.Cubic)
+    assert(returnTween and returnTween._info[1] == 0.32 and returnTween._info[2] == Enum.EasingStyle.Back
+      and returnTween._info[3] == Enum.EasingDirection.Out)
+    -- Grabbing again during the return stops the animation under the pointer.
+    surface.InputBegan:Fire(gesture)
+    assert(not pendingTweens[returnTween], "re-grab cancels spring")
+    input.InputEnded:Fire(gesture)
     finishTweens()
     assert(target.Position.X.Offset == 0, "the same return tween brings the UI back")
   end
@@ -956,6 +969,23 @@ do
   dragPastLeft(mini.Instance, mini.Button)
   assert(reported.X.Offset == 0, "OnDragEnd can save the settled position")
   dragPastLeft(launcher, reopen)
+  local panel = dragWindow.Instance
+  local titleBar = panel:FindFirstChild("TitleBar")
+  titleBar:FindFirstChild("HeaderActions").Visible = false
+  local gesture = {UserInputType=Enum.UserInputType.Touch, Position=Vector2.new(100,100)}
+  titleBar.InputBegan:Fire(gesture)
+  gesture.Position = Vector2.new(-200,100)
+  input.InputChanged:Fire(gesture)
+  local outside = panel.Position.X.Offset
+  input.InputEnded:Fire(gesture)
+  local spring
+  for tween in pairs(pendingTweens) do
+    if tween._object == panel and tween._properties.Position then spring = tween end
+  end
+  assert(spring and spring._info[1] == 0.32 and spring._info[2] == Enum.EasingStyle.Back
+    and spring._info[3] == Enum.EasingDirection.Out, "menu uses the same spring")
+  finishTweens()
+  assert(panel.Position.X.Offset > outside, "menu returns to bounds")
   deferTweens = false
   dragWindow:Destroy()
 end
@@ -1699,6 +1729,18 @@ assert(circMini.Instance.Size.X.Offset == 56 and circMini.Instance.Size.Y.Offset
 local panelMini = r5win:AddMini("PanelT", { Title = "Panel", Shape = "panel", Size = 64 })
 assert(panelMini.Instance.Size.X.Offset == 224 and panelMini.Instance.Size.Y.Offset == 128, "panel mini is 224x128 at Size 64")
 assert(panelMini.Header and panelMini.Header.Text == "Panel", "panel mini has a header")
+assert(panelMini.Header.BackgroundTransparency == 1 and not panelMini.Header:FindFirstChildOfClass("UIStroke"),
+  "header cannot draw past the rounded outer surface")
+local headerGradient = panelMini.Instance:FindFirstChildOfClass("UIGradient")
+assert(headerGradient and headerGradient.Rotation == 90 and headerGradient.Color,
+  "the rounded background draws the header color")
+panelMini:SetCornerRadius(24)
+panelMini:SetTransparency(0.5)
+assert(panelMini.Instance:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 24
+  and panelMini.Header.BackgroundTransparency == 1 and panelMini.Instance.BackgroundTransparency == 0.5)
+panelMini:SetInvisible(true)
+assert(panelMini.Instance.BackgroundTransparency == 1 and panelMini.Header.TextTransparency == 1)
+panelMini:SetInvisible(false)
 local iconMini = r5win:AddMini("IconT", { Title = "I", Icon = "exodus.home" })
 assert(iconMini.Button.Text == "", "icon mini shows no text")
 local statesMini = r5win:AddMini("StatesT", { Title = "S", Default = "A",

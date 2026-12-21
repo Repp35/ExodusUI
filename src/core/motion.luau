@@ -9,13 +9,14 @@ local Motion = {
   Duration = {
     Intro = 0.4, Surface = 0.2, Expand = 0.2, MiniReveal = 0.18,
     Control = 0.14, Feedback = 0.1, Press = 0.09, Release = 0.14,
-    OutlineIn = 0.20, OutlineOut = 0.32, LauncherOpen = 0.055,
+    OutlineIn = 0.20, OutlineOut = 0.32, LauncherOpen = 0.055, EdgeReturn = 0.32,
   },
   Curve = {
     Responsive = { Style = Enum.EasingStyle.Cubic, Direction = Enum.EasingDirection.Out },
     Enter = { Style = Enum.EasingStyle.Sine, Direction = Enum.EasingDirection.Out },
     Smooth = { Style = Enum.EasingStyle.Sine, Direction = Enum.EasingDirection.InOut },
     Linear = { Style = Enum.EasingStyle.Linear, Direction = Enum.EasingDirection.Out },
+    Spring = { Style = Enum.EasingStyle.Back, Direction = Enum.EasingDirection.Out },
   },
 }
 
@@ -189,6 +190,10 @@ function Motion.intro(lifetime, duration, draw, finish)
   if connection then return stop end
 end
 
+function Motion.returnToBounds(motion, object, position)
+  motion:to(object, {Position = position}, Motion.Duration.EdgeReturn, nil, Motion.Curve.Spring)
+end
+
 function Motion.reveal(motion, container, show, onComplete, easing, duration, opacity, size)
   -- Escala e opacidade usam a mesma curva em ambas as direções.
   local style, direction = resolveCurve(easing, nil, show and Motion.Curve.Enter or Motion.Curve.Smooth)
@@ -265,26 +270,54 @@ function Motion.outline(surface, color, exterior)
   return edge
 end
 
--- Um contorno externo precisa se destacar do preenchimento e do jogo.
-function Motion.outerColor(background)
-  local hue, saturation, brightness = background:ToHSV()
-  if brightness > 0.88 and saturation < 0.14 then
-    return Color3.fromHSV(hue, saturation, 0.45)
-  end
-  return Color3.fromHSV(hue, saturation * 0.60, brightness + (1 - brightness) * 0.65)
+-- Contraste pela luminância perceptual (sRGB), não pelo valor HSV:
+-- amarelo e azul igualmente saturados têm luminosidades muito diferentes.
+local function linear(channel)
+  return channel <= 0.04045 and channel / 12.92 or ((channel + 0.055) / 1.055)^2.4
 end
 
--- Mantém o matiz da própria superfície, sem misturar o contorno com branco.
-local function feedbackColor(background, pressed)
-  local hue, saturation, brightness = background:ToHSV()
-  saturation += math.min(saturation * (pressed and 0.18 or 0.10), (1 - saturation) * 0.24)
-  if brightness > 0.94 and saturation < 0.12 then
-    -- Branco/quase branco não pode clarear de forma visível: ganha contraste neutro.
-    brightness *= pressed and 0.78 or 0.85
-  else
-    brightness += (1 - brightness) * (pressed and 0.40 or 0.24)
+local function luminance(color)
+  return 0.2126 * linear(color.R) + 0.7152 * linear(color.G) + 0.0722 * linear(color.B)
+end
+
+local function contrastColor(background, ratio, boost)
+  local hue, saturation = background:ToHSV()
+  saturation += math.min(saturation * boost, (1 - saturation) * 0.3)
+  local light = luminance(background)
+  -- Escolhe o lado com maior espaço de contraste e mantém o matiz.
+  local target = light <= 0.179
+    and math.min(1, (light + 0.05) * ratio - 0.05)
+    or math.max(0, (light + 0.05) / ratio - 0.05)
+  local brightest = Color3.fromHSV(hue, saturation, 1)
+  local capacity = luminance(brightest)
+  if capacity < target then
+    if (capacity + 0.05) / (light + 0.05) >= math.max(1.35, ratio * 0.72) then
+      return brightest
+    end
+    -- Uma cor já no máximo de brilho pode precisar de menos saturação
+    -- para que o contorno realmente fique mais claro.
+    local low, high = 0, saturation
+    for _ = 1, 10 do
+      local mid = (low + high) / 2
+      if luminance(Color3.fromHSV(hue, mid, 1)) >= target then low = mid else high = mid end
+    end
+    return Color3.fromHSV(hue, low, 1)
   end
-  return Color3.fromHSV(hue, saturation, brightness)
+  local low, high = 0, 1
+  for _ = 1, 10 do
+    local mid = (low + high) / 2
+    if luminance(Color3.fromHSV(hue, saturation, mid)) < target then low = mid else high = mid end
+  end
+  return Color3.fromHSV(hue, saturation, (low + high) / 2)
+end
+
+function Motion.outerColor(background)
+  return contrastColor(background, 3.7, 0.12)
+end
+
+local function feedbackColor(background, pressed, outer)
+  local ratio = outer and (pressed and 4.5 or 4.1) or (pressed and 2.3 or 1.85)
+  return contrastColor(background, ratio, pressed and 0.18 or 0.12)
 end
 
 function Motion.feedback(button, motion, theme)
@@ -383,7 +416,7 @@ function Motion.feedback(button, motion, theme)
     local outer = edge:GetAttribute("ExodusOuterOutline") == true
     local base = outer and Motion.outerColor(background) or theme.Outline
     motion:to(edge, {
-      Color = level > 0 and feedbackColor(outer and base or background, level == 2) or base,
+      Color = level > 0 and feedbackColor(background, level == 2, outer) or base,
       Transparency = level == 2 and (outer and 0.08 or 0.17) or (level == 1 and (outer and 0.12 or 0.28) or rest),
     }, entering and Motion.Duration.OutlineIn or Motion.Duration.OutlineOut, nil,
       entering and Motion.Curve.Enter or Motion.Curve.Smooth)

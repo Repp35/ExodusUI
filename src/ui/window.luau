@@ -870,7 +870,7 @@ function WindowModule.create(lib, config)
       centerY = math.clamp(centerY, h / 2, viewport.Y - Spec.DRAG_MIN_VISIBLE_Y + h / 2)
     end
     local goal = UDim2.new(0.5, centerX - viewport.X * 0.5, 0.5, centerY - viewport.Y * 0.5)
-    if settle then motion:to(panel, { Position = goal }) else panel.Position = goal end
+    if settle then Motion.returnToBounds(motion, panel, goal) else motion:to(panel, {Position = goal}, 0) end
   end
   function window:Fit()
     fit()
@@ -991,10 +991,11 @@ function WindowModule.create(lib, config)
 
   local launcherStart, launcherPosition, launcherDragged
   Controls.drag(lifetime, reopen, function(event)
+    if Overlay.busy() then return false end
     launcherStart = event.Position
     launcherPosition = launcher.Position
     launcherDragged = false
-    return not Overlay.busy()
+    motion:to(launcher, {Position=launcherPosition}, 0)
   end, function(event)
     local dx, dy = event.Position.X - launcherStart.X, event.Position.Y - launcherStart.Y
     if not launcherDragged and dx * dx + dy * dy < Spec.DRAG_START_SQ then return end
@@ -1004,9 +1005,8 @@ function WindowModule.create(lib, config)
       Spec.MINI_DRAG_VISIBLE) or position
     motion:to(launcher, {Position=position}, 0)
   end, function()
-    if not launcherDragged then return end
     local position = Layout.bounds(launcher.Position, gui.AbsoluteSize, launcherW, launcherH, launcher.AnchorPoint)
-    if position then motion:to(launcher, {Position=position}) end
+    if position then Motion.returnToBounds(motion, launcher, position) end
   end)
   lifetime:connect(reopen.Activated, function()
     if not launcherDragged and not Overlay.busy() then window:Toggle() end
@@ -1044,6 +1044,7 @@ function WindowModule.create(lib, config)
         dragging = true
         dragStart = input.Position
         startPosition = panel.Position
+        motion:to(panel, {Position=startPosition}, 0)
       end
     end)
     lifetime:connect(uis.InputChanged, function(input)
@@ -1099,6 +1100,7 @@ function WindowModule.create(lib, config)
         resizing = true
         startCursor = event.Position
         startCenter = panelCenter()
+        motion:to(panel, {Position=panel.Position}, 0)
         local viewport = gui.AbsoluteSize
         startSize = Vector2.new(panel.Size.X.Scale*viewport.X + panel.Size.X.Offset, panel.Size.Y.Scale*viewport.Y + panel.Size.Y.Offset)
       end)
@@ -1154,6 +1156,7 @@ function WindowModule.create(lib, config)
         moving = true
         startCursor = event.Position
         startCenter = panelCenter()
+        motion:to(panel, {Position=panel.Position}, 0)
       end)
       lifetime:connect(uis.InputChanged, function(event)
         if not moving then return end

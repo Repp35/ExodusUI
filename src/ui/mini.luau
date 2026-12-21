@@ -73,11 +73,16 @@ function Mini.create(ctx, id, config)
   local motion = Motion.new(life, ctx.animations)
   if config.Acrylic ~= false then Theme.blur(root, life) end
 
-  local header
+  local header, headerGradient
   if panel then
+    -- A faixa superior pertence ao próprio fundo arredondado. UICorner
+    -- não recorta os filhos, então o título não pode desenhar outro fundo.
+    headerGradient = Instance.new("UIGradient")
+    headerGradient.Rotation = 90
+    headerGradient.Parent = root
     header = Instance.new("TextLabel")
     header.Name = "DragHeader"
-    header.BackgroundColor3 = theme.MiniHeader
+    header.BackgroundTransparency = 1
     header.BorderSizePixel = 0
     header.Size = UDim2.new(1, 0, Spec.MINI_HEADER_H, 0)
     header.Text = config.Title or tostring(id)
@@ -86,7 +91,6 @@ function Mini.create(ctx, id, config)
     header.TextSize = Spec.TEXT.control
     header.Active = true
     header.Parent = root
-    Motion.outline(header, theme.Outline)
   end
 
   local button = Instance.new("TextButton")
@@ -148,12 +152,16 @@ function Mini.create(ctx, id, config)
       tint = stateful and (value == true and theme.MiniButtonOn or theme.MiniButtonOff) or theme.HeaderButton
     end
     if header then
-      header.BackgroundColor3 = theme.MiniHeader
+      headerGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, theme.MiniHeader),
+        ColorSequenceKeypoint.new(Spec.MINI_HEADER_H, theme.MiniHeader),
+        ColorSequenceKeypoint.new(Spec.MINI_HEADER_H + 0.001, theme.MiniPanel),
+        ColorSequenceKeypoint.new(1, theme.MiniPanel),
+      })
       header.TextColor3 = Spec.textColor(header, theme.TextMuted)
       header.TextTransparency = invisible and 1 or theme.TransparencyTable.SecondaryText
-      motion:to(header, { BackgroundTransparency = invisible and 1 or transparency })
     end
-    root.BackgroundColor3 = theme.MiniPanel
+    root.BackgroundColor3 = panel and Color3.new(1, 1, 1) or theme.MiniPanel
     root.BackgroundTransparency = panel and (invisible and 1 or transparency) or 1
     -- Invisivel: some visualmente, mas a hitbox continua — o botao
     -- segue clicavel e arrastavel. O contorno some junto (o reveal
@@ -169,10 +177,6 @@ function Mini.create(ctx, id, config)
     end
     local buttonEdge = button:FindFirstChildOfClass("UIStroke")
     if buttonEdge then buttonEdge.Transparency = edgeTransparency end
-    if header then
-      local headerEdge = header:FindFirstChildOfClass("UIStroke")
-      if headerEdge then headerEdge.Transparency = edgeTransparency end
-    end
     if icon then icon.Visible = not invisible end
     button.Interactable = enabled and shown
     motion:to(button, {
@@ -188,7 +192,7 @@ function Mini.create(ctx, id, config)
     if viewport.X <= 0 or viewport.Y <= 0 then return end
     local visible = config.AllowOffscreen == "partial" and Spec.MINI_DRAG_VISIBLE or nil
     local position = Layout.bounds(root.Position, viewport, w or root.Size.X.Offset, h or root.Size.Y.Offset, nil, visible)
-    if position then motion:to(root, {Position=position}) end
+    if position then Motion.returnToBounds(motion, root, position) end
     return position
   end
   local function resize()
@@ -274,7 +278,7 @@ function Mini.create(ctx, id, config)
     paint()
   end
   function mini:SetPosition(position)
-    if typeof(position) == "UDim2" then root.Position = position mini:Fit() end
+    if typeof(position) == "UDim2" then motion:to(root, {Position=position}, 0) mini:Fit() end
   end
   function mini:SetDimensions(newWidth, newHeight)
     width = State.clampNumber(newWidth, 28, 512, width)
@@ -377,6 +381,7 @@ function Mini.create(ctx, id, config)
     moved = false
     if locked or config.Movable == false or not canInteract() then return false end
     dragStart, initial = event.Position, root.Position
+    motion:to(root, {Position=initial}, 0)
   end, function(event)
     if not canInteract() then return end
     local dx, dy = event.Position.X - dragStart.X, event.Position.Y - dragStart.Y
@@ -394,10 +399,10 @@ function Mini.create(ctx, id, config)
     end
     motion:to(root, {Position=position}, 0)
   end, function()
-    if not dragging then return end
+    local wasDragging = dragging
     dragging = false
     local position = mini:Fit() or root.Position
-    if type(config.OnDragEnd) == "function" then pcall(config.OnDragEnd, position) end
+    if wasDragging and type(config.OnDragEnd) == "function" then pcall(config.OnDragEnd, position) end
   end)
   function mini:IsDragging() return dragging end
   function mini:SetLocked(enabled)
