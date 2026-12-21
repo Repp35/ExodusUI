@@ -3,6 +3,16 @@ local Theme = require(script.Parent.theme)
 local Icons = require(script.Parent.icons)
 
 local Assets = {}
+local instances = setmetatable({}, {__mode = "k"})
+
+local function refresh(name, image)
+  for label, key in pairs(instances) do
+    if key == name and label.Parent then
+      label.Image = image
+      Assets.applyRecolor(label, name)
+    end
+  end
+end
 
 local registry = {
   ["exodus.logo"] = { Image = "ghost-logo.png", Recolorable = false, Builtin = true },
@@ -229,11 +239,15 @@ function Assets.register(name, image, opts)
     Recolorable = opts.Recolorable == true,
     Builtin = false,
   }
+  refresh(name, image)
   return registry[name]
 end
 
 function Assets.set(name, image, opts)
   local entry = registry[name]
+  if not entry and CATALOG_BY_ID[name] then
+    return Assets.register(name, image, opts)
+  end
   if not entry then
     warn("[ExodusUi] SetAsset: asset desconhecido '" .. tostring(name) .. "'.")
     return nil
@@ -246,6 +260,7 @@ function Assets.set(name, image, opts)
   if type(opts) == "table" and opts.Recolorable ~= nil then
     entry.Recolorable = opts.Recolorable == true
   end
+  if not entry.Builtin then refresh(name, entry.Image) end
   return entry
 end
 
@@ -331,8 +346,22 @@ function Assets.createIcon(parent, icon, properties)
   end
   Assets.applyRecolor(label, icon)
   label:SetAttribute("ExodusAsset", icon)
+  instances[label] = icon
   label.Parent = parent
   return label
+end
+
+-- O lote é explícito. Nunca baixa o catálogo inteiro na abertura.
+function Assets.preload(names, done)
+  local results = {}
+  local function load()
+    for _, name in ipairs(names) do
+      if type(name) == "string" then results[name] = Assets.resolveImage(name) or false end
+    end
+    if done then done(results) end
+  end
+  if done and task.spawn then task.spawn(load) else load() end
+  return results
 end
 
 return Assets

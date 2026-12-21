@@ -1,15 +1,10 @@
 --!optimize 2
--- Window da ExodusUi: painel, nav, footer, drag, minimize/reabrir.
--- A library NAO cria botao nativo de fechar nem de reload: isso pode
--- dessincronizar script e UI e carregar a UI duas vezes. Fechar/reload
--- so existem se o script criar via Window:AddFooterButton, com o proprio
--- callback (fechar via Window:Destroy()). Nenhum botao de baixo e criado
--- por padrao: `minimize` e um icone do header (topo direito). Nao existe
--- botao fixo escondido fora da API.
--- Nenhuma logica de jogo vive aqui; o jogo se conecta pelo handle da
--- Window e por ExodusUi.Options (Value/SetValue/OnChanged).
--- Minimizar mostra a UI de reabrir o menu (botao flutuante + MinimizeKey).
+-- Janela, navegação, configuração e ciclo de vida.
 
+local Shortcuts = require(script.Parent.Parent.core.shortcuts)
+local Navigation = require(script.Parent.navigation)
+local Profiles = require(script.Parent.Parent.core.profiles)
+local Layout = require(script.Parent.Parent.foundation.layout)
 local Theme = require(script.Parent.Parent.theme.theme)
 local Assets = require(script.Parent.Parent.theme.assets)
 local Spec = require(script.Parent.Parent.foundation.spec)
@@ -39,7 +34,7 @@ local function stroke(parent, color)
 end
 
 function WindowModule.create(lib, config)
-  if type(config) ~= "table" then config = {} end
+  config = type(config) == "table" and table.clone(config) or {}
   if type(config.Title) ~= "string" or config.Title == "" then
     warn("[ExodusUi] CreateWindow precisa de um Title.")
     return nil
@@ -49,8 +44,6 @@ function WindowModule.create(lib, config)
     config.OnRestart = nil
   end
   local theme = Theme.current
-  -- CreateWindow({ Theme = "Nome" }) aplica o tema (só "Exodus" vem na v1;
-  -- tema desconhecido da warn em SetTheme e mantem o atual).
   if type(config.Theme) == "string" and config.Theme ~= "" and lib.SetTheme then
     pcall(lib.SetTheme, lib, config.Theme)
     theme = Theme.current
@@ -73,9 +66,10 @@ function WindowModule.create(lib, config)
   local footerLimit = math.floor(State.clampNumber(config.FooterLimit, 1, 20, 4))
   local font = Spec.resolveFont(config.Font or lib._defaultFont or Enum.Font.Gotham)
   local logo = config.Logo or lib._defaultLogo or "exodus.logo"
-  local folder = config.Folder or lib._configFolder or "ExodusUi"
+  if config.Folder then lib:SetConfigFolder(config.Folder) end
+  local folder = lib._configFolder
   local minimizeKey = config.MinimizeKey or Enum.KeyCode.LeftControl
-  if typeof(minimizeKey) ~= "EnumItem" or minimizeKey.EnumType ~= Enum.KeyCode then
+  if not Shortcuts.valid(minimizeKey) then
     warn("[ExodusUi] CreateWindow: MinimizeKey precisa ser um Enum.KeyCode.")
     minimizeKey = Enum.KeyCode.LeftControl
   end
@@ -341,16 +335,18 @@ function WindowModule.create(lib, config)
   window._selectedTab = nil
   window._navLimit = navLimit
   window._footerLimit = footerLimit
+  window.Minis = {}
   window._destroyed = false
   window._minimized = false
 
   -- Desmontagem imediata (sem animacao). O Destroy() publico passa pela
   -- saida animada quando a janela esta visivel.
-  local function destroyNow()
+  local function destroyNow(external)
     if window._destroyed then
       return
     end
     window._destroyed = true
+    window._mountPending = false
     if lib._windows then
       for index, other in ipairs(lib._windows) do
         if other == window then
@@ -360,13 +356,12 @@ function WindowModule.create(lib, config)
       end
     end
     lifetime:destroy()
+    if lib._finishDestroy then lib._finishDestroy() end
     table.clear(window._paints)
     table.clear(window._tabs)
     table.clear(window._footerButtons)
     table.clear(window._footerButtonsById)
-    pcall(function()
-      gui:Destroy()
-    end)
+    if not external then gui:Destroy() end
     -- Reiniciar (6.13/6.14): depois da saida animada e da limpeza,
     -- chama OnRestart (o script recarrega a UI de novo — no test-all,
     -- o loadstring do ultimo commit). Sem OnRestart, Reiniciar so
@@ -376,30 +371,26 @@ function WindowModule.create(lib, config)
       pcall(config.OnRestart)
     end
   end
+  window._destroyNow = destroyNow
   function window:Destroy()
-    if window._destroyed or window._closing then return end
-    -- Fechar era instantaneo ("duro"): o Destroy destruia o gui na hora.
-    -- Nunca destroi direto: sempre passa pelo Close() (atraso + fade
-    -- de saida + destroy como onComplete), mesmo sem nada visivel na
-    -- tela e mesmo com Animations = false (nesse caso o fade e
-    -- instantaneo, mas o atraso do Close() garante que nao e na hora).
-    window._mountPending = false
     window:Close()
   end
-
-  lifetime:connect(gui.Destroying, function() window:Destroy() end)
+  lifetime:connect(gui.Destroying, function() destroyNow(true) end)
 
   local ctx = {
     lib = lib,
     window = window,
     lifetime = lifetime,
     paints = window._paints,
+    motion = motion,
     font = font,
     currentFont = function() return selectedFont end,
     animations = config.Animations ~= false,
     gui = gui,
   }
 
+  Navigation.attach(window, ctx)
+  Shortcuts.attach(window,lifetime,Overlay.busy)
   local function applyLogo()
     for _, child in ipairs(logoHolder:GetChildren()) do
       child:Destroy()
@@ -427,7 +418,20 @@ function WindowModule.create(lib, config)
     if launcher:IsA("CanvasGroup") then motion:to(launcher, { GroupTransparency = open and 0.5 or 0 }, Motion.Duration.Surface, nil, easing) end
   end
 
-  local function applyTheme()
+  local function applyTheme(previous)
+    local changes = {}
+    if previous and config.Animations ~= false then
+      for _, obj in ipairs(gui:GetDescendants()) do
+        local function capture(key)
+          local color = obj[key]
+          if typeof(color) == "Color3" then table.insert(changes,{obj,key,color}) end
+        end
+        if obj:IsA("GuiObject") then capture("BackgroundColor3") end
+        if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then capture("TextColor3") end
+        if obj:IsA("ImageLabel") or obj:IsA("ImageButton") then capture("ImageColor3") end
+        if obj:IsA("UIStroke") then capture("Color") end
+      end
+    end
     local t = Theme.current
     panel.BackgroundColor3 = t.Panel
     panel.BackgroundTransparency = t.TransparencyTable.Panel
@@ -456,6 +460,14 @@ function WindowModule.create(lib, config)
     reopenStroke.Color = t.Outline
     for _, paint in pairs(window._paints) do
       pcall(paint)
+    end
+    for _, item in ipairs(changes) do
+      local obj, key, old = item[1], item[2], item[3]
+      local goal = obj[key]
+      if obj.Parent and goal ~= old then
+        obj[key] = old
+        motion:to(obj, { [key] = goal }, Motion.Duration.Control)
+      end
     end
   end
   window._applyTheme = applyTheme
@@ -505,11 +517,8 @@ function WindowModule.create(lib, config)
   actionsBar.BorderSizePixel = 0
   actionsBar.AnchorPoint = Vector2.new(1, 0)
   actionsBar.Position = UDim2.new(1, -Spec.HEADER_ACTIONS_RIGHT, 0, Spec.HEADER_ACTIONS_TOP)
-  -- 4 botoes no maximo (Info, Config, Minimizar, Fechar):
-  -- 4x30 + 3x7 de gap + 4 de padding = 145. O Reiniciar fica no
-  -- rodape (com icone + nome), nao na topbar: so o icone em cima nao
-  -- deixa claro que e para reiniciar.
-  actionsBar.Size = UDim2.fromOffset(Spec.HEADER_ACTIONS_MAX * Spec.HEADER_ACTION + (Spec.HEADER_ACTIONS_MAX - 1) * Spec.HEADER_ACTIONS_GAP + 2 * Spec.HEADER_ACTIONS_PAD, Spec.HEADER_ACTION + 2 * Spec.HEADER_ACTIONS_PAD)
+  -- Reserva espaço para as ações visíveis.
+  actionsBar.Size = UDim2.fromOffset(Layout.span(Spec.HEADER_ACTIONS_MAX,Spec.HEADER_ACTION,Spec.HEADER_ACTIONS_GAP,Spec.HEADER_ACTIONS_PAD), Spec.HEADER_ACTION + 2 * Spec.HEADER_ACTIONS_PAD)
   actionsBar.ScrollingDirection = Enum.ScrollingDirection.X
   actionsBar.ScrollBarThickness = 0
   actionsBar.AutomaticCanvasSize = Enum.AutomaticSize.None
@@ -539,7 +548,7 @@ function WindowModule.create(lib, config)
     action.Size = UDim2.fromOffset(Spec.HEADER_ACTION, Spec.HEADER_ACTION)
     action.Parent = actionsBar
     local edge = stroke(action,theme.Outline)
-    edge.Transparency = .35
+    edge.Transparency = Spec.OUTLINE_TRANSPARENCY
     corner(action, theme.RadiusTable.HeaderButton)
     local holder = Instance.new("Frame")
     holder.BackgroundTransparency = 1
@@ -570,6 +579,7 @@ function WindowModule.create(lib, config)
   -- Fechar (X no extremo direito).
   local minimize = headerAction("Minimize","exodus.minimize",3,function() window:Hide() end)
   headerAction("Close","exodus.close",4,askClose)
+  if config.Search ~= false then headerAction("Search","exodus.catalog.search",0,function() window:OpenSearch() end) end
   local shortcuts = {}
   for index,key in ipairs({"Config","Info"}) do
     local shortcut = headerAction(key,key == "Config" and "exodus.adjust" or "exodus.information",3-index,function()
@@ -599,6 +609,15 @@ function WindowModule.create(lib, config)
         end
       end
     end
+    local count = 0
+    for _, button in ipairs(actionsBar:GetChildren()) do
+      if button:IsA("GuiButton") and button.Visible then count += 1 end
+    end
+    local span = Layout.span(count,Spec.HEADER_ACTION,Spec.HEADER_ACTIONS_GAP,Spec.HEADER_ACTIONS_PAD)
+    actionsBar.Size = UDim2.fromOffset(span, Spec.HEADER_ACTION + 2 * Spec.HEADER_ACTIONS_PAD)
+    local reserved = span + Spec.HEADER_ACTIONS_RIGHT + titleLabel.Position.X.Offset + Spec.CARD_GAP
+    titleLabel.Size = UDim2.new(1,-reserved,0,Spec.TITLEBAR_TITLE_H)
+    if subtitleLabel then subtitleLabel.Size = UDim2.new(1,-reserved,0,Spec.TITLEBAR_SUB_H) end
   end
   window._paints[#window._paints+1] = function()
     rail.BackgroundColor3 = theme.Surface
@@ -815,25 +834,35 @@ function WindowModule.create(lib, config)
   -- janela redimensionada voltava a escala do tamanho antigo.
   local manualSize = nil
   local function fit()
-    if config.AutoScale == false then return end
+    if window._closing then return end
     local viewport = gui.AbsoluteSize
     if viewport.X <= 0 or viewport.Y <= 0 then return end
     local base = manualSize or size
     local width = base.X.Scale * viewport.X + base.X.Offset
     local height = base.Y.Scale * viewport.Y + base.Y.Offset
+    local widthForNav = math.max(Spec.TAB_WIDTH_MIN, math.min(tabWidth, math.floor(width * 0.34)))
+    nav.Size = UDim2.new(0,widthForNav,1,-contentTop-Spec.FOOTER_H)
+    rail.Size = UDim2.new(0,widthForNav-2*Spec.RAIL_INSET,1,-contentTop-Spec.FOOTER_H-2*Spec.RAIL_INSET)
+    pages.Position = UDim2.fromOffset(widthForNav,contentTop)
+    pages.Size = UDim2.new(1,-widthForNav,1,-contentTop-Spec.FOOTER_H)
+    if config.AutoScale == false then return end
     targetScale = math.min(1, math.max(0.1, (viewport.X - Spec.WINDOW_EDGE_MARGIN) / math.max(width, 1)),
       math.max(0.1, (viewport.Y - Spec.WINDOW_EDGE_MARGIN) / math.max(height, 1)))
-    if not window._minimized then motion:to(scale, { Scale = targetScale }) end
+    if not window._minimized and panel.Visible then motion:to(scale, { Scale = targetScale }) end
   end
-  lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"), fit)
   fit()
   -- Mantem a janela utilizavel na area disponivel (seção 8): pelo
   -- menos DRAG_MIN_VISIBLE_X px de largura e a topbar (60px) na tela.
   -- O painel e centrado (AnchorPoint 0.5, 0.5): trava o centro.
-  local function clampPanelPosition()
+  local function clampPanelPosition(settle)
+    if config.AllowOffscreen == true or window._closing then return end
     local viewport = gui.AbsoluteSize
     if viewport.X <= 0 or viewport.Y <= 0 then return end
     local w, h = panel.AbsoluteSize.X, panel.AbsoluteSize.Y
+    if settle and config.AllowOffscreen ~= "partial" then
+      w = (panel.Size.X.Scale*viewport.X + panel.Size.X.Offset)*targetScale
+      h = (panel.Size.Y.Scale*viewport.Y + panel.Size.Y.Offset)*targetScale
+    end
     if w <= 0 or h <= 0 then return end
     local centerX = panel.Position.X.Scale * viewport.X + panel.Position.X.Offset
     local centerY = panel.Position.Y.Scale * viewport.Y + panel.Position.Y.Offset
@@ -841,29 +870,46 @@ function WindowModule.create(lib, config)
     local maxCenterX = viewport.X - (w / 2 - (w - Spec.DRAG_MIN_VISIBLE_X))
     local minCenterY = h / 2
     local maxCenterY = viewport.Y - Spec.DRAG_MIN_VISIBLE_Y + h / 2
+    if settle and config.AllowOffscreen ~= "partial" then
+      local halfW, halfH = math.min(w, viewport.X)/2, math.min(h, viewport.Y)/2
+      minCenterX, maxCenterX = halfW, viewport.X - halfW
+      minCenterY, maxCenterY = halfH, viewport.Y - halfH
+    end
     centerX = math.clamp(centerX, minCenterX, maxCenterX)
     centerY = math.clamp(centerY, minCenterY, maxCenterY)
-    panel.Position = UDim2.new(0.5, centerX - viewport.X * 0.5, 0.5, centerY - viewport.Y * 0.5)
+    local goal = UDim2.new(0.5, centerX - viewport.X * 0.5, 0.5, centerY - viewport.Y * 0.5)
+    if settle then motion:to(panel, { Position = goal }) else panel.Position = goal end
   end
+  function window:Fit()
+    fit()
+    clampPanelPosition(true)
+    for _, mini in pairs(window.Minis) do mini:Fit() end
+  end
+  function window:SetAllowOffscreen(value)
+    config.AllowOffscreen = value
+    window:Fit()
+  end
+  lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"), function() fit() clampPanelPosition(true) end)
   function window:Show()
     if window._destroyed or window._closing then return end
     window._mountPending = false
     window._minimized = false
     panel.Interactable = true
     if not panel.Visible then
+      fit()
       scale.Scale = targetScale * Spec.ENTER_SCALE
       if panel:IsA("CanvasGroup") then panel.GroupTransparency = 1 end
       -- O contorno nao segue o GroupTransparency: sem animar ele junto,
       -- aparecia antes do painel e sumia depois do resto.
       panelStroke.Transparency = 1
     end
+    Motion.edges(motion, panel, true, Motion.Duration.Surface, Enum.EasingStyle.Sine, not panel.Visible)
     panel.Visible = true
     -- Entrada usa Sine, nao o Quart padrao: o Quart faz 80% do fade no
     -- primeiro frame e a janela parecia aparecer seca, sem animacao.
     -- O Sine espalha o fade pela duracao inteira e a entrada fica visivel.
     local enterEasing = Enum.EasingStyle.Sine
     if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 0 }, Motion.Duration.Surface, nil, enterEasing) end
-    motion:to(panelStroke, { Transparency = Spec.OUTLINE_TRANSPARENCY }, Motion.Duration.Surface, nil, enterEasing)
     motion:to(scale, { Scale = targetScale }, Motion.Duration.Surface, nil, enterEasing)
     -- O launcher PERMANECE VISIVEL com o hub aberto: fica menor e
     -- transparente (estado "aberto") e segue clicavel para fechar.
@@ -887,7 +933,7 @@ function WindowModule.create(lib, config)
     panel.Interactable = false
     if panel.Visible then
       if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 1 }, Motion.Duration.Surface) end
-      motion:to(panelStroke, { Transparency = 1 }, Motion.Duration.Surface)
+      Motion.edges(motion, panel, false, Motion.Duration.Surface)
       motion:to(scale, { Scale = targetScale * Spec.ENTER_SCALE }, Motion.Duration.Surface, function()
         if window._minimized then panel.Visible = false end
       end)
@@ -909,33 +955,19 @@ function WindowModule.create(lib, config)
     window._mountPending = false
     panel.Interactable = false
     launcher.Interactable = false
-    -- Fechar com atraso: o painel so comeca a sair depois de
-    -- CLOSE_DELAY, e o destroy so acontece depois do fade de saida
-    -- terminar (como onComplete). Nunca destroi na hora, nem quando
-    -- nao ha nada visivel na tela — nesse caso espera o atraso e
-    -- desmonta (o atraso e o que garante que nao e instantaneo).
-    lifetime:delay(Spec.CLOSE_DELAY, function()
-      if window._destroyed then return end
-      -- A mini some junto com a janela: sem o fade ela ficava congelada
-      -- no estado "aberto" (0.9 / 0.5) e sumia seca quando o gui era
-      -- destruido, sem nenhuma animacao.
-      if not panel.Visible then
-        -- Janela minimizada: so a mini esta na tela. Espera o fade dela
-        -- terminar antes de desmontar.
-        if launcher.Visible then
-          Motion.reveal(motion, launcher, false, destroyNow, nil, Motion.Duration.MiniReveal)
-        else
-          destroyNow()
-        end
-        return
-      end
-      if launcher.Visible then Motion.reveal(motion, launcher, false, nil, nil, Motion.Duration.MiniReveal) end
-      if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 1 }, Motion.Duration.Surface) end
-      motion:to(panelStroke, { Transparency = 1 }, Motion.Duration.Surface)
-      motion:to(scale, { Scale = targetScale * Spec.ENTER_SCALE }, Motion.Duration.Surface, function()
-        destroyNow()
-      end)
-    end)
+    for _, mini in pairs(window.Minis) do mini:Hide() end
+    local duration = Motion.Duration.MiniReveal
+    Overlay.closeDialogs(lifetime)
+    if panel.Visible and launcher.Visible then Motion.reveal(motion, launcher, false, nil, nil, duration) end
+    if panel.Visible then
+      if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 1 }, duration) end
+      Motion.edges(motion, panel, false, duration)
+      motion:to(scale, { Scale = targetScale * Spec.ENTER_SCALE }, duration, destroyNow)
+    elseif launcher.Visible then
+      Motion.reveal(motion, launcher, false, destroyNow, nil, duration)
+    else
+      destroyNow()
+    end
   end
   function window:Toggle()
     if not window._minimized then
@@ -964,17 +996,13 @@ function WindowModule.create(lib, config)
     window:Close()
   end
 
-  -- Entrada com atraso: a UI nunca aparece na mesma hora que o script
-  -- executa. O painel e o launcher nascem escondidos e so entram
-  -- depois de ENTER_DELAY (com o fade). Se o dev chamar Show/Hide
-  -- antes do atraso terminar, o mount pendente e cancelado (a acao
-  -- do dev vence) e a entrada roda na hora.
   window._mountPending = true
-  lifetime:delay(Spec.ENTER_DELAY, function()
-    if not window._mountPending or window._destroyed or window._closing then return end
+  function window:Mount()
+    if not window._mountPending or window._closing or window._destroyed then return end
     window._mountPending = false
+    if config.Autoload then lib:LoadAutoloadConfig() end
     if config.Visible ~= false then window:Show() else window:Hide() end
-  end)
+  end
 
   local launcherStart, launcherAbsolute, launcherDragged
   Controls.drag(lifetime, reopen, function(event)
@@ -1043,6 +1071,7 @@ function WindowModule.create(lib, config)
     end)
     lifetime:connect(uis.InputEnded, function(input)
       if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        if dragging then clampPanelPosition(true) end
         dragging = false
       end
     end)
@@ -1081,7 +1110,8 @@ function WindowModule.create(lib, config)
         resizing = true
         startCursor = event.Position
         startCenter = panelCenter()
-        startSize = Vector2.new(panel.Size.X.Offset, panel.Size.Y.Offset)
+        local viewport = gui.AbsoluteSize
+        startSize = Vector2.new(panel.Size.X.Scale*viewport.X + panel.Size.X.Offset, panel.Size.Y.Scale*viewport.Y + panel.Size.Y.Offset)
       end)
       lifetime:connect(uis.InputChanged, function(event)
         if not resizing then return end
@@ -1120,6 +1150,7 @@ function WindowModule.create(lib, config)
       end)
       lifetime:connect(uis.InputEnded, function(event)
         if event.UserInputType == Enum.UserInputType.MouseButton1 or event.UserInputType == Enum.UserInputType.Touch then
+          if resizing then clampPanelPosition(true) end
           resizing = false
         end
       end)
@@ -1145,6 +1176,7 @@ function WindowModule.create(lib, config)
       end)
       lifetime:connect(uis.InputEnded, function(event)
         if event.UserInputType == Enum.UserInputType.MouseButton1 or event.UserInputType == Enum.UserInputType.Touch then
+          if moving then clampPanelPosition(true) end
           moving = false
         end
       end)
@@ -1227,25 +1259,27 @@ function WindowModule.create(lib, config)
     moveBand("MoveLeft", Vector2.new(0, 0), UDim2.new(0, Spec.EDGE_RESIZE, 0, 0), UDim2.new(0, Spec.EDGE_MOVE, 1, 0))
     moveBand("MoveRight", Vector2.new(1, 0), UDim2.new(1, -Spec.EDGE_RESIZE, 0, 0), UDim2.new(0, Spec.EDGE_MOVE, 1, 0))
     moveBand("MoveBottom", Vector2.new(0, 1), UDim2.new(0, 0, 1, -Spec.EDGE_RESIZE), UDim2.new(1, 0, 0, Spec.EDGE_MOVE))
-    -- MinimizeKey reabre/fecha o menu.
-    if minimizeKey then
-      lifetime:connect(uis.InputBegan, function(input, gameProcessed)
-        if gameProcessed then
-          return
-        end
-        if Overlay.busy() or State.isBlocked() then
-          return
-        end
-        if input.KeyCode == minimizeKey then
-          window:Toggle()
-        end
-      end)
-    end
+    window:BindAction("Exodus.Minimize",minimizeKey,function() window:Toggle() end)
   end
 
   -- API da Window -------------------------------------------------------
   -- Minis com Config = true ganham a config padrao (AddSettings) num
   -- grupo da primeira aba; se ainda nao ha aba, espera a primeira.
+  local miniDefaults = table.clone(lib._miniDefaults)
+  for key, value in pairs(config.MiniDefaults or {}) do miniDefaults[key] = value end
+  function window:SetMiniDefaults(values)
+    for key, value in pairs(values) do miniDefaults[key] = value end
+  end
+  function window:SetMinis(values)
+    local setters = {Scale="SetScale", Size="SetSize", Color="SetColor", Locked="SetLocked",
+      Transparency="SetTransparency", Invisible="SetInvisible", Shape="SetShape", Enabled="SetEnabled"}
+    for _, mini in pairs(self.Minis) do
+      for key,value in pairs(values) do
+        local method = setters[key]
+        if method then mini[method](mini,value) end
+      end
+    end
+  end
   local pendingMiniConfigs = {}
   local function attachMiniConfig(mini)
     local tab = window._tabs[1]
@@ -1253,8 +1287,8 @@ function WindowModule.create(lib, config)
       pendingMiniConfigs[#pendingMiniConfigs + 1] = mini
       return
     end
-    local group = tab:AddGroup({ Title = tostring(mini.Id), Collapsible = true })
-    mini:AddSettings(group)
+    if window.Minis[mini.Id] ~= mini then return end
+    mini:AttachConfig(tab:AddSection(mini.Title))
   end
   function window:AddTab(tabConfig)
     if type(tabConfig) ~= "table" then tabConfig = {} end
@@ -1281,12 +1315,20 @@ function WindowModule.create(lib, config)
     local tab = TabModule.create(ctx, pages, navButton, tabConfig)
     tab:SetIcon(tabConfig.Icon)
     tab.Header = tabConfig.Header or tab.Title
+    function tab:AddSubTab(properties)
+      local sub = table.clone(properties)
+      sub.Title = self.Title .. " / " .. (sub.Title or "Tab")
+      local nested = window:AddTab(sub)
+      nested.ParentTab = self
+      navButton.Destroying:Connect(function() nested:Destroy() end)
+      return nested
+    end
     window._tabs[#window._tabs + 1] = tab
     window:_headers()
     tab._paint = function()
       local t = Theme.current
       motion:to(navButton, { BackgroundColor3 = window._selectedTab == tab and t.HeaderButtonActive or t.PageButton })
-      navLabel.TextColor3 = Spec.textColor(navLabel, t.Text)
+      navLabel.TextColor3 = Spec.textColor(navLabel, window._selectedTab == tab and t.Name == "Light" and Color3.new(1,1,1) or t.Text)
       navButtonStroke.Color = t.Outline
       local navCorner = navButton:FindFirstChildOfClass("UICorner")
       if navCorner then navCorner.CornerRadius = UDim.new(0, t.RadiusTable.TitleBar or Spec.RADIUS.titleBar) end
@@ -1434,7 +1476,7 @@ function WindowModule.create(lib, config)
     end
     manualSize = size
     panel.Size = size
-    fit()
+    window:Fit()
   end
 
   function window:IsMinimized()
@@ -1467,7 +1509,13 @@ function WindowModule.create(lib, config)
       warn("[ExodusUi] AddMini('" .. id .. "'): config precisa ser uma tabela.")
       miniConfig = nil
     end
+    if window._closing or window._destroyed or window.Minis[id] then return nil end
+    local merged = table.clone(miniDefaults)
+    for key, value in pairs(miniConfig or {}) do merged[key] = value end
+    if merged.AllowOffscreen == nil then merged.AllowOffscreen = config.AllowOffscreen == true end
+    miniConfig = merged
     local mini = MiniModule.create(ctx, id, miniConfig)
+    window.Minis[id] = mini
     -- Config = true: a mini ja vem com a config padrao (tamanho, cor,
     -- transparencia, invisivel, forma, travada) na primeira aba.
     -- Config = container (Section/Group/Tab): a config vai para ele.
@@ -1475,9 +1523,9 @@ function WindowModule.create(lib, config)
       if type(miniConfig.Config) == "table" then
         local container = miniConfig.Config
         if type(container.AddToggle) == "function" then
-          mini:AddSettings(container)
+          mini:AttachConfig(container)
         elseif type(container.AddGroup) == "function" then
-          mini:AddSettings(container:AddGroup({ Title = tostring(id), Collapsible = true }))
+          mini:AttachConfig(container:AddSection(mini.Title))
         end
       elseif miniConfig.Config == true then
         attachMiniConfig(mini)
@@ -1523,7 +1571,7 @@ function WindowModule.create(lib, config)
     local version = about:AddDisplay({ Title = "Versão", Content = infoConfig.Version or lib.Version })
     local aboutText = about:AddParagraph({
       Title = infoConfig.AboutTitle or "ExodusUi",
-      Content = infoConfig.About or "UI open source para Roblox. Um tema, poucos componentes, um jeito só de fazer cada coisa.",
+      Content = infoConfig.About or "Biblioteca de interfaces em Luau para desktop e celular.",
     })
     tab._info = { Name = uiName, Version = version, About = aboutText }
     function tab:SetInfoName(text)
@@ -1583,10 +1631,42 @@ function WindowModule.create(lib, config)
         end,
       })
     end
+    if cfg.Profiles ~= false then
+      local profiles = tab:AddGroup({ Title = "Perfis", Collapsible = true, Collapsed = true })
+      Profiles.build(lib, profiles, prefix)
+      profiles:AddButton({Title = "Excluir perfil", Callback = function()
+        local selected = lib:GetOption(prefix..".Profiles")
+        if not selected or not selected.Value then return end
+        local name = selected.Value
+        window:Dialog({Title = "Excluir " .. name .. "?", Buttons = {
+          { Title = "Cancelar" }, { Title = "Excluir", Style = "danger", Callback = function()
+            if lib:DeleteConfig(name) then selected:SetValues(lib:ListConfigs()) end
+          end },
+        }})
+      end})
+    end
+    if cfg.Minis then
+      local group = tab:AddGroup({Title="Minis", Collapsible=true, Collapsed=true})
+      for _, option in ipairs({
+        {"Locked","Travar posições",false}, {"Invisible","Invisíveis",false},
+      }) do
+        group:AddToggle(prefix..".Minis."..option[1],{Title=option[2],Default=option[3],Callback=function(value)
+          local values = {[option[1]]=value}
+          window:SetMiniDefaults(values)
+          window:SetMinis(values)
+        end})
+      end
+      group:AddSlider(prefix..".Minis.Scale",{Title="Escala",Min=50,Max=200,Default=100,Suffix="%",Callback=function(value)
+        window:SetMiniDefaults({Scale=value/100})
+        window:SetMinis({Scale=value/100})
+      end})
+    end
     if cfg.Appearance ~= false then
       local appearance = tab:AddSection(cfg.AppearanceTitle or "Aparência")
+      appearance:AddDropdown(prefix .. ".Theme", {Title = "Tema", Values = lib:GetThemes(),
+        Default = theme.Name, Callback = function(name) lib:SetTheme(name) end })
       appearance:AddColorpicker(prefix .. ".TextColor", {
-        Title = "Cor dos textos",
+        Title = "Cor dos textos", IgnoreConfig = true,
         Default = Color3.fromRGB(233, 240, 255),
         Callback = function(color) window:SetTextColor(color) end,
       })
@@ -1612,7 +1692,11 @@ function WindowModule.create(lib, config)
         if type(properties) ~= "table" then properties = {} end
         return TabModule.createGroup(dialogCtx, self.Body, properties)
       end
-      if type(dialogConfig.Build) == "function" then dialogConfig.Build(dialog) end
+      if type(dialogConfig.Build) == "function" then
+        local ok, err = pcall(dialogConfig.Build, dialog)
+        if not ok then dialog:Close(true) error(err,0) end
+        Motion.edges(motion, dialog.Instance, true, Motion.Duration.Surface, Enum.EasingStyle.Sine, true)
+      end
       -- O corpo comeca rolado em 0: se algo rolar o ScrollingFrame
       -- durante a montagem, o primeiro componente (o slider do topo)
       -- aparece cortado. Reset defensivo depois do Build.
@@ -1626,6 +1710,16 @@ function WindowModule.create(lib, config)
   end
   window:SetFont(selectedFont)
   applyTheme()
+  window:_headers()
+  if type(config.Build) == "function" then
+    local ok, err = pcall(config.Build, window)
+    if not ok then destroyNow() error(err, 0) end
+  end
+
+  if not config.DeferMount then
+    if config.Animations == false and not config.EnterDelay then window:Mount()
+    else lifetime:delay(config.EnterDelay or Spec.ENTER_DELAY, window.Mount) end
+  end
   return window
 end
 

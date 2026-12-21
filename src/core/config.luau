@@ -36,15 +36,15 @@ end
 function Config.snapshot(options)
   local out = {}
   for id, handle in pairs(options or {}) do
-    if type(handle) == "table" and handle.Value ~= nil then
+    if type(handle) == "table" and not handle.IgnoreConfig and handle.Value ~= nil then
       local ok, value = pcall(function()
         return handle.Value
       end)
       if ok then
         if typeof(value) == "Color3" then
-          value = { __exodusType = "Color3", R = value.R, G = value.G, B = value.B, Transparency = handle:GetTransparency() }
+          value = { __exodusType = "Color3", R = value.R, G = value.G, B = value.B, Transparency = handle.GetTransparency and handle:GetTransparency() or 0 }
         elseif typeof(value) == "EnumItem" then
-          value = { __exodusType = "KeyCode", Name = value.Name }
+          value = { __exodusType = value.EnumType == Enum.UserInputType and "Mouse" or "KeyCode", Name = value.Name }
         end
         if handle.SetExpanded then
           value = { __exodusType = "Branch", Value = value, Expanded = handle:IsExpanded() }
@@ -88,7 +88,7 @@ function Config.apply(options, saved)
   local applied = 0
   for id, value in pairs(saved) do
     local handle = options and options[id]
-    if type(handle) == "table" and type(handle.SetValue) == "function" then
+    if type(handle) == "table" and not handle.IgnoreConfig and type(handle.SetValue) == "function" then
       if type(value) == "table" and value.__exodusType == "Branch" then
         if handle.SetExpanded then handle:SetExpanded(value.Expanded) end
         value = value.Value
@@ -98,12 +98,15 @@ function Config.apply(options, saved)
           if handle.SetTransparency then handle:SetTransparency(value.Transparency) end
           value = Color3.new(value.R, value.G, value.B)
         end
+      elseif type(value) == "table" and value.__exodusType == "Mouse" then
+        if type(value.Name) ~= "string" or not value.Name:match("^MouseButton[123]$") then continue end
+        value = Enum.UserInputType[value.Name]
       elseif type(value) == "table" and value.__exodusType == "KeyCode" then
         local ok, key = pcall(function() return Enum.KeyCode[value.Name] end)
         value = ok and key or Enum.KeyCode.Unknown
       end
-      local ok = pcall(handle.SetValue, handle, value)
-      if ok then
+      local ok, accepted = pcall(handle.SetValue, handle, value)
+      if ok and accepted ~= false then
         applied += 1
       end
     end
@@ -111,4 +114,6 @@ function Config.apply(options, saved)
   return applied
 end
 
+Config.encode = jsonEncode
+Config.decode = jsonDecode
 return Config

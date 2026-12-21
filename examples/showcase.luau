@@ -1,34 +1,52 @@
--- Run as a LocalScript with the library installed as ModuleScripts, or use dist.
-local ExodusUi = require(script.Parent.Parent.init)
-local window = ExodusUi:CreateWindow({
+local UI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"))()
+
+UI:RegisterComponent("Caption", function(api)
+  local label = Instance.new("TextLabel")
+  label.BackgroundTransparency = 1
+  label.Size = UDim2.fromScale(1, 1)
+  label.Parent = api.Body
+  return function(value, theme)
+    label.Text = value
+    label.TextColor3 = theme.Accent
+  end
+end)
+
+local window = UI:CreateWindow({
   Title = "Exodus",
-  SubTitle = "Components · v1.1",
-  Font = "BuilderSans",
-  Animations = true,
-})
-local tab = window:AddTab({ Title = "Overview", Icon = "exodus.home" })
-local search = tab:AddSection("Search")
-local controls = tab:AddSection("Preferences")
-search:AddInput("Search", {
-  Title = "Filter",
-  Placeholder = "Component title…",
-  Callback = function(query) controls:SetFilter(query) end,
-})
-controls:AddCheckbox("Enabled", { Title = "Enabled", Default = true })
-controls:AddStepper("Amount", { Title = "Amount", Default = 4, Min = 0, Max = 20, Step = 2 })
-controls:AddSlider("Volume", { Title = "Volume", Default = 60, Min = 0, Max = 100, Suffix = "%" })
-controls:AddDropdown("Quality", { Title = "Quality", Values = { "Low", "Medium", "High" }, Default = "High" })
-controls:AddColorpicker("Tint", { Title = "Tint", Default = Color3.fromRGB(143, 113, 247) })
-controls:AddProgressBar("Progress", { Title = "Progress", Default = 70 })
-local group = tab:AddGroup({ Title = "Advanced · click to expand", Collapsible = true, Collapsed = true })
-group:AddKeybind("Shortcut", { Title = "Shortcut", Default = Enum.KeyCode.F, Mode = "Hold" })
-group:AddParagraph({ Title = "State", Content = "All state is available through ExodusUi.Options." })
-local mini = window:AddMini("Quick", { Title = "UI", Callback = function() window:Toggle() end })
-controls:AddButton({ Title = "Show mini", Callback = function() mini:Show() end })
-window:AddFooterButton({
-  Id = "dialog", Title = "Dialog",
-  Callback = function()
-    window:Dialog({ Title = "Exodus", Content = "Theme, font and state remain independent." })
+  SubTitle = "Painel de áudio",
+  Theme = "Exodus",
+  Autoload = true,
+  Build = function(win)
+    local tab = win:AddTab({ Title = "Som", Icon = "exodus.catalog.sound" })
+    local section = tab:AddSection("Reprodução")
+    local enabled = section:AddToggle("Audio", { Title = "Ativar áudio", Default = true })
+    local settings = enabled:AddChildren()
+    settings:AddDropdown("Output", {
+      Title = "Saída", Values = {"Fones", "Monitor", "Caixas"}, Searchable = true,
+    })
+    local chart = section:AddChart("History", {
+      Title = "Histórico do volume", Height = 68, Samples = 16, Default = {40,60,45,72},
+    })
+    section:AddSlider("Volume", {
+      Title = "Volume", Aliases = {"som", "nível"}, EnabledWhen = "Audio",
+      Min = 0, Max = 100, Default = 72, Suffix = "%",
+      Callback = function(value) chart:Push(value) end,
+    })
+    local pair = section:AddPair()
+    pair.Left:AddCheckbox("Mono", { Title = "Mono" })
+    pair.Right:AddStepper("Balance", { Title = "Balanço", Min = -10, Max = 10 })
+    section:AddRadio("Preset", { Title = "Perfil de som", Values = {"Música", "Voz", "Cinema"} })
+    section:AddCustom("Caption", { Title = "Atalho", Type = "Caption", Height = 30, Default = "F abre a busca" })
+    win:BindAction("Search", Enum.KeyCode.F, function() win:OpenSearch() end)
+    win:AddMini("Quick", {
+      Title = "Som", Bind = "Audio", Shape = "pill", Config = section,
+      BuildSettings = function(children, mini)
+        children:AddButton({ Title = "Centralizar", Callback = function()
+          mini:SetPosition(UDim2.fromScale(0.4, 0.45))
+        end })
+      end,
+    })
+    win:AddConfigTab({ Minis = true })
   end,
 })
-ExodusUi:Notify({ Title = "ExodusUi", Content = "Ready to review.", Duration = 4 })
+UI:Notify({ Title = "Painel de áudio pronto", Channel = "bubble", Duration = 2 })

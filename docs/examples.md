@@ -2,7 +2,7 @@
 
 Exemplo completo em [`examples/basic.luau`](../examples/basic.luau). Demonstração de componentes em [`examples/showcase.luau`](../examples/showcase.luau).
 
-[Teste completo](../examples/test-all.luau) com as abas Teste, Universal, Config e Info. No Studio, coloque o LocalScript em `examples` e o ModuleScript `main` em `dist`, sob a mesma pasta em `StarterPlayerScripts`.
+[Demonstração completa](../examples/test-all.luau) para executor.
 
 ## Window, Tabs e elementos
 
@@ -92,7 +92,7 @@ shortcut:OnChanged(function(key) print("Tecla:", key.Name) end)
 
 ## FooterButtons
 
-`minimize` é o único botão padrão. Botões de fechar e reload pertencem ao script. Reiniciar não é nativo: o script cria o botão, mostra o Dialog e chama `Window:Restart()`. O `Restart()` destrói a UI e chama `OnRestart` (passado no `CreateWindow`) — o reload do script/hub:
+A janela já inclui pesquisa, minimizar e fechar. O exemplo adiciona ações ao rodapé. `Restart()` chama `OnRestart` depois da saída.
 
 ```lua
 Window:AddFooterButton({

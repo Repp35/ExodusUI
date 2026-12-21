@@ -9,19 +9,32 @@ local Motion = {
 }
 
 function Motion.new(lifetime, enabled)
-  local active = {}
+  local active, byObject = {}, {}
   local motion = { Enabled = enabled ~= false }
-  local function cancel(object)
-    local previous = active[object]
-    if not previous then return end
-    active[object] = nil
-    previous.connection:Disconnect()
-    previous.tween:Cancel()
-    previous.tween:Destroy()
+  local function remove(record)
+    active[record] = nil
+    local group = byObject[record.object]
+    group[record] = nil
+    if not next(group) then byObject[record.object] = nil end
+    record.connection:Disconnect()
+    record.tween:Destroy()
+  end
+  local function cancel(record)
+    record.connection:Disconnect()
+    record.tween:Cancel()
+    remove(record)
   end
   function motion:to(object, properties, duration, done, easing)
     if lifetime._destroyed then return end
-    cancel(object)
+    -- Apenas propriedades em conflito interrompem uma animação.
+    local group = byObject[object]
+    if group then
+      for record in pairs(group) do
+        for key in pairs(properties) do
+          if record.properties[key] ~= nil then cancel(record) break end
+        end
+      end
+    end
     if not motion.Enabled or duration == 0 then
       for key, value in pairs(properties) do object[key] = value end
       if done then done() end
@@ -36,21 +49,40 @@ function Motion.new(lifetime, enabled)
       if done then done() end
       return
     end
-    local record = { tween = tween }
-    record.connection = tween.Completed:Connect(function()
-      if active[object] ~= record then return end
-      active[object] = nil
-      record.connection:Disconnect()
-      tween:Destroy()
-      if done and not lifetime._destroyed then done() end
+    local record = { tween = tween, object = object, properties = properties }
+    record.connection = tween.Completed:Connect(function(state)
+      if not active[record] then return end
+      remove(record)
+      if state ~= Enum.PlaybackState.Cancelled and done and not lifetime._destroyed then done() end
     end)
-    active[object] = record
+    active[record] = true
+    local group = byObject[object] or {}
+    byObject[object] = group
+    group[record] = true
     tween:Play()
   end
   lifetime:onDestroy(function()
     for object in pairs(active) do cancel(object) end
   end)
   return motion
+end
+
+function Motion.edges(motion, root, show, duration, easing, startHidden)
+  root:SetAttribute("ExodusHiding", not show)
+  if root:GetAttribute("NoOutline") then return end
+  for _, edge in ipairs(root:GetDescendants()) do
+    if not edge:IsA("UIStroke") then continue end
+    local parent = edge.Parent
+    if parent:GetAttribute("CombinedCard") or parent:GetAttribute("NoOutline") then continue end
+    local rest = edge:GetAttribute("ExodusOutlineRest")
+    if not rest then
+      rest = edge.Transparency == 1 and Spec.OUTLINE_TRANSPARENCY or edge.Transparency
+      edge:SetAttribute("ExodusOutlineRest", rest)
+    end
+    if parent:GetAttribute("Locked") then rest = Spec.OUTLINE_TRANSPARENCY_LOCKED end
+    if startHidden then edge.Transparency = 1 end
+    motion:to(edge, { Transparency = show and rest or 1 }, duration, nil, easing)
+  end
 end
 
 function Motion.reveal(motion, container, show, onComplete, easing, duration)
@@ -71,38 +103,7 @@ function Motion.reveal(motion, container, show, onComplete, easing, duration)
     if not container.Visible then container.GroupTransparency = 1 end
     motion:to(container, { GroupTransparency = show and 0 or 1 }, duration, nil, easing)
   end
-  -- O contorno some e aparece junto com o objeto, na mesma duracao:
-  -- sem ele o contorno pisca (aparece antes ou some depois do fade).
-  -- Superficie sem contorno (ex.: mini invisivel): nao animar o
-  -- contorno, senao o reveal reexibe o contorno escondido.
-  -- Inclui o contorno de TODOS os descendentes (nao so dos filhos
-  -- diretos): o UIStroke nao segue o GroupTransparency, entao um
-  -- cartao dentro de um dialog/painel que some com fade ficava com o
-  -- contorno flutuando, visivel, enquanto o resto sumia. Ao mostrar,
-  -- o contorno nasce invisivel (Transparency 1) e clareia junto;
-  -- antes o tween ia de 0.46 para 0.46 e o contorno aparecia na hora,
-  -- antes do fade.
-  -- O valor de repouso de cada contorno e preservado (atributo
-  -- ExodusOutlineRest): o bloqueado usa 0.75 e o normal 0.46 — sem
-  -- isso, todo contorno voltava como 0.46 ao reaparecer.
-  local edges = {}
-  local edge = container:FindFirstChildOfClass("UIStroke")
-  if edge then table.insert(edges, edge) end
-  for _, descendant in ipairs(container:GetDescendants()) do
-    if descendant:IsA("UIStroke") then table.insert(edges, descendant) end
-  end
-  if not container:GetAttribute("NoOutline") then
-    for _, e in ipairs(edges) do
-      if show then
-        local rest = e:GetAttribute("ExodusOutlineRest") or Spec.OUTLINE_TRANSPARENCY
-        if not container.Visible then e.Transparency = 1 end
-        motion:to(e, { Transparency = rest }, duration, nil, easing)
-      else
-        if e.Transparency ~= 1 then e:SetAttribute("ExodusOutlineRest", e.Transparency) end
-        motion:to(e, { Transparency = 1 }, duration, nil, easing)
-      end
-    end
-  end
+  Motion.edges(motion, container, show, duration, easing, not container.Visible)
   if show then container.Visible = true end
   container.Interactable = show
   motion:to(scale, { Scale = show and 1 or Spec.REVEAL_SCALE }, duration, function()
@@ -152,6 +153,7 @@ function Motion.outline(surface, color)
     edge.Thickness = 1
     edge.Parent = surface
   end
+  edge:SetAttribute("ExodusOutlineRest", Spec.OUTLINE_TRANSPARENCY)
   edge.Color = color or Theme.current.Outline
   edge.Transparency = Spec.OUTLINE_TRANSPARENCY
   return edge
@@ -212,6 +214,11 @@ function Motion.feedback(button, motion, theme)
     return true
   end
   local function highlight(position)
+    local ancestor = button
+    while ancestor do
+      if ancestor:GetAttribute("ExodusHiding") then return end
+      ancestor = ancestor.Parent
+    end
     if not topmostAt(position) then return end
     -- A escala de clique vale para todo botao, antes de qualquer
     -- retorno: e a animacao de clicar/segurar.

@@ -1120,7 +1120,7 @@ r4:Destroy()
 -- no Motion (nenhum TweenService fora de core/motion.luau); aqui vão as
 -- verificações de comportamento das seções 8 e 9.
 local r5 = loadLibrary()
-local r5win = r5:CreateWindow({ Title = "R5", Animations = true })
+local r5win = r5:CreateWindow({ Title = "R5", AllowOffscreen = "partial", Animations = true })
 local r5panel = r5win.Instance
 local r5titleBar = r5panel:FindFirstChild("TitleBar")
 local r5actions = r5titleBar:FindFirstChild("HeaderActions")
@@ -1565,7 +1565,7 @@ assert(rszScale.Scale == 1, "large viewport restores full scale")
 rszWin:Destroy()
 -- Mouse e toque: a title bar arrasta com toque; o grip com toque
 -- também respeita o hold (igual ao mouse da rodada 4).
-local touchWin = r5:CreateWindow({ Title = "Touch", Animations = false })
+local touchWin = r5:CreateWindow({ Title = "Touch", AllowOffscreen = "partial", Animations = false })
 local touchPanel = touchWin.Instance
 local touchBar = touchPanel:FindFirstChild("TitleBar")
 local touchActions = touchBar:FindFirstChild("HeaderActions")

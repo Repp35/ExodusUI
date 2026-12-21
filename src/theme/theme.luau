@@ -170,7 +170,7 @@ Theme.current = {}
 Theme.currentName = nil
 
 local function isPlainTable(value)
-  return type(value) == "table" and getmetatable(value) == nil
+  return typeof(value) == "table" and getmetatable(value) == nil
 end
 
 local function resolve(defaults, overrides)
@@ -230,6 +230,29 @@ function Theme.createTheme(name, tokens)
   Theme.themes[name] = resolved
   return resolved
 end
+
+local function neutral(name, light)
+  local bg = light and rgb(237,240,246) or rgb(16,18,23)
+  local surface = light and rgb(255,255,255) or rgb(29,32,40)
+  local raised = light and rgb(225,230,240) or rgb(44,48,60)
+  local text = light and rgb(28,33,46) or rgb(239,242,250)
+  local muted = light and rgb(57,66,88) or rgb(194,202,221)
+  local edge = light and rgb(137,149,171) or rgb(91,100,123)
+  local accent = light and rgb(99,75,207) or rgb(151,133,251)
+  local tokens = { Background = bg, Surface = surface, Text = text, TextMuted = muted,
+    Outline = edge, Divider = edge, TitleBarLine = edge, Accent = accent, Icon = text,
+    AccentLight = light and accent or text, Checkmark = rgb(255,255,255),
+    DropdownSelected = light and rgb(213,206,255) or rgb(70,57,127),
+    InputPlaceholder = muted, SectionAccent = accent, SelectionThumb = accent,
+    ActiveIndicator = accent, ProgressFill = accent, MiniText = text,
+    TransparencyTable = { SecondaryText = 0.12, BodyText = 0.08, Panel = 0.02 } }
+  for _, key in ipairs({"InputText","NotificationText","NotificationTitle","DropdownOptionText"}) do tokens[key] = text end
+  for _, key in ipairs({"MiniPanel","MiniHeader","Dialog","Notification","FloatingButton","Readout","Hover","ElementHover","Pressed"}) do tokens[key] = surface end
+  for _, key in ipairs({"Input","InputFocused","DropdownSearch","Keybind","SelectionTrack","SliderRail","ToggleSlider","CheckboxOff","DialogButton","HeaderButton","PageButton"}) do tokens[key] = raised end
+  Theme.createTheme(name, tokens)
+end
+neutral("Dark", false)
+neutral("Light", true)
 
 -- Aplica o tema a todas as janelas abertas (via Library) e devolve o tema.
 function Theme.setTheme(name)

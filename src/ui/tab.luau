@@ -2,9 +2,11 @@
 -- Tab, Section, Group e Row da ExodusUi.
 -- Tab cria o botao da nav + a pagina. Section/Group/Row agrupam elementos.
 
+local Layout = require(script.Parent.Parent.foundation.layout)
 local Theme = require(script.Parent.Parent.theme.theme)
 local Assets = require(script.Parent.Parent.theme.assets)
 local Spec = require(script.Parent.Parent.foundation.spec)
+local Navigation = require(script.Parent.navigation)
 local Elements = require(script.Parent.elements)
 
 local Scope = require(script.Parent.Parent.core.scope)
@@ -52,6 +54,24 @@ local function makeAdder(ctx, parent)
   local adder = {}
   local order = 0
   local unfiltered = setmetatable({}, { __mode = "k" })
+  function adder:AddCustom(id, config)
+    return Elements.addCustom(ctx, parent, id, config or {})
+  end
+  for _, kind in ipairs({"Chart","Video","Viewport","Radio","Passthrough"}) do
+    adder["Add"..kind] = function(_,id,config)
+      local options = table.clone(config or {})
+      options.Type = kind
+      if kind == "Radio" then
+        options.Values = options.Values or {}
+        options.Height = Layout.span(#options.Values,Spec.CONTROL_H,Spec.CARD_GAP,0)
+        if options.Default == nil then options.Default = options.Values[1] end
+      else
+        options.IgnoreConfig = true
+        if kind == "Chart" then options.Default = options.Default or {} end
+      end
+      return Elements.addCustom(ctx,parent,id,options)
+    end
+  end
   function adder:AddCheckbox(id, config)
     return Elements.addCheckbox(ctx, parent, id, config)
   end
@@ -138,11 +158,7 @@ local function makeAdder(ctx, parent)
     return row
   end
   -- Dois componentes no mesmo cartao, em slots esquerdo/direito.
-  -- Algoritmo fixo (nada procedural): slot esquerdo ocupa a metade
-  -- esquerda (0.5, -3px), slot direito a metade direita (0.5, +3px),
-  -- gap fixo de CARD_GAP (6px) entre eles; ordem fixa (esquerdo,
-  -- depois direito); altura do cartao = a do filho mais alto
-  -- (AutomaticSize Y); UM contorno so, no cartao combinado; os
+  -- A largura disponível define se os dois controles cabem na mesma linha. Os
   -- componentes de dentro nao tem contorno proprio (mesma regra do
   -- AddInline/filhos). Uso:
   --   local pair = section:AddPair()
@@ -160,7 +176,7 @@ local function makeAdder(ctx, parent)
     pair.Size = inRow and UDim2.new(0.5, -Spec.ROW_CARD_INSET, 0, 0) or UDim2.new(1, 0, 0, 0)
     pair.Parent = parent
     corner(pair, Theme.current.RadiusTable.Card or 10)
-    stroke(pair)
+    local edge = stroke(pair)
     local function slot(anchorX, offsetX)
       local frame = Instance.new("Frame")
       frame.Name = "Slot"
@@ -176,6 +192,25 @@ local function makeAdder(ctx, parent)
     slotCtx.noCardOutline = true
     local left = makeAdder(slotCtx, slot(0, 0))
     local right = makeAdder(slotCtx, slot(0.5, Spec.CARD_GAP / 2))
+    local pairScope = Scope.attach(ctx, pair)
+    pairScope.paints[1] = function()
+      edge.Color = Theme.current.Outline
+      pair.BackgroundColor3 = Theme.current.Element
+    end
+    local pairLayout = Instance.new("UIListLayout")
+    pairLayout.Padding = UDim.new(0, Spec.CARD_GAP)
+    pairLayout.Parent = pair
+    local function arrange()
+      local available = Layout.width(pair)
+      local stackPair = available > 0 and available < 2 * Layout.MinColumn
+      pairLayout.FillDirection = stackPair and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
+      local scale, offset = Layout.column(stackPair and 1 or 2)
+      for _, child in ipairs(pair:GetChildren()) do
+        if child.Name == "Slot" then child.Size = UDim2.new(scale,offset,0,0) end
+      end
+    end
+    pairScope.lifetime:connect(pair:GetPropertyChangedSignal("AbsoluteSize"), arrange)
+    arrange()
     local handle = { Instance = pair, Left = left, Right = right }
     function handle:Destroy() pcall(function() pair:Destroy() end) end
     return handle
@@ -420,10 +455,16 @@ local function makeAdder(ctx, parent)
           end
         end
         refreshChildPadding()
+        ctx.window._containers[folded.Instance] = handle
         handle._foldedChildren = folded._handles
         function handle:SetExpanded(show) expandController:SetExpanded(show) end
         return folded
       end
+      if type(config) == "table" then
+        ctx.lib:_localize(title,config.TitleKey,config.Title)
+        ctx.lib:_localize(card:FindFirstChild("Description"),config.DescriptionKey,config.Description)
+      end
+      Navigation.track(ctx, handle, config)
       return handle
     end
   end
@@ -444,6 +485,22 @@ function Tab.createRow(ctx, parent)
   layout.SortOrder = Enum.SortOrder.LayoutOrder
   layout.Padding = UDim.new(0, Spec.CARD_GAP)
   layout.Parent = row
+  local function arrange()
+    local cards = {}
+    for _, child in ipairs(row:GetChildren()) do
+      if child:IsA("GuiObject") and child.Visible then table.insert(cards, child) end
+    end
+    if #cards == 0 then return end
+    local columns = math.clamp(math.floor((Layout.width(row) + Spec.CARD_GAP)/(Layout.MinColumn + Spec.CARD_GAP)), 1, #cards)
+    local fraction, offset = Layout.column(columns)
+    for _, child in ipairs(cards) do
+      child.Size = UDim2.new(fraction,offset,child.Size.Y.Scale,child.Size.Y.Offset)
+    end
+  end
+  layout.Wraps = true
+  ctx.lifetime:connect(row:GetPropertyChangedSignal("AbsoluteSize"), arrange)
+  ctx.lifetime:connect(row.ChildAdded, arrange)
+  ctx.lifetime:connect(row.ChildRemoved, arrange)
   local rowHandle = makeAdder(ctx, row)
   rowHandle.Instance = row
   rowHandle.Kind = "Row"
@@ -529,6 +586,7 @@ function Tab.createGroup(ctx, parent, config)
     adderCtx.noCardOutline = true
   end
   local groupHandle = makeAdder(adderCtx, container)
+  ctx.window._containers[group] = groupHandle
   groupHandle.Instance = group
   groupHandle.Kind = "Group"
   local groupMotion = Motion.new(ctx.lifetime,ctx.animations)
@@ -609,6 +667,7 @@ function Tab.createSection(ctx, parent, titleText)
   end
   local container = makeContainer(section)
   local sectionHandle = makeAdder(ctx, container)
+  ctx.window._containers[section] = sectionHandle
   sectionHandle.Instance = section
   sectionHandle.Kind = "Section"
   local sectionMotion = Motion.new(ctx.lifetime,ctx.animations)
@@ -698,6 +757,8 @@ function Tab.create(ctx, pageParent, navButton, config)
   if config.DescriptionColor then tab:SetTextColor(config.DescriptionColor, "PageDescription") end
   tab.NavButton = navButton
   tab.Title = config.Title or "Tab"
+  ctx.lib:_localize(pageTitle,config.TitleKey,tab.Title)
+  ctx.lib:_localize(navButton:FindFirstChild("Title"),config.TitleKey,tab.Title)
   local destroyed = false
   ctx.lifetime:onDestroy(function()
     destroyed = true

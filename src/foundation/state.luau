@@ -9,6 +9,29 @@ local Config = require(script.Parent.Parent.core.config)
 local State = {}
 
 local options = {}
+local watchers = {}
+
+local function bind(id, option)
+  for _, watch in pairs(watchers[id] or {}) do watch(option) end
+end
+
+function State.watch(id, root, callback)
+  local listeners = watchers[id] or {}
+  watchers[id] = listeners
+  local disconnect
+  local function connect(option)
+    if disconnect then disconnect() disconnect = nil end
+    if option and option.Subscribe then disconnect = option:Subscribe(callback) end
+    if option then callback(option.Value) else callback(nil) end
+  end
+  listeners[connect] = connect
+  connect(options[id])
+  root.Destroying:Connect(function()
+    if disconnect then disconnect() end
+    listeners[connect] = nil
+    if not next(listeners) then watchers[id] = nil end
+  end)
+end
 
 -- Restauração pós-Reiniciar (seção 9): o Restart salva os Options no
 -- ambiente global (ExodusUiSavedOptions); a instância nova restaura
@@ -44,12 +67,14 @@ function State.register(id, handle)
   end
   options[id] = handle
   restoreValue(id, handle)
+  bind(id,handle)
   return true
 end
 
 function State.unregister(id, handle)
   if handle and options[id] ~= handle then return end
   options[id] = nil
+  bind(id,nil)
 end
 
 function State.getOptions()

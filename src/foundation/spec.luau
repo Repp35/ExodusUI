@@ -11,10 +11,9 @@ Spec.TAB_WIDTH = 160
 Spec.TITLE_H = 50
 Spec.FOOTER_H = 44
 Spec.PAD = 14
-Spec.GAP = 12
-Spec.BLOCK_GAP = 12
 Spec.CARD_GAP = 6
-Spec.CARD_H = 44
+Spec.GAP = Spec.CARD_GAP * 2
+Spec.BLOCK_GAP = Spec.GAP
 Spec.SLIDER_H = 60
 Spec.NAV_BUTTON_H = 36
 Spec.SECTION_TEXT_SIZE = 11
@@ -27,9 +26,10 @@ Spec.SCROLLBAR = 3
 -- descrição fica em Y = CARD_GAP e a descrição em Y = CARD_GAP +
 -- CARD_TITLE_H; sem descrição o título centraliza em
 -- (CARD_H - CARD_TITLE_H) / 2.
-Spec.INSET = 12
+Spec.INSET = Spec.GAP
 Spec.CARD_TITLE_H = 18
 Spec.CARD_DESC_H = 14
+Spec.CARD_H = Spec.CARD_TITLE_H + Spec.CARD_DESC_H + 2 * Spec.CARD_GAP
 -- Altura padrão de controles (campo, botão, opção, linha de estrelas).
 Spec.CONTROL_H = 28
 -- Linha de 1px (separadores, espessura do contorno).
@@ -56,14 +56,8 @@ Spec.EXPAND_GAP = 2
 Spec.PRESS_SCALE = 0.96
 Spec.FEEDBACK_PRESS_SCALE = 0.97
 Spec.ENTER_SCALE = 0.96
--- Atrasos de entrada/saída (segundos): a UI nunca pode aparecer ou
--- sumir na mesma hora. Na entrada (mount), as minis/launcher só
--- aparecem depois de ENTER_DELAY; ao fechar, o painel só começa a
--- sair depois de CLOSE_DELAY e o destroy só acontece depois do fade
--- de saída terminar. 0.7s é referência, não valor cravado — o ponto
--- é que nunca pode ser instantâneo.
-Spec.ENTER_DELAY = 0.7
-Spec.CLOSE_DELAY = 0.7
+-- Janela de montagem antes da entrada automática.
+Spec.ENTER_DELAY = 0.05
 Spec.RADIUS = { panel = 14, card = 10, control = 8, pill = 999, square = 5, miniSquare = 12, headerButton = 9, titleBar = 14 }
 -- Experimento visual: componentes dentro do filho (dobravel) e do
 -- avancado (Group colapsavel) tem contorno proprio, igual a um
@@ -86,7 +80,7 @@ Spec.REVEAL_SCALE = 0.92
 Spec.CHEVRON_SIZE = 16
 Spec.CHEVRON_ROTATION_OPEN = 180
 Spec.EXPAND_HITBOX = 40
-Spec.CHILD_INDENT = 18
+Spec.CHILD_INDENT = Spec.INSET + Spec.CARD_GAP
 -- Camadas (6.11): uma tabela so, sem numero solto. O painel principal
 -- fica acima das minis independentes; o launcher da janela fica acima
 -- do painel (segue clicavel); modal e toast nao usam ZIndex aqui —
@@ -173,10 +167,8 @@ Spec.LAUNCHER_PRESS_SCALE = 0.9
 -- Largura da sidebar: 80..320 (padrão TAB_WIDTH).
 Spec.TAB_WIDTH_MIN = 80
 Spec.TAB_WIDTH_MAX = 320
--- Ações do header: no máximo 4 botões de 30px, gap 7, padding 2;
--- a faixa tem 4*30 + 3*7 + 2*2 = 145 de largura e 30 + 2*2 = 34
--- de altura, a 10px da borda direita e 8px do topo.
-Spec.HEADER_ACTIONS_MAX = 4
+-- A largura das ações depende da quantidade de botões visíveis.
+Spec.HEADER_ACTIONS_MAX = 5
 Spec.HEADER_ACTION = 30
 Spec.HEADER_ACTIONS_GAP = 7
 Spec.HEADER_ACTIONS_PAD = 2
@@ -204,7 +196,7 @@ Spec.NAV_LABEL_RIGHT = 8
 Spec.SECTION_HEADING_H = 16
 -- Cartão dentro de Row/Pair: metade da largura menos 4px (o layout
 -- da Row dá o gap de 6px entre eles).
-Spec.ROW_CARD_INSET = 4
+Spec.ROW_CARD_INSET = Spec.CARD_GAP / 2
 -- Toggle: trilho 44x22, polegar 16px a 3px da borda (ligado: a
 -- -(3 + 16) da direita), área de clique 54x42 saindo 6px do cartão.
 Spec.TOGGLE_TRACK_W = 44
@@ -248,7 +240,6 @@ Spec.SEGMENTED_PAD = 2
 Spec.SEGMENTED_NUMBER_H = 76
 Spec.SEGMENTED_ROW_Y = 38
 Spec.SEGMENTED_ROW_RIGHT = 98
-Spec.SEGMENTED_ROW_RIGHT = 98
 Spec.RATESELECTOR_BOX_W = 65
 -- Rate: estrela 28px com gap 4; o título reserva 140px antes de
 -- decidir quebrar; quebrada, a fileira fica em Y 36 (42 com descrição).
@@ -288,7 +279,6 @@ Spec.SPACER_MAX_H = 400
 -- (12 + 28 + 8), aumentar -12.
 Spec.STEPPER_GAP = 8
 Spec.STEPPER_BOX_W = 54
-Spec.STEPPER_TITLE_INSET = 156
 -- Mini: tamanho 28..256 (padrão 48), largura máx. 512, altura máx.
 -- 384; painel 3.5x de largura e 2x de altura, pílula 3x de largura;
 -- nasce em (16, 98); cabeçalho do painel 28% da altura; texto com

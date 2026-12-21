@@ -4,11 +4,12 @@ local Env = require(script.Parent.Parent.core.env)
 
 local Icons = {}
 local BASE = "https://raw.githubusercontent.com/Repp35/ExodusUi/main/assets/"
-local cache = {}
+local cache, retries = {}, {}
 local SIGNATURE = "\137PNG\r\n\26\n"
 
 local function loadPng(source, file)
-  if cache[file] ~= nil then return cache[file] or nil end
+  if cache[file] then return cache[file] end
+  if retries[file] and os.clock() < retries[file] then return nil end
   local ok, image = pcall(function()
     local custom = Env.get("getcustomasset") or Env.get("getsynasset")
     if not custom then return nil end
@@ -26,9 +27,10 @@ local function loadPng(source, file)
     return custom(path)
   end)
   if not ok or type(image) ~= "string" or image == "" then
-    cache[file] = false
+    retries[file] = os.clock() + 5
     return nil
   end
+  retries[file] = nil
   cache[file] = image
   return image
 end

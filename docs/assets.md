@@ -25,6 +25,12 @@ O logo fica em `assets/`. Os demais arquivos ficam em `assets/catalog/`.
 | `exodus.overflow` | `ellipsis.png` |
 | `exodus.resize` | `move-diagonal-2.png` |
 
+## Cache e troca em tempo de execução
+
+`UI:PreloadAssets({"exodus.logo", "exodus.home"}, callback)` carrega apenas os nomes escolhidos. Com callback, o executor pode carregar em segundo plano. Sem callback, a chamada aguarda e devolve uma tabela de caminhos ou `false` por nome. Após uma falha, aguarde cinco segundos antes de tentar novamente.
+
+`UI:SetAsset(nome, imagem, {Recolorable = true})` atualiza os ImageLabels vinculados ao nome. Para um nome novo use `RegisterAsset`.
+
 ## Catálogo
 
 Use `ExodusUi:GetCatalog()` para consultar os 181 ícones sem baixar imagens. Passe o Id em `Icon` ou no campo `Image` de `AddImage`. A biblioteca baixa cada PNG sob demanda e reutiliza o arquivo local na pasta `ExodusUi`. Um ID registrado com `RegisterAsset` tem prioridade sobre o arquivo do repositório.

@@ -1,11 +1,11 @@
-# ExodusUi — API (v1.2)
+# ExodusUi — API 1.4
 
-`ExodusUi` é a instância retornada por `init.luau` ou `dist/main.luau`. Chamadas inválidas geram `warn` e são ignoradas.
+`ExodusUi` é a instância retornada por `init.luau` ou `dist/main.luau`. Use IDs únicos para os controles com estado, inclusive em janelas diferentes.
 
 ## Library (`ExodusUi`)
 
 ```lua
-ExodusUi.Version                  -- "1.3.0"
+ExodusUi.Version                  -- "1.4.0"
 ExodusUi.Options                  -- { [Id] = elementHandle }
 
 ExodusUi:CreateWindow(config)     -- -> Window
@@ -28,6 +28,24 @@ ExodusUi:SetConfigFolder(folder)  -- default "ExodusUi"
 ExodusUi:Destroy()                -- fecha tudo, desconecta tudo, limpa Options
 ```
 
+## Perfis
+
+`SaveConfig` e `LoadConfig` trabalham com a pasta definida por `SetConfigFolder`. A pasta é compartilhada por todas as janelas da instância. Use nomes de perfil como `casa`, `audio-2` ou `perfil_1`. Não inclua o caminho nem a extensão.
+
+| Chamada | Resultado |
+| --- | --- |
+| `UI:ListConfigs()` | Nomes em ordem alfabética. Requer `listfiles`. |
+| `UI:DuplicateConfig(origem, destino)` | Cria uma cópia sem sobrescrever outro perfil. |
+| `UI:RenameConfig(origem, destino)` | Copia, remove o original e atualiza o perfil automático. |
+| `UI:DeleteConfig(nome)` | Exclui o JSON. Requer `delfile`. |
+| `UI:SetAutoloadConfig(nome)` | Guarda o perfil inicial. Passe `nil` para desativar. |
+| `UI:GetAutoloadConfig()` | Nome escolhido ou `nil`. |
+| `UI:LoadAutoloadConfig()` | Aplica o perfil aos controles já criados. |
+| `UI:ExportConfig()` e `UI:ImportConfig(json)` | Exporta os valores atuais ou aplica uma string JSON. |
+| `UI:ResetConfig()` | Restaura os controles que permitem reset. |
+
+Use `IgnoreConfig = true` para excluir um controle da persistência. Em `AddConfigTab`, use `Profiles = false` para ocultar a gestão de perfis ou `Minis = true` para incluir os ajustes globais das minis.
+
 ## Window
 
 ```lua
@@ -45,10 +63,10 @@ ExodusUi:CreateWindow({
     AutoScale = true,             -- ajusta a janela ao viewport; false mantém escala 1
     Acrylic = true,               -- blur atrás (desliga se o executor não suporta)
     MinimizeKey = Enum.KeyCode.LeftControl,
-    Folder = "ExodusUi",          -- pasta de config desta janela
+    Folder = "ExodusUi",          -- pasta compartilhada pela instância
     OnRestart = nil,              -- função chamada no Reiniciar; recebe a Window
     Resizable = true,             -- grip de resize no canto inferior direito
-    Visible = false,               -- inicia mostrando apenas o lançador
+    Visible = true,                -- false inicia no lançador
     LauncherShape = "square",      -- "square" (48x48), "circle" (48x48) ou "pill" (72x48)
     LauncherContent = "logo",      -- "logo" (logo do hub) ou "letter" (1ª letra do título)
     TextColor = nil,               -- Color3 opcional para os textos da janela
@@ -80,9 +98,18 @@ Window:Restart()                  -- Reiniciar: destrói e chama OnRestart, se h
 Window:Destroy()                  -- sai com fade e depois desmonta (não é imediato)
 ```
 
+### Montagem, busca e atalhos
+
+- `Build = function(window) ... end` monta os controles antes da entrada. Use `Autoload = true` para aplicar o perfil depois do Build. Com `DeferMount = true`, chame `window:Mount()` ao terminar. `EnterDelay` é dado em segundos.
+- `window:Destroy()` fecha com animação. `UI:Destroy()` aguarda as janelas antes de liberar o estado compartilhado. `UI:Destroy(true)` encerra imediatamente.
+- `AllowOffscreen` aceita `false` (retorna à tela ao soltar), `"partial"` (mantém parte da janela acessível) ou `true`. Use `window:SetAllowOffscreen(valor)` e `window:Fit()` em runtime.
+- `window:OpenSearch()` abre a pesquisa. `Search = false` remove a lupa. `window:Search("volume")` retorna itens com `Title`, `Tab`, `Handle` e `Select()`. A busca usa título, descrição, ID e `Aliases`.
+- `window:BindAction(id, tecla, callback, modo)` vincula uma ação sem criar um cartão. Os modos são `Press`, `Hold` e `Toggle`. Remova com `window:UnbindAction(id)`. Aceita `Enum.KeyCode` e `Enum.UserInputType.MouseButton1`, `MouseButton2` ou `MouseButton3`.
+- `tab:AddSubTab({Title = "Avançado"})` cria uma página vinculada à aba pai na barra lateral.
+
 ### FooterButtons
 
-O cabeçalho traz `minimize`. As abas chamadas `Config` e `Info` recebem atalhos no topo. Use `Header = "Config"` ou `Header = "Info"` para associar outro título ao atalho. O rodapé alinha as ações do script à direita e rola na horizontal quando os botões não cabem — sem limite prático de quantidade (o `FooterLimit` continua controlando quantos vão para o "..."). Uma linha separa o rodapé da nav e da página.
+O cabeçalho oferece pesquisa, minimizar e fechar. As abas com `Header = "Config"` ou `Header = "Info"` recebem atalhos. O rodapé aceita botões do script.
 
 ```lua
 Window:AddFooterButton({
@@ -177,7 +204,7 @@ pair.Left:AddRate("Rating", { Title = "Avaliação", Default = 4, Max = 5 })
 pair.Right:AddToggle("Active", { Title = "Ativo", Default = true })
 ```
 
-Algoritmo fixo, sem variação: slot esquerdo ocupa a metade esquerda do cartão (escala 0.5, −3px), slot direito a metade direita (escala 0.5, +3px); gap fixo de 6px (`CARD_GAP`) entre eles; ordem fixa (esquerdo, depois direito); altura do cartão = a do filho mais alto (`AutomaticSize` Y); UM contorno só, no cartão combinado — os componentes de dentro não têm contorno próprio (mesma regra do `AddInline`/filhos). Qualquer componente pode ir em qualquer slot, nos dois lados. O par aceita `Destroy()`; os filhos conservam ID, callbacks e estado.
+O par divide a largura entre os dois controles com o mesmo intervalo usado nos cartões. Em áreas estreitas os controles ficam um abaixo do outro. O par usa um contorno e cada controle mantém ID e estado próprios.
 
 ## Filhos por componente
 
@@ -189,7 +216,7 @@ parent:SetExpanded(true)
 print(parent:IsExpanded())
 ```
 
-`AddChildren()` retorna o mesmo container a cada chamada. `AddChildren({ AlwaysVisible = true, Parents = { outroHandle } })` cria um container sempre visível dentro do cartão do pai. O filho SEMPRE renderiza DENTRO do cartão do pai, que cresce pra baixo igual dropdown — sem variação solta: o dobrável (`^`) abre/fecha dentro do pai; o sempre visível fica sempre aberto dentro do pai. O container renderiza uma vez e expõe `AddParent(handle)` e `GetParents()` para registrar e consultar os vínculos. O contorno é UM só, no cartão combinado; os filhos não têm contorno próprio.
+`AddChildren()` retorna o mesmo container a cada chamada. `AddChildren({ AlwaysVisible = true, Parents = { outroHandle } })` cria um container sempre visível dentro do cartão do pai. O filho SEMPRE renderiza DENTRO do cartão do pai, que cresce pra baixo igual dropdown — sem variação solta: o dobrável (`^`) abre/fecha dentro do pai; o sempre visível fica sempre aberto dentro do pai. O container renderiza uma vez e expõe `AddParent(handle)` e `GetParents()` para registrar e consultar os vínculos. O cartão combinado mantém um contorno externo e os filhos têm contornos próprios.
 
 `AddInline()` retorna um container dentro do mesmo cartão. O toque do controle principal fica na própria área e cada controle inserido conserva ID, callbacks e estado. Use `AddChildren()` para áreas recolhíveis e `AddInline()` para controles que devem ficar disponíveis no cartão.
 
@@ -245,7 +272,28 @@ Clicar no cartão de cor abre o seletor HSV. Edite o hexadecimal `#RRGGBB` ou a 
 
 Extras por tipo: `Dropdown:SetValues(values)`; `Keybind:GetState()`; `Colorpicker:SetTransparency(t)` / `GetTransparency()`; `Slider:SetRange(min, max)`.
 
-## Mini (floating, fora da janela principal)
+### Composição e estado
+
+Use `VisibleWhen = "Enabled"` ou `EnabledWhen = {Id = "Mode", Equals = "Manual"}` nos controles. `Not = true` inverte a condição. O controle de origem pode ser criado depois. `handle:Reset()` restaura o valor inicial.
+
+`AddInput` aceita `Live = true` e `Validate = function(texto) return true end`. O dropdown aceita `Searchable = true` e `DisabledValues = {"Opção"}`. Em `AddKeybind`, clique no botão e pressione uma tecla, botão do mouse ou do controle. Escape cancela a captura.
+
+| Método da seção | Opções extras |
+| --- | --- |
+| `AddRadio(id, config)` | `Values`, `Default` e `Callback`. Uma escolha por vez. |
+| `AddChart(id, config)` | `Samples` de 2 a 128, `Min`, `Max`, `Color`, `Height` e `Default` como lista de números. Use `chart:Push(valor)`. |
+| `AddViewport(id, config)` | `Default` recebe um Model ou BasePart clonável. `Camera` aceita CFrame. |
+| `AddVideo(id, config)` | `Default` recebe o endereço de um vídeo autorizado. `Volume`, `Playing` e `Looped` controlam a reprodução. |
+| `AddPassthrough(id, config)` | `Instance` recebe um GuiObject clonável. O clone fica em `handle.Content`. |
+| `AddCustom(id, config)` | `Type` escolhe uma fábrica registrada. `Build` aceita uma fábrica local. |
+
+Registre uma fábrica com `UI:RegisterComponent(nome, factory)`. Ela recebe `api` e `config`, monta os objetos em `api.Body` e pode devolver uma função `render(valor, tema)`. Use `api.Handle:SetValue(valor)`, `api.Motion:to(objeto, propriedades)` e `api.Lifetime:connect(sinal, callback)`. Veja [o exemplo executável](../examples/showcase.luau).
+
+### Traduções
+
+Registre tabelas com `UI:RegisterLocale("pt", {volume = "Volume"})`. Use `TitleKey` e `DescriptionKey` nos cartões e `TitleKey` nas abas. `UI:SetLocale("pt")` atualiza os textos vinculados. Para textos livres use `UI:Translate(chave, original)`.
+
+## Mini
 
 ```lua
 Window:AddMini(id, {
@@ -280,7 +328,9 @@ A mini começa oculta. Use `Show()`, `Toggle()` ou um toggle ligado por `Visible
 
 Forma totalmente configurável: `Shape` escolhe o formato (`"pill"` é só uma das opções — retângulo bem arredondado), `Width`/`Height` mudam altura e largura, `CornerRadius` muda o quão arredondado é o canto (em px; sem ele, a forma decide: `"circle"` e `"pill"` são redondos, `"square"` usa 12px, `"panel"` usa o raio do painel). `SetCornerRadius(nil)` volta a deixar a forma decidir. `Invisible = true` some com a mini visualmente (fundo, texto, ícone e contorno) mas a hitbox continua — dá pra clicar e arrastar. `Locked = true` trava a mini no lugar: dá pra usar normalmente, só não dá pra mover enquanto o lock está ativo.
 
-`Config = true` faz a mini já vir com a config padrão: tamanho (`Scale`, `Width`, `Height`), cor, transparência, invisível, forma (`Square`, `CornerRadius`) e trava (`Locked`) — os controles vão para um grupo na primeira aba (se ainda não há aba, vão para a primeira criada). `Config = container` põe a config no container indicado. `AddSettings` insere os mesmos ajustes na seção ou grupo indicado. As opções ficam em `Options` sob o prefixo indicado, para salvamento e carregamento com as outras preferências.
+`Config = true` cria o controle de visibilidade na primeira aba. Passe uma seção em `Config` para escolher o local. Os ajustes ficam em `mini.ConfigChildren`. Use `AlwaysVisible = true` para deixá-los expostos e `BuildSettings = function(children, mini) ... end` para acrescentar opções. `mini:AddSettings(section)` continua disponível para inserir apenas os ajustes.
+
+`UI:SetMiniDefaults(config)` define os padrões de criação. `window:SetMiniDefaults(config)` restringe os padrões à janela. `window:SetMinis({Locked = true, Scale = 1.2})` altera as existentes. Use `window.Minis[id]` para acessar uma mini e `mini:IsVisible()` para consultar a visibilidade.
 
 ## Reabrir o menu
 
@@ -295,7 +345,7 @@ Dialog:Close()
 Notification.Close()              -- handle retornado por Notify
 ```
 
-`Channel = "toast"` centraliza a notificação embaixo. `"corner"` usa o canto inferior direito. `Duration = 0` mantém o cartão até o fechamento manual.
+Canais disponíveis são `bubble` (centro), `banner` (topo), `toast` (centro inferior), `left` (inferior esquerdo) e `corner` (inferior direito). `Type` aceita `info`, `success`, `warning` ou `error`. `Callback` responde ao toque no cartão. `Duration = 0` mantém o cartão até o fechamento manual.
 
 `Window:Dialog` aceita `Width`, `Height` e `Build(dialog)`. Use `dialog:AddSection(title)` e `dialog:AddGroup(config)` para colocar controles da página no conteúdo rolável. IDs criados no diálogo ficam em `Options` até ele fechar. Um seletor de cor dentro do diálogo retorna ao diálogo pai.
 
@@ -312,7 +362,7 @@ ExodusUi:CreateTheme("MeuTema", {
 })
 ```
 
-O tema padrão é `Exodus`. Chaves desconhecidas e valores de tipo incompatível são ignorados. Tema controla apenas cores, transparência, blur, contornos e raios; estrutura, tamanho, fonte e lógica são independentes.
+Os temas incluídos são `Exodus` (padrão), `Dark` e `Light`. Chaves desconhecidas e valores de tipo incompatível são ignorados. Tema controla apenas cores, transparência, blur, contornos e raios; estrutura, tamanho, fonte e lógica são independentes.
 
 `Background` define a cor do painel; `Surface`, as superfícies; `Accent`, os destaques dos controles. Tokens específicos, como `Panel` ou `SliderFill`, têm prioridade quando fornecidos junto dos tokens semânticos.
 

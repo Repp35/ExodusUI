@@ -37,11 +37,16 @@ assert bundle == (ROOT / "dist/main.luau").read_text(), "Rebuild dist"
 runner = os.environ.get("LUAU") or shutil.which("luau")
 assert runner, "Set LUAU to the Luau CLI path"
 template = (ROOT / "tests/runtime.luau").read_text()
+template += "\n" + (ROOT / "tests/professional.luau").read_text()
 # Workspace-owned temporary directory.
 with tempfile.TemporaryDirectory(dir=ROOT / "tests") as folder:
     script = Path(folder) / "runtime.luau"
     demo = (ROOT / "examples/test-all.luau").read_text()
     template = template.replace("-- TEST_ALL_BODY", demo[demo.index("local function mount(visible)"):])
+    for filename, variable in [("basic.luau", "ExodusUi"), ("showcase.luau", "UI")]:
+        code = (ROOT / "examples" / filename).read_text().split("))()", 1)[1]
+        template += f"\ndo\nlocal {variable} = loadLibrary()\n{code}\n{variable}:Destroy(true)\nend\n"
     script.write_text(template.replace("local loadLibrary = BUNDLE_FACTORY", "local loadLibrary = " + "function()\n" + bundle + "\nend"))
     subprocess.run([runner, str(script)], check=True, cwd=ROOT)
+print("Basic and showcase checks passed")
 print("Bundle literal preservation and freshness checks passed")

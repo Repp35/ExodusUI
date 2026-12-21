@@ -3,6 +3,7 @@ local Motion = require(script.Parent.Parent.core.motion)
 local Scope = require(script.Parent.Parent.core.scope)
 local Spec = require(script.Parent.Parent.foundation.spec)
 local State = require(script.Parent.Parent.foundation.state)
+local Layout = require(script.Parent.Parent.foundation.layout)
 local Theme = require(script.Parent.Parent.theme.theme)
 local Assets = require(script.Parent.Parent.theme.assets)
 local Controls = require(script.Parent.controls)
@@ -104,8 +105,7 @@ function Mini.create(ctx, id, config)
   if panel then
     Motion.outline(button, theme.Outline)
   else
-    -- O botao preenche a mini inteira: contorno proprio, alem do da raiz.
-    Motion.outline(button, theme.Outline)
+    -- A raiz já cobre toda a superfície do botão.
     button:SetAttribute("FeedbackSurface", "Parent")
   end
   button.Parent = root
@@ -179,11 +179,19 @@ function Mini.create(ctx, id, config)
       TextTransparency = invisible and 1 or (enabled and 0 or (theme.TransparencyTable.Disabled or 0.6)),
     })
   end
+  function mini:Fit(w,h)
+    if config.AllowOffscreen or dragging then return end
+    local viewport = ctx.gui.AbsoluteSize
+    if viewport.X <= 0 or viewport.Y <= 0 then return end
+    local position = Layout.bounds(root.Position, viewport, w or root.Size.X.Offset, h or root.Size.Y.Offset)
+    if position then motion:to(root, {Position=position}) end
+  end
   local function resize()
     local viewport = ctx.gui.AbsoluteSize
     local newWidth = math.min(width * factor, math.max(Spec.MINI_MIN, viewport.X - Spec.MINI_EDGE_MARGIN))
     local newHeight = math.min(height * factor, math.max(Spec.MINI_MIN, viewport.Y - Spec.MINI_EDGE_MARGIN))
     motion:to(root, { Size = UDim2.fromOffset(newWidth, newHeight) })
+    mini:Fit(newWidth,newHeight)
   end
   life:connect(ctx.gui:GetPropertyChangedSignal("AbsoluteSize"), resize)
   local function appearance()
@@ -206,7 +214,7 @@ function Mini.create(ctx, id, config)
     shape = newShape
     pill = shape == "pill"
     square = shape == "square"
-    width = pill and size * 3 or size
+    width = pill and size * Spec.MINI_PILL_W_FACTOR or size
     height = size
     appearance()
     resize()
@@ -261,7 +269,7 @@ function Mini.create(ctx, id, config)
     paint()
   end
   function mini:SetPosition(position)
-    if typeof(position) == "UDim2" then root.Position = position end
+    if typeof(position) == "UDim2" then root.Position = position mini:Fit() end
   end
   function mini:SetDimensions(newWidth, newHeight)
     width = State.clampNumber(newWidth, 28, 512, width)
@@ -332,8 +340,9 @@ function Mini.create(ctx, id, config)
     if type(config.OnRelease) == "function" then pcall(config.OnRelease) end
   end
   function mini:Show()
-    if life._destroyed or shown then return end
+    if life._destroyed or ctx.window._closing or shown then return end
     shown = true
+    if mini.ConfigToggle then mini.ConfigToggle:SetValue(true) end
     button.Interactable = enabled
     -- Entrada com fade + escala 0.96 -> 1 (Motion.Duration.MiniReveal = 0.5).
     Motion.reveal(motion, root, true, nil, nil, Motion.Duration.MiniReveal)
@@ -341,6 +350,7 @@ function Mini.create(ctx, id, config)
   function mini:Hide()
     if not shown then return end
     shown = false
+    if mini.ConfigToggle and not ctx.window._closing then mini.ConfigToggle:SetValue(false) end
     button.Interactable = false
     release()
     Motion.reveal(motion, root, false, nil, nil, Motion.Duration.MiniReveal)
@@ -371,7 +381,7 @@ function Mini.create(ctx, id, config)
     local sizeOnScreen = root.AbsoluteSize
     local x = math.clamp(initial.X.Scale * viewport.X + initial.X.Offset + dx, 0, math.max(0, viewport.X - sizeOnScreen.X))
     local y = math.clamp(initial.Y.Scale * viewport.Y + initial.Y.Offset + dy, 0, math.max(0, viewport.Y - sizeOnScreen.Y))
-    root.Position = UDim2.fromOffset(x, y)
+    root.Position = config.AllowOffscreen and (initial + UDim2.fromOffset(dx,dy)) or UDim2.fromOffset(x, y)
   end, function()
     if not dragging then return end
     dragging = false
@@ -411,7 +421,7 @@ function Mini.create(ctx, id, config)
   function mini:AddSettings(container, prefix)
     if settings then return settings end
     prefix = prefix or ("Mini." .. tostring(id))
-    local keys = { "Square", "Scale", "Transparency", "Color", "Locked" }
+    local keys = { "Square", "Scale", "Transparency", "Color", "Locked", "Invisible", "CornerRadius", "Width", "Height" }
     for _, key in ipairs(keys) do
       if ctx.lib.Options[prefix .. "." .. key] then
         warn("[ExodusUi] Configuração de mini duplicada: " .. prefix .. "." .. key)
@@ -446,6 +456,25 @@ function Mini.create(ctx, id, config)
     return settings
   end
 
+  mini.Title = config.Title or tostring(id)
+  function mini:AttachConfig(container)
+    if self.ConfigToggle then return self.ConfigToggle end
+    local toggle = container:AddToggle("Mini."..id..".Visible", {
+      Title = self.Title, Default = shown, Callback = function(show)
+        if show then self:Show() else self:Hide() end
+      end,
+    })
+    if not toggle then return nil end
+    if toggle.Value then self:Show() else self:Hide() end
+    self.ConfigToggle = toggle
+    self.ConfigChildren = toggle:AddChildren({AlwaysVisible = config.AlwaysVisible == true})
+    self:AddSettings(self.ConfigChildren)
+    if type(config.BuildSettings) == "function" then config.BuildSettings(self.ConfigChildren, self) end
+    life:onDestroy(function() toggle:Destroy() end)
+    return toggle
+  end
+  function mini:IsVisible() return shown end
+  life:onDestroy(function() ctx.window.Minis[id] = nil end)
   if bound then
     life:add(bound:Subscribe(function(nextValue)
       if not choices or choiceIndex(nextValue) then value = nextValue paint() end
@@ -465,6 +494,7 @@ function Mini.create(ctx, id, config)
   if config.TitleColor then mini:SetTextColor(config.TitleColor, "DragHeader") end
   appearance()
   resize()
+  if config.Visible or (visibility and visibility.Value == true) then mini:Show() end
   return mini
 end
 

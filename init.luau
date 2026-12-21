@@ -1,5 +1,5 @@
 --!optimize 2
--- ExodusUi v1.3.0 — entry point.
+-- ExodusUi v1.4.0 — entry point.
 -- Uso:
 --   local ExodusUi = loadstring(game:HttpGet(
 --     "https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"
@@ -10,11 +10,13 @@
 
 local Env = require(script.Parent.src.core.env)
 local Lifetime = require(script.Parent.src.core.lifetime)
+local Profiles = require(script.Parent.src.core.profiles)
 local Config = require(script.Parent.src.core.config)
 local State = require(script.Parent.src.foundation.state)
 local Theme = require(script.Parent.src.theme.theme)
 local Assets = require(script.Parent.src.theme.assets)
 local WindowModule = require(script.Parent.src.ui.window)
+local Components = require(script.Parent.src.ui.components)
 local Overlay = require(script.Parent.src.ui.overlay)
 
 -- Guarda anti-dupla-execucao (padrao das UIs famosas).
@@ -37,7 +39,7 @@ local function destroyPreviousInstance()
   if type(env) == "table" then
     local previous = env.ExodusUi
     if type(previous) == "table" and type(previous.Destroy) == "function" then
-      pcall(previous.Destroy, previous)
+      pcall(previous.Destroy, previous, true)
     end
     pcall(function()
       env.ExodusUi = nil
@@ -59,8 +61,14 @@ end
 destroyPreviousInstance()
 
 local ExodusUi = {}
-ExodusUi.Version = "1.3.0"
+ExodusUi.Version = "1.4.0"
 ExodusUi.Options = State.getOptions()
+Profiles.attach(ExodusUi)
+ExodusUi._miniDefaults = {}
+function ExodusUi:SetMiniDefaults(values)
+  for key, value in pairs(values) do self._miniDefaults[key] = value end
+  for _, window in ipairs(self._windows) do window:SetMiniDefaults(values) end
+end
 
 ExodusUi._lifetime = Lifetime.new()
 ExodusUi._windows = {}
@@ -68,6 +76,38 @@ ExodusUi._configFolder = "ExodusUi"
 ExodusUi._defaultLogo = nil
 ExodusUi._defaultFont = Enum.Font.Gotham
 ExodusUi._destroyed = false
+
+ExodusUi._components = table.clone(Components)
+function ExodusUi:RegisterComponent(name, build)
+  if type(name) ~= "string" or name == "" or type(build) ~= "function" or self._components[name] then return false end
+  self._components[name] = build
+  return true
+end
+
+ExodusUi._locales = {}
+ExodusUi._translations = setmetatable({}, {__mode="k"})
+function ExodusUi:RegisterLocale(name, translations)
+  if type(name) ~= "string" or type(translations) ~= "table" then return false end
+  self._locales[name] = table.clone(translations)
+  return true
+end
+function ExodusUi:Translate(key, original)
+  local strings = self._locales[self._locale]
+  return strings and strings[key] or original or key
+end
+function ExodusUi:_localize(node, key, original)
+  if not node or not key then return end
+  self._translations[node] = { key, original or node.Text }
+  node.Text = self:Translate(key, original or node.Text)
+end
+function ExodusUi:SetLocale(name)
+  if not self._locales[name] then return false end
+  self._locale = name
+  for node, entry in pairs(self._translations) do
+    if node.Parent then node.Text = self:Translate(entry[1],entry[2]) end
+  end
+  return true
+end
 
 function ExodusUi:CreateWindow(config)
   if ExodusUi._destroyed then
@@ -82,13 +122,14 @@ function ExodusUi:CreateTheme(name, tokens)
 end
 
 function ExodusUi:SetTheme(name)
+  local previous = table.clone(Theme.current)
   local applied = Theme.setTheme(name)
   if not applied then
     return nil
   end
   for _, window in ipairs(ExodusUi._windows) do
     if window._applyTheme then
-      pcall(window._applyTheme)
+      window._applyTheme(previous)
     end
   end
   return applied
@@ -104,6 +145,11 @@ end
 
 function ExodusUi:SetAsset(name, image, opts)
   return Assets.set(name, image, opts)
+end
+
+function ExodusUi:PreloadAssets(names, done)
+  if type(names) ~= "table" or (done and type(done) ~= "function") then return nil end
+  return Assets.preload(table.clone(names),done)
 end
 
 function ExodusUi:GetAsset(name)
@@ -154,7 +200,7 @@ function ExodusUi:Notify(config)
 end
 
 function ExodusUi:SaveConfig(name)
-  if type(name) ~= "string" or name == "" then
+  if not Profiles.valid(name) then
     warn("[ExodusUi] SaveConfig precisa de um nome (string).")
     return false
   end
@@ -162,7 +208,7 @@ function ExodusUi:SaveConfig(name)
 end
 
 function ExodusUi:LoadConfig(name)
-  if type(name) ~= "string" or name == "" then
+  if not Profiles.valid(name) then
     warn("[ExodusUi] LoadConfig precisa de um nome (string).")
     return 0
   end
@@ -179,25 +225,21 @@ function ExodusUi:SetConfigFolder(folder)
   end
 end
 
-function ExodusUi:Destroy()
-  if ExodusUi._destroyed then
-    return
-  end
-  ExodusUi._destroyed = true
-  for index = #ExodusUi._windows, 1, -1 do
-    local window = ExodusUi._windows[index]
-    if window and window.Destroy then
-      pcall(window.Destroy, window)
-    end
-  end
+function ExodusUi._finishDestroy()
+  if not ExodusUi._destroyed or #ExodusUi._windows > 0 then return end
   State.clear()
   ExodusUi._lifetime:destroy()
   local env = getGlobalEnv()
-  if type(env) == "table" and env.ExodusUi == ExodusUi then
-    pcall(function()
-      env.ExodusUi = nil
-    end)
+  if type(env) == "table" and env.ExodusUi == ExodusUi then env.ExodusUi = nil end
+end
+
+function ExodusUi:Destroy(immediate)
+  if ExodusUi._destroyed and not immediate then return end
+  ExodusUi._destroyed = true
+  for _, window in ipairs(self:GetWindows()) do
+    if immediate then window._destroyNow() else window:Destroy() end
   end
+  ExodusUi._finishDestroy()
 end
 
 -- Registra esta instancia no ambiente global: a guarda no topo deste
