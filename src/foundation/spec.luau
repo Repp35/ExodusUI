@@ -1,6 +1,5 @@
 --!optimize 2
 -- Spec visual da ExodusUi: tamanhos, espacamentos, raio e fontes.
--- Reaproveitado de foundation/spec.luau da base (mesmos numeros).
 -- Fonte: uma funcao so de resolucao (B6) — valor invalido cai para Gotham.
 
 local Spec = {}
@@ -81,10 +80,7 @@ Spec.CHEVRON_SIZE = 16
 Spec.CHEVRON_ROTATION_OPEN = 180
 Spec.EXPAND_HITBOX = 40
 Spec.CHILD_INDENT = Spec.INSET + Spec.CARD_GAP
--- Camadas (6.11): uma tabela so, sem numero solto. O painel principal
--- fica acima das minis independentes; o launcher da janela fica acima
--- do painel (segue clicavel); modal e toast nao usam ZIndex aqui —
--- vivem no gui de overlay (DisplayOrder 100), acima da janela.
+-- Painel acima de todos os flutuantes. Modais usam o ScreenGui de overlay.
 Spec.LAYER = {
   -- Faixa de mover na borda (0): abaixo de tudo, para os botoes do
   -- conteudo continuarem clicaveis por cima dela.
@@ -95,7 +91,7 @@ Spec.LAYER = {
   Dropdown = 10,
   Mini = 12,
   Panel = 20,
-  Launcher = 21,
+  Launcher = 14,
   ResizeGrip = 30,
   -- O holder do dialog fica no mesmo nível do painel (20): como é
   -- criado depois, pinta por cima em caso de empate.
@@ -209,11 +205,8 @@ Spec.TOGGLE_CLICK_OVERHANG = 6
 -- Checkbox: trilho 22x22; o ✓ some com escala 0.75 quando desligado.
 Spec.CHECKBOX_TRACK = 22
 Spec.CHECKBOX_MARK_SCALE_OFF = 0.75
--- Slider: trilho 9px de altura; Y 36 sem descrição e 46 com; valor
--- com 80px de largura à direita.
+-- Slider com valor à direita e trilho na linha seguinte.
 Spec.SLIDER_RAIL_H = 9
-Spec.SLIDER_RAIL_Y = 36
-Spec.SLIDER_RAIL_Y_DESC = 46
 Spec.SLIDER_VALUE_W = 80
 -- Slider (Controls.slider): polegar 14px; área de clique 20px de
 -- altura, centrada no trilho (-10).
@@ -233,21 +226,10 @@ Spec.DROPDOWN_MAX_H = 180
 -- O chevron do dropdown fica a 8px da borda direita do botão; o
 -- rótulo reserva 10 (seu X) + 16 (chevron) + 8 + 6 (gap) = 40px.
 Spec.DROPDOWN_CHEVRON_RIGHT = 8
--- Segmented: respiro de 2px do indicador/botão; com número o cartão
--- tem 76px e a fileira fica em Y 38, terminando 98px antes da borda
--- (o campo de 65px fica a -77; 21px de respiro entre eles).
 Spec.SEGMENTED_PAD = 2
-Spec.SEGMENTED_NUMBER_H = 76
-Spec.SEGMENTED_ROW_Y = 38
-Spec.SEGMENTED_ROW_RIGHT = 98
 Spec.RATESELECTOR_BOX_W = 65
--- Rate: estrela 28px com gap 4; o título reserva 140px antes de
--- decidir quebrar; quebrada, a fileira fica em Y 36 (42 com descrição).
 Spec.RATE_STAR = 28
 Spec.RATE_STAR_GAP = 4
-Spec.RATE_TITLE_RESERVE = 140
-Spec.RATE_ROW_Y = 36
-Spec.RATE_ROW_Y_DESC = 42
 -- Largura assumida antes do layout assentar (Rate, Readout).
 Spec.MEASURE_FALLBACK_W = 400
 -- Colorpicker: amostra 44x24 à direita.
@@ -255,17 +237,8 @@ Spec.COLOR_SWATCH_W = 44
 Spec.COLOR_SWATCH_H = 24
 -- Keybind: botão de 110px à direita.
 Spec.KEYBIND_BUTTON_W = 110
--- Readout: valor com no máximo 200px (e no mínimo 60px, ou metade do cartão).
 Spec.READOUT_VALUE_MAX_W = 200
-Spec.READOUT_VALUE_MIN_W = 60
--- Barra de progresso: 8px de altura, em Y = 44 - 6 - 8 = 30.
 Spec.PROGRESS_BAR_H = 8
--- Botão de ação: título termina 60px antes da borda (ícone de 16px
--- a 14px da borda).
-Spec.BUTTON_TITLE_INSET = 60
-Spec.BUTTON_ICON_OFFSET = 14
--- Corpo de texto do cartão (Paragraph/Display/Alert): em Y 26, base 30px.
-Spec.CARD_BODY_Y = 26
 Spec.CARD_BODY_H = 30
 -- Display: ícone a 8px do topo do cartão.
 Spec.DISPLAY_ICON_Y = 8

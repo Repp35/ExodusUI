@@ -5,7 +5,7 @@
 ## Library (`ExodusUi`)
 
 ```lua
-ExodusUi.Version                  -- "1.4.0"
+ExodusUi.Version                  -- "1.5.0"
 ExodusUi.Options                  -- { [Id] = elementHandle }
 
 ExodusUi:CreateWindow(config)     -- -> Window
@@ -48,9 +48,20 @@ Use `IgnoreConfig = true` para excluir um controle da persistência. Em `AddConf
 
 ## Window
 
+```luau
+local janela = ExodusUi:CreateWindow("Preferências")
+local som = janela:AddToggle("Som", print)
+som:AddChildren({ Expanded = true }):AddSlider("Volume", { Max = 100 })
+janela:AddButton("Silenciar", function() som:SetValue(false) end)
+```
+
+`CreateWindow()` usa o título Exodus. A janela aceita um título ou uma tabela. Para uma tela simples, use os métodos `Add*` diretamente na janela. A primeira chamada cria a aba Geral e uma seção sem título. Em uma aba, os mesmos métodos criam uma seção sem título quando necessário.
+
+Em controles com estado, o ID também serve como título quando você omite `Title`. Passe a função diretamente como segundo argumento ou use a tabela com `Callback`. Também vale `janela:AddToggle({ Id = "Audio", Title = "Som" })`. Para manter os perfis ao renomear controles, defina IDs estáveis e únicos.
+
 ```lua
 ExodusUi:CreateWindow({
-    Title = "Exodus",             -- obrigatório
+    Title = "Exodus",             -- título padrão
     SubTitle = nil,
     Logo = nil,                   -- asset registrado ou rbxassetid://...
     Font = Enum.Font.Gotham,      -- default; inválido -> Gotham
@@ -60,6 +71,7 @@ ExodusUi:CreateWindow({
     NavLimit = 8,                 -- botões visíveis na nav; resto rola
     FooterLimit = 4,              -- botões de baixo visíveis; resto vai pra "..."
     Animations = true,            -- false aplica o estado final sem tween
+    IntroDuration = 1.6,          -- duração da entrada em segundos
     AutoScale = true,             -- ajusta a janela ao viewport; false mantém escala 1
     Acrylic = true,               -- blur atrás (desliga se o executor não suporta)
     MinimizeKey = Enum.KeyCode.LeftControl,
@@ -100,7 +112,10 @@ Window:Destroy()                  -- sai com fade e depois desmonta (não é ime
 
 ### Montagem, busca e atalhos
 
-- `Build = function(window) ... end` monta os controles antes da entrada. Use `Autoload = true` para aplicar o perfil depois do Build. Com `DeferMount = true`, chame `window:Mount()` ao terminar. `EnterDelay` é dado em segundos.
+A janela começa transparente. O fade inicial usa `IntroDuration` e começa depois da construção dos componentes. A minimização e a reabertura têm duração própria. O painel tem prioridade sobre as minis e o lançador da janela.
+
+- `Build = function(window) ... end` agrupa a criação dos controles. `Autoload = true` aplica o perfil ao terminar a montagem.
+- `EnterDelay` define a espera inicial em segundos. Use `DeferMount = true` e `window:Mount()` quando precisar aguardar dados externos.
 - `window:Destroy()` fecha com animação. `UI:Destroy()` aguarda as janelas antes de liberar o estado compartilhado. `UI:Destroy(true)` encerra imediatamente.
 - `AllowOffscreen` aceita `false` (retorna à tela ao soltar), `"partial"` (mantém parte da janela acessível) ou `true`. Use `window:SetAllowOffscreen(valor)` e `window:Fit()` em runtime.
 - `window:OpenSearch()` abre a pesquisa. `Search = false` remove a lupa. `window:Search("volume")` retorna itens com `Title`, `Tab`, `Handle` e `Select()`. A busca usa título, descrição, ID e `Aliases`.
@@ -209,18 +224,16 @@ O par divide a largura entre os dois controles com o mesmo intervalo usado nos c
 ## Filhos por componente
 
 ```lua
-local parent = Section:AddToggle("Mode", { Title = "Modo" })
-local children = parent:AddChildren()
-children:AddStepper("Level", { Title = "Nível", Min = 1, Max = 5 })
-parent:SetExpanded(true)
-print(parent:IsExpanded())
+local parent = Section:AddToggle("Modo")
+parent:AddChildren({ Expanded = true }):AddStepper("Nível", { Min = 1, Max = 5 })
+parent:AddChildren({ AlwaysVisible = true }):AddToggle("Avisos")
 ```
 
-`AddChildren()` retorna o mesmo container a cada chamada. `AddChildren({ AlwaysVisible = true, Parents = { outroHandle } })` cria um container sempre visível dentro do cartão do pai. O filho SEMPRE renderiza DENTRO do cartão do pai, que cresce pra baixo igual dropdown — sem variação solta: o dobrável (`^`) abre/fecha dentro do pai; o sempre visível fica sempre aberto dentro do pai. O container renderiza uma vez e expõe `AddParent(handle)` e `GetParents()` para registrar e consultar os vínculos. O cartão combinado mantém um contorno externo e os filhos têm contornos próprios.
+`AddChildren()` cria uma lista recolhível. `Expanded = true` inicia essa lista aberta. `SetExpanded(valor)` e `IsExpanded()` controlam o estado depois da criação. O perfil salva a expansão junto com o valor do pai.
 
-`AddInline()` retorna um container dentro do mesmo cartão. O toque do controle principal fica na própria área e cada controle inserido conserva ID, callbacks e estado. Use `AddChildren()` para áreas recolhíveis e `AddInline()` para controles que devem ficar disponíveis no cartão.
+`AlwaysVisible = true` mantém a lista visível quando a seta fecha. Para compartilhar vínculos, use `Parents = { outroHandle }`, `AddParent(handle)` e `GetParents()`. `AddInline()` insere controles antes da lista recolhível.
 
-O chevron alterna os filhos sem alterar o valor do pai. Eles começam recolhidos. Em controles com ID, `SaveConfig` guarda a expansão junto do valor. Cada filho com estado precisa de um ID único.
+Cada chamada devolve a lista existente daquele tipo. Todas usam o mesmo layout e cada controle mantém seu próprio ID e callback.
 
 ## Elementos
 
@@ -334,7 +347,7 @@ Forma totalmente configurável: `Shape` escolhe o formato (`"pill"` é só uma d
 
 ## Reabrir o menu
 
-O lançador (botão flutuante de reabrir) fica SEMPRE visível: com o hub aberto ele fica menor e transparente; com o hub fechado volta ao tamanho e à opacidade normais. Clique nele para abrir/fechar o hub (ou arraste para mover). O conteúdo é o logo do hub, ou a primeira letra do título com `LauncherContent = "letter"`. `Window:Hide()`, o botão `minimize` e a `MinimizeKey` minimizam a janela; clique no lançador ou pressione a tecla novamente para reabrir.
+O lançador aparece depois da entrada e fica atrás do painel. Ao minimizar, ele volta ao tamanho e à opacidade normais. Arraste para mover e toque para alternar a janela. Use `LauncherContent = "letter"` para exibir a inicial do título. O botão de minimizar, `Window:Hide()` e `MinimizeKey` também recolhem a janela.
 
 ## Dialog / Notify
 

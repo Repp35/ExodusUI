@@ -74,7 +74,7 @@ function Navigation.attach(window, ctx)
           if container.SetExpanded then container:SetExpanded(true)
           elseif container.SetCollapsed then container:SetCollapsed(false) end
         end
-        ctx.lifetime:delay(ctx.animations and Motion.Duration.Surface or 0, function()
+        ctx.lifetime:delay(ctx.animations and Motion.Duration.Expand or 0, function()
           if not node.Parent then return end
           local page = tab.Instance
           local y = (page.CanvasPosition and page.CanvasPosition.Y or 0) + node.AbsolutePosition.Y - page.AbsolutePosition.Y

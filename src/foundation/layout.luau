@@ -3,7 +3,7 @@ local Spec = require(script.Parent.spec)
 local Layout = {}
 Layout.MinColumn = 170
 
-function Layout.width(object)
+function Layout.scale(object)
   local scale = 1
   local parent = object.Parent
   while parent and not parent:IsA("ScreenGui") do
@@ -11,7 +11,33 @@ function Layout.width(object)
     if factor and factor.Scale and factor.Scale > 0 then scale *= factor.Scale end
     parent = parent.Parent
   end
-  return object.AbsoluteSize.X / scale
+  return scale
+end
+
+function Layout.width(object)
+  return object.AbsoluteSize.X / Layout.scale(object)
+end
+
+-- Listas seguem uma única unidade de espaçamento. Sem insets explícitos,
+-- a distância até a borda é a mesma distância entre dois itens.
+function Layout.stack(root, gap, horizontal, vertical)
+  gap = gap or Spec.CARD_GAP
+  local x, y = horizontal or gap, vertical or gap
+  local list = Instance.new("UIListLayout")
+  list.SortOrder = Enum.SortOrder.LayoutOrder
+  list.Padding = UDim.new(0, gap)
+  list.Parent = root
+  if x > 0 or y > 0 then
+    local pad = Instance.new("UIPadding")
+    pad.PaddingLeft, pad.PaddingRight = UDim.new(0, x), UDim.new(0, x)
+    pad.PaddingTop, pad.PaddingBottom = UDim.new(0, y), UDim.new(0, y)
+    pad.Parent = root
+  end
+  return list
+end
+
+function Layout.height(object)
+  return math.round(object.AbsoluteSize.Y / Layout.scale(object))
 end
 
 function Layout.span(count, width, gap, pad)
@@ -22,39 +48,156 @@ function Layout.column(count)
   return 1/count, -Spec.CARD_GAP * (count - 1)/count
 end
 
--- A largura do texto é o espaço restante após reservar controle e margens.
-function Layout.labels(title, description, width, fraction)
-  local inset = 2 * Spec.INSET + Spec.CARD_GAP + (width or 0)
-  local scale = 1 - (fraction or 0)
-  title.TextTruncate = Enum.TextTruncate.AtEnd
-  title.Size = UDim2.new(scale, -inset, 0, Spec.CARD_TITLE_H)
-  if description then description.Size = UDim2.new(scale, -inset, 0, Spec.CARD_DESC_H) end
+-- Cada cartão reserva espaço para título, acessório e conteúdo. O recuo
+-- da seta faz parte da medida, inclusive quando a largura muda depois.
+local gap, inset, control = Spec.CARD_GAP, Spec.INSET, Spec.CONTROL_H
+local minLabel = 3 * control
+
+local function right(object, x, center, width)
+  object.AnchorPoint = Vector2.new(1, 0.5)
+  object.Position = UDim2.new(1, -x, 0, center)
+  if width then object.Size = UDim2.fromOffset(width, control) end
 end
 
--- Quando o controle não cabe ao lado da legenda, ele passa para a linha de baixo.
-function Layout.field(ctx, card, title, description, control, width, fraction)
-  local lastWidth
-  local function arrange()
-    local available = Layout.width(card)
-    if lastWidth == available then return end
-    lastWidth = available
-    local indent = math.max(0, title.Position.X.Offset - Spec.INSET)
-    local minimum = width or Spec.CONTROL_H * 3
-    local stacked = available > 0 and available < minimum + 3*Spec.INSET + 84 + indent
-    local content = Spec.CARD_TITLE_H + (description and Spec.CARD_DESC_H or 0)
-    local height = stacked and content + Spec.CONTROL_H + 3*Spec.CARD_GAP or Spec.CARD_H
-    local y = stacked and Spec.CARD_GAP or (height - content)/2
-    title.Position = UDim2.fromOffset(Spec.INSET + indent, y)
-    if description then description.Position = UDim2.fromOffset(Spec.INSET + indent, y + Spec.CARD_TITLE_H) end
-    Layout.labels(title, description, indent + (stacked and -Spec.CARD_GAP or width or 0), stacked and 0 or fraction)
-    control.AnchorPoint = Vector2.new(1, 0.5)
-    control.Position = UDim2.new(1, -Spec.INSET, 0, stacked and height - Spec.CARD_GAP - Spec.CONTROL_H/2 or height/2)
-    control.Size = stacked and UDim2.new(1,-2*Spec.INSET,0,Spec.CONTROL_H)
-      or UDim2.new(fraction or 0, width or 0, 0, Spec.CONTROL_H)
-    card.Size = UDim2.new(card.Size.X.Scale,card.Size.X.Offset,0,height)
+local function line(object, left, top, reserve, height)
+  object.AnchorPoint = Vector2.new(0, 0)
+  object.Position = UDim2.fromOffset(left, top)
+  object.Size = UDim2.new(1, -(left + inset + reserve), 0, height)
+end
+
+local function rating(row, width, count, stacked, top)
+  local padding = Spec.RATE_STAR_GAP
+  local cell = math.min(width, Spec.RATE_STAR)
+  local columns = math.clamp(math.floor((width + padding) / (cell + padding)), 1, count)
+  local height = Layout.span(math.ceil(count / columns), cell, padding, 0)
+  local grid = row:FindFirstChildOfClass("UIGridLayout")
+  grid.CellSize = UDim2.fromOffset(cell, cell)
+  grid.FillDirectionMaxCells = columns
+  row.AnchorPoint = Vector2.new(stacked and 0 or 1, 0)
+  row.Position = stacked and UDim2.fromOffset(inset, top) or UDim2.new(1, -inset, 0, (Spec.CARD_H - height)/2)
+  row.Size = UDim2.fromOffset(Layout.span(columns, cell, padding, 0), height)
+  return height
+end
+
+function Layout.bind(card)
+  if card.Name ~= "Card" then return end
+  local parts = {}
+  for _, part in ipairs(card:GetChildren()) do
+    if part:IsA("GuiObject") then parts[part.Name] = part end
   end
-  ctx.lifetime:connect(card:GetPropertyChangedSignal("AbsoluteSize"), arrange)
-  arrange()
+  local title, description = parts.Title, parts.Description
+  if not title then return end
+  local field = parts.Input or parts.Keybind or parts.Number or parts.Dropdown or parts.Segments
+  local accessory = parts.Track or parts.Swatch or parts.ActionIcon
+  local body = parts.Content or parts.CustomBody or parts.Image or parts.Rail or parts.Bar
+  local bodySize = body and body.Size
+  local stars = parts.Stars and parts.Stars:GetAttribute("Count")
+  local textHeight = Spec.CARD_TITLE_H + (description and Spec.CARD_DESC_H or 0)
+  local indent, lastWidth, lastBody = 0, nil, nil
+  card.AutomaticSize = Enum.AutomaticSize.None
+  title.TextTruncate = Enum.TextTruncate.AtEnd
+
+  local function arrange(force)
+    local width = math.round(Layout.width(card))
+    if width <= 0 then width = Spec.MEASURE_FALLBACK_W end
+    local lines = parts.Content and math.round(parts.Content.AbsoluteSize.Y / Layout.scale(card)) or 0
+    if not force and lastWidth == width and lastBody == lines then return end
+    lastWidth, lastBody = width, lines
+    local room = math.max(1, width - 2 * inset)
+    local reserve, stacked = 0, false
+    local height = Spec.CARD_H
+    local top = math.max(gap + textHeight + gap, indent > 0 and Spec.CARD_H + gap or 0)
+    local function needsRow(size)
+      return size + gap + minLabel + indent > room
+    end
+
+    if stars then
+      local total = Layout.span(stars, Spec.RATE_STAR, Spec.RATE_STAR_GAP, 0)
+      stacked = needsRow(total)
+      local h = rating(parts.Stars, room, stars, stacked, top)
+      if stacked then height = top + h + gap else reserve = total + gap end
+    elseif parts.Increase then
+      local spacing = Spec.STEPPER_GAP
+      local button = math.min(control, math.floor(room/4))
+      local box = math.max(1, math.min(Spec.STEPPER_BOX_W, room - 2*(button + spacing)))
+      local total = box + 2*(button + spacing)
+      stacked = needsRow(total)
+      local y = stacked and top + control/2 or height/2
+      right(parts.Increase, inset, y, button)
+      right(parts.Number, inset + button + spacing, y, box)
+      right(parts.Decrease, inset + button + box + 2*spacing, y, button)
+      if stacked then height = top + control + gap else reserve = total + gap end
+    elseif parts.ValueInput then
+      stacked = true
+      local box = math.min(room, Spec.RATESELECTOR_BOX_W)
+      local separate = room < box + gap + minLabel
+      local inputTop = separate and top + control + gap or top
+      line(field, inset, top, separate and 0 or box + gap, control)
+      right(parts.ValueInput, inset, inputTop + control/2, separate and room or box)
+      height = inputTop + control + gap
+    elseif field then
+      local fixed = parts.Number and Spec.NUMBER_BOX_W or (parts.Keybind and Spec.KEYBIND_BUTTON_W)
+      local size = fixed or math.max(minLabel, math.floor(width * (parts.Input and 0.45 or 0.5)))
+      stacked = needsRow(size)
+      if stacked then height = top + control + gap else reserve = size + gap end
+      right(field, inset, stacked and top + control/2 or height/2, stacked and room or size)
+    elseif accessory then
+      reserve = accessory.Size.X.Offset + gap
+      right(accessory, inset, height/2)
+    elseif parts.Value and not parts.Rail then
+      local cap = math.min(Spec.READOUT_VALUE_MAX_W, math.floor(room/2))
+      stacked = needsRow(cap)
+      if stacked then height = top + control + gap else reserve = cap + gap end
+      parts.Value:FindFirstChildOfClass("UISizeConstraint").MaxSize = Vector2.new(stacked and room or cap, control)
+      right(parts.Value, inset, stacked and top + control/2 or height/2)
+    end
+
+    if body then
+      stacked = true
+      local h = bodySize.Y.Offset
+      if parts.Rail then
+        reserve = math.min(Spec.SLIDER_VALUE_W, math.floor(room/2)) + gap
+        parts.Value.Size = UDim2.fromOffset(reserve-gap, Spec.CARD_TITLE_H)
+        top = math.max(top, Spec.SLIDER_H - h - Spec.SLIDER_HIT_H/2)
+        line(body, inset, top, 0, h)
+        height = top + h + Spec.SLIDER_HIT_H/2
+      elseif parts.Image then
+        local requested = bodySize.X.Scale * width + bodySize.X.Offset
+        local factor = math.min(1, room/math.max(1, requested))
+        h = math.round((h + bodySize.Y.Scale * room) * factor)
+        body.Position = UDim2.new(0.5, 0, 0, top)
+        body.Size = UDim2.fromOffset(math.round(requested * factor), h)
+        height = top + h + gap
+      else
+        if parts.IconHolder then reserve = Spec.ICON + gap end
+        if parts.Bar then top = math.max(top, Spec.CARD_H - gap - h) end
+        line(body, inset, top, 0, h)
+        height = top + math.max(h, lines) + gap
+      end
+    end
+
+    local y = stacked and gap or (height - textHeight)/2
+    line(title, inset + indent, y, reserve, Spec.CARD_TITLE_H)
+    if description then line(description, inset + indent, y + Spec.CARD_TITLE_H, reserve, Spec.CARD_DESC_H) end
+    if parts.Choices then
+      local list = parts.Choices
+      list.Position = UDim2.fromOffset(Spec.DROPDOWN_SURFACE_INSET, height)
+      height += list.Size.Y.Offset + math.min(Spec.DROPDOWN_LIST_PAD, list.Size.Y.Offset)
+    end
+    card.Size = UDim2.new(card.Size.X.Scale, card.Size.X.Offset, 0, math.max(Spec.CARD_H, height))
+  end
+  card:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() arrange(false) end)
+  if parts.Content then parts.Content:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() arrange(false) end) end
+  if parts.Choices then parts.Choices:GetPropertyChangedSignal("Size"):Connect(function() arrange(true) end) end
+  arrange(true)
+  return function()
+    indent = Spec.EXPAND_HITBOX - Spec.CHEVRON_GAP
+    for _, hit in pairs({parts.Button, parts.OpenColor, parts.Background}) do
+      hit.Position = UDim2.fromOffset(Spec.EXPAND_HITBOX, 0)
+      hit.Size = UDim2.new(1, -Spec.EXPAND_HITBOX, 1, 0)
+    end
+    arrange(true)
+  end
 end
 
 function Layout.bounds(position, viewport, width, height)

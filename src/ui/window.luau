@@ -34,11 +34,13 @@ local function stroke(parent, color)
 end
 
 function WindowModule.create(lib, config)
-  config = type(config) == "table" and table.clone(config) or {}
-  if type(config.Title) ~= "string" or config.Title == "" then
-    warn("[ExodusUi] CreateWindow precisa de um Title.")
+  if type(config) == "string" then config = {Title=config} end
+  if config ~= nil and type(config) ~= "table" then
+    warn("[ExodusUi] CreateWindow aceita título ou tabela.")
     return nil
   end
+  config = table.clone(config or {})
+  if type(config.Title) ~= "string" or config.Title == "" then config.Title = "Exodus" end
   if config.OnRestart ~= nil and type(config.OnRestart) ~= "function" then
     warn("[ExodusUi] CreateWindow: OnRestart precisa ser uma função.")
     config.OnRestart = nil
@@ -108,6 +110,7 @@ function WindowModule.create(lib, config)
   -- so aplicava o estado inicial se o painel estivesse escondido.
   panel.Visible = false
   -- Camada do painel (6.11): acima das minis independentes.
+  panel.Active = true
   panel.ZIndex = Spec.LAYER.Panel
   panel.Parent = gui
   corner(panel, theme.RadiusTable.Panel or Spec.RADIUS.panel)
@@ -234,9 +237,7 @@ function WindowModule.create(lib, config)
   lifetime:connect(footerLayout:GetPropertyChangedSignal("AbsoluteContentSize"), updateFooterScroll)
   lifetime:connect(footer:GetPropertyChangedSignal("AbsoluteSize"), updateFooterScroll)
 
-  -- Lançador flutuante: mini de abrir/fechar o hub. Fica SEMPRE
-  -- visivel: com o hub aberto fica menor e transparente, com o hub
-  -- fechado volta ao tamanho e opacidade normais.
+  -- O lançador fica abaixo do painel e recupera a opacidade ao minimizar.
   -- Forma editavel (6.1): LauncherShape = "square" (padrao, 48x48,
   -- cantos 12px), "circle" (48x48) ou "pill" (72x48, sob demanda).
   local launcherShape = config.LauncherShape
@@ -251,7 +252,6 @@ function WindowModule.create(lib, config)
   launcher.Position = UDim2.new(0, Spec.LAUNCHER_MARGIN, 1, -Spec.LAUNCHER_MARGIN)
   launcher.Size = UDim2.fromOffset(launcherW, launcherH)
   launcher.Visible = false
-  -- Camada do launcher (6.11): acima do painel, segue clicavel.
   launcher.ZIndex = Spec.LAYER.Launcher
   launcher.Parent = gui
   local reopen = Instance.new("TextButton")
@@ -848,7 +848,7 @@ function WindowModule.create(lib, config)
     if config.AutoScale == false then return end
     targetScale = math.min(1, math.max(0.1, (viewport.X - Spec.WINDOW_EDGE_MARGIN) / math.max(width, 1)),
       math.max(0.1, (viewport.Y - Spec.WINDOW_EDGE_MARGIN) / math.max(height, 1)))
-    if not window._minimized and panel.Visible then motion:to(scale, { Scale = targetScale }) end
+    if not window._minimized and panel.Visible and not window._intro and not window._closing then motion:to(scale, { Scale = targetScale }) end
   end
   fit()
   -- Mantem a janela utilizavel na area disponivel (seção 8): pelo
@@ -890,44 +890,74 @@ function WindowModule.create(lib, config)
     window:Fit()
   end
   lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"), function() fit() clampPanelPosition(true) end)
-  function window:Show()
-    if window._destroyed or window._closing then return end
+  local function presentFloating(open)
+    if not launcher.Visible then
+      Motion.reveal(motion, launcher, true, function()
+        launcherOpen(not window._minimized, Enum.EasingStyle.Sine)
+      end, Enum.EasingStyle.Sine, Motion.Duration.MiniReveal)
+    else
+      launcherOpen(open, Enum.EasingStyle.Sine)
+    end
+    reopen.Interactable = true
+    for _, mini in pairs(window.Minis) do
+      if not mini.Instance.Visible then mini:_present() end
+    end
+  end
+
+  local function stopIntro()
+    if window._intro then
+      window._intro()
+      window._intro = nil
+    end
+  end
+
+  local function showPanel(initial)
+    if window._destroyed or window._closing or window._intro then return end
     window._mountPending = false
     window._minimized = false
-    panel.Interactable = true
-    if not panel.Visible then
+    local hidden = not panel.Visible
+    local duration = initial and State.clampNumber(config.IntroDuration, 0, nil, Motion.Duration.Intro) or Motion.Duration.Surface
+    local easing = Enum.EasingStyle.Sine
+    if hidden then
       fit()
       scale.Scale = targetScale * Spec.ENTER_SCALE
       if panel:IsA("CanvasGroup") then panel.GroupTransparency = 1 end
-      -- O contorno nao segue o GroupTransparency: sem animar ele junto,
-      -- aparecia antes do painel e sumia depois do resto.
       panelStroke.Transparency = 1
     end
-    Motion.edges(motion, panel, true, Motion.Duration.Surface, Enum.EasingStyle.Sine, not panel.Visible)
-    panel.Visible = true
-    -- Entrada usa Sine, nao o Quart padrao: o Quart faz 80% do fade no
-    -- primeiro frame e a janela parecia aparecer seca, sem animacao.
-    -- O Sine espalha o fade pela duracao inteira e a entrada fica visivel.
-    local enterEasing = Enum.EasingStyle.Sine
-    if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 0 }, Motion.Duration.Surface, nil, enterEasing) end
-    motion:to(scale, { Scale = targetScale }, Motion.Duration.Surface, nil, enterEasing)
-    -- O launcher PERMANECE VISIVEL com o hub aberto: fica menor e
-    -- transparente (estado "aberto") e segue clicavel para fechar.
-    -- O reveal e o launcherOpen mexem nos mesmos tweens
-    -- (GroupTransparency e o "Reveal"): se o launcherOpen rodar na
-    -- hora, ele cancela o reveal de 0.5s e a mini aparece seca. Por
-    -- isso o launcherOpen roda como onComplete do reveal (quando o
-    -- launcher nasceu escondido); quando ele ja estava visivel, e so
-    -- a troca de estado.
-    if not launcher.Visible then
-      Motion.reveal(motion, launcher, true, function() launcherOpen(true, enterEasing) end, enterEasing, Motion.Duration.MiniReveal)
-    else
-      launcherOpen(true, enterEasing)
+    if initial and motion.Enabled and duration > 0 then
+      panel.Interactable = false
+      -- O grupo compõe os descendentes. Só o contorno externo precisa
+      -- acompanhar a transparência diretamente.
+      local function draw(progress)
+        panel.GroupTransparency = 1 - progress
+        panelStroke.Transparency = 1 - progress * (1 - Spec.OUTLINE_TRANSPARENCY)
+        scale.Scale = targetScale * (Spec.ENTER_SCALE + (1 - Spec.ENTER_SCALE) * progress)
+      end
+      draw(0)
+      window._intro = Motion.intro(lifetime, duration, draw, function()
+        window._intro = nil
+        panel.Interactable = true
+        presentFloating(true)
+      end)
+      if window._intro then
+        panel.Visible = true
+        return
+      end
     end
-    reopen.Interactable = true
+    panel.Interactable = true
+    Motion.edges(motion, panel, true, duration, easing, hidden)
+    panel.Visible = true
+    if panel:IsA("CanvasGroup") then motion:to(panel, { GroupTransparency = 0 }, duration, nil, easing, Enum.EasingDirection.InOut) end
+    motion:to(scale, { Scale = targetScale }, duration, nil, easing, Enum.EasingDirection.InOut)
+    presentFloating(true)
+  end
+
+  function window:Show()
+    showPanel(window._mountPending)
   end
   function window:Hide()
     if window._destroyed or window._closing then return end
+    stopIntro()
     window._mountPending = false
     window._minimized = true
     panel.Interactable = false
@@ -938,19 +968,11 @@ function WindowModule.create(lib, config)
         if window._minimized then panel.Visible = false end
       end)
     end
-    -- O reveal e o launcherOpen mexem nos mesmos tweens: o launcherOpen
-    -- roda como onComplete do reveal (quando o launcher nasceu
-    -- escondido), senao ele cancela o reveal de 0.5s e a mini some
-    -- seca. Quando o launcher ja estava visivel, e so a troca de estado.
-    if not launcher.Visible then
-      Motion.reveal(motion, launcher, true, function() launcherOpen(false) end, nil, Motion.Duration.MiniReveal)
-    else
-      launcherOpen(false)
-    end
-    reopen.Interactable = true
+    presentFloating(false)
   end
   function window:Close()
     if window._destroyed or window._closing then return end
+    stopIntro()
     window._closing = true
     window._mountPending = false
     panel.Interactable = false
@@ -999,7 +1021,6 @@ function WindowModule.create(lib, config)
   window._mountPending = true
   function window:Mount()
     if not window._mountPending or window._closing or window._destroyed then return end
-    window._mountPending = false
     if config.Autoload then lib:LoadAutoloadConfig() end
     if config.Visible ~= false then window:Show() else window:Hide() end
   end
@@ -1290,7 +1311,14 @@ function WindowModule.create(lib, config)
     if window.Minis[mini.Id] ~= mini then return end
     mini:AttachConfig(tab:AddSection(mini.Title))
   end
+  local quickTab
+  TabModule.shortcuts(window, function()
+    if window._closing or window._destroyed then return end
+    if not quickTab or not quickTab.Instance.Parent then quickTab = window:AddTab("Geral") end
+    return quickTab
+  end)
   function window:AddTab(tabConfig)
+    if type(tabConfig) == "string" then tabConfig = {Title=tabConfig} end
     if type(tabConfig) ~= "table" then tabConfig = {} end
     local navButton = Instance.new("TextButton")
     navButton.Name = "NavButton"
@@ -1316,7 +1344,7 @@ function WindowModule.create(lib, config)
     tab:SetIcon(tabConfig.Icon)
     tab.Header = tabConfig.Header or tab.Title
     function tab:AddSubTab(properties)
-      local sub = table.clone(properties)
+      local sub = type(properties) == "string" and {Title=properties} or table.clone(properties or {})
       sub.Title = self.Title .. " / " .. (sub.Title or "Tab")
       local nested = window:AddTab(sub)
       nested.ParentTab = self
@@ -1711,6 +1739,30 @@ function WindowModule.create(lib, config)
   window:SetFont(selectedFont)
   applyTheme()
   window:_headers()
+  -- As chamadas Add* podem suspender para resolver PNGs. Se o prazo de
+  -- entrada vencer nesse intervalo, espere a construção mais externa.
+  local building, due = 0, false
+  local function autoMount()
+    if building > 0 then due = true return end
+    window:Mount()
+  end
+  function window:_construct(create, ...)
+    if not window._mountPending or config.DeferMount then return create(...) end
+    building += 1
+    local result = table.pack(pcall(create, ...))
+    building -= 1
+    if building == 0 and due then
+      due = false
+      lifetime:delay(Spec.ENTER_DELAY, autoMount)
+    end
+    if not result[1] then error(result[2], 0) end
+    return table.unpack(result, 2, result.n)
+  end
+  for name, create in pairs(table.clone(window)) do
+    if type(create) == "function" and name:sub(1, 3) == "Add" then
+      window[name] = function(...) return window:_construct(create, ...) end
+    end
+  end
   if type(config.Build) == "function" then
     local ok, err = pcall(config.Build, window)
     if not ok then destroyNow() error(err, 0) end
@@ -1718,7 +1770,7 @@ function WindowModule.create(lib, config)
 
   if not config.DeferMount then
     if config.Animations == false and not config.EnterDelay then window:Mount()
-    else lifetime:delay(config.EnterDelay or Spec.ENTER_DELAY, window.Mount) end
+    else lifetime:delay(State.clampNumber(config.EnterDelay, 0, nil, Spec.ENTER_DELAY), autoMount) end
   end
   return window
 end

@@ -1,5 +1,5 @@
 --!optimize 2
--- ExodusUi v1.4.0 — entry point.
+-- ExodusUi v1.5.0 — entry point.
 -- Uso:
 --   local ExodusUi = loadstring(game:HttpGet(
 --     "https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"
@@ -61,7 +61,7 @@ end
 destroyPreviousInstance()
 
 local ExodusUi = {}
-ExodusUi.Version = "1.4.0"
+ExodusUi.Version = "1.5.0"
 ExodusUi.Options = State.getOptions()
 Profiles.attach(ExodusUi)
 ExodusUi._miniDefaults = {}

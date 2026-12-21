@@ -142,3 +142,190 @@ local function integration()
 end
 integration()
 print("Layout, search, profiles, components, input and transition checks passed")
+
+-- Modelo da disposição vertical para medir bordas na árvore montada.
+-- Só lê as propriedades do Roblox, sem importar medidas da biblioteca.
+local function verticalLayout(root, factor)
+  local boxes = {}
+  local function place(node, y)
+    local height = node.Size.Y.Offset
+    local list = node:FindFirstChildOfClass("UIListLayout")
+    local pad = node:FindFirstChildOfClass("UIPadding")
+    local children = {}
+    for _, item in ipairs(node:GetChildren()) do
+      if item:IsA("GuiObject") and item.Visible then table.insert(children,item) end
+    end
+    table.sort(children,function(a,b) return (a.LayoutOrder or 0)<(b.LayoutOrder or 0) end)
+    local offset = pad and pad.PaddingTop.Offset or 0
+    local content = offset
+    if node.AutomaticSize == Enum.AutomaticSize.Y then
+      for index,item in ipairs(children) do
+        if list and index > 1 then offset += list.Padding.Offset end
+        local h = place(item,y+offset)
+        content = math.max(content,offset+h)
+        if list then offset += h end
+      end
+      height = math.max(height,content + (pad and pad.PaddingBottom.Offset or 0))
+    end
+    boxes[node] = {top=y*factor,bottom=(y+height)*factor}
+    node.AbsoluteSize = Vector2.new(300*factor,height*factor)
+    return height
+  end
+  place(root,0)
+  return boxes
+end
+
+local function entranceAndComponents()
+  local frames = signal()
+  services.RunService = {RenderStepped=frames}
+  local lib = loadLibrary()
+  local window = lib:CreateWindow("Som")
+  local panel = window.Instance
+  local edge = panel:FindFirstChildOfClass("UIStroke")
+  local scale = panel:FindFirstChildOfClass("UIScale")
+  local initialScale = scale.Scale
+  local launcher = window.Gui:FindFirstChild("Launcher")
+  local mini = window:AddMini("Player", {Visible=true})
+  local played
+  local audio = window:AddToggle("Som", function(on) played = on end)
+  local rating = window:AddRate("Nota")
+  assert(window.Title=="Som" and #window:GetTabs()==1 and find(audio.Instance,"Title").Text=="Som")
+  audio:SetValue(true)
+  assert(played and rating.Value==0)
+  local page = window:AddTab("Opções")
+  local compact = page:AddInput({Id="Nome", Description="Seu nome"})
+  local clicked = false
+  click(find(page:AddButton("Confirmar", function() clicked=true end).Instance, "Button"))
+  assert(clicked and #window:GetTabs()==2 and compact)
+  assert(panel.Visible and panel.GroupTransparency == 1 and edge.Transparency == 1)
+  assert(not launcher.Visible and not mini.Instance.Visible and not panel.Interactable)
+  frames:Fire(3)
+  assert(panel.GroupTransparency==1, "first rendered frame is transparent")
+  local previous = 1
+  for n=1,96 do
+    frames:Fire(1/60)
+    assert(panel.GroupTransparency <= previous and previous-panel.GroupTransparency < 0.02)
+    previous = panel.GroupTransparency
+    if n==48 then
+      assert(math.abs(previous-0.5)<0.001 and scale.Scale>initialScale)
+      assert(edge.Transparency<1 and edge.Transparency>0.5)
+      window:Fit()
+      window:Show()
+      assert(panel.GroupTransparency==previous, "fit and show preserve the intro")
+    end
+  end
+  frames:Fire(1/60)
+  assert(panel.GroupTransparency==0 and panel.Interactable and frames:Count()==0)
+  assert(launcher.Visible and mini.Instance.Visible and panel.ZIndex>launcher.ZIndex and panel.ZIndex>mini.Instance.ZIndex)
+
+  local star = find(rating.Instance, "Star")
+  local image = star.Image
+  local border = rating.Instance:FindFirstChildOfClass("UIStroke")
+  for _, theme in ipairs({"Light","Dark","Exodus"}) do
+    lib:SetTheme(theme)
+    rating:SetValue(0)
+    assert(find(star,"Fill").ImageTransparency==1)
+    click(star)
+    assert(star.Image==image and image~="" and find(star,"Fill").ImageTransparency==0)
+    rating:SetVisible(false)
+    rating:SetVisible(true)
+    assert(border.Transparency<1 and star.Image==image and find(star,"Fill").Image~=image)
+  end
+  local sub = audio:AddChildren({Expanded=true})
+  local child = sub:AddToggle("Normal")
+  local always = audio:AddChildren({AlwaysVisible=true}):AddToggle("Fixo")
+  assert(audio:IsExpanded() and child.Instance.Size.Y.Offset==always.Instance.Size.Y.Offset)
+  local function measureEnd(parent, last)
+    local branch = parent.Instance.Parent
+    local boxes = verticalLayout(branch, scale.Scale)
+    local bottom = boxes[branch].bottom
+    return math.round((bottom - boxes[last.Instance].bottom) / scale.Scale)
+  end
+  local other = window:AddToggle("Preferências")
+  local inline = other:AddInline():AddToggle("Permanente")
+  local open = other:AddChildren({Expanded=true}):AddToggle("Opção")
+  local rhythm = child.Instance.Parent:FindFirstChildOfClass("UIListLayout").Padding.Offset
+  assert(rhythm>0)
+  for _=1,3 do
+    assert(measureEnd(other,open)==rhythm and measureEnd(audio,always)==rhythm)
+    other:SetExpanded(false)
+    assert(measureEnd(other,inline)==rhythm and measureEnd(audio,always)==rhythm)
+    other:SetExpanded(true)
+  end
+  local clip = sub.Instance.Parent
+  local natural = child.Instance.Size.Y.Offset + 2*rhythm
+  assert(clip.Visible and clip.AutomaticSize==Enum.AutomaticSize.Y)
+  deferTweens=true
+  audio:SetExpanded(false)
+  local collapse
+  for tween in pairs(pendingTweens) do
+    if tween._object==clip then collapse=tween end
+  end
+  assert(clip.Visible and clip.Size.Y.Offset==natural and collapse and collapse._properties.Size.Y.Offset==0)
+  assert(collapse._properties.GroupTransparency==1 and collapse._info[3]==Enum.EasingDirection.InOut)
+  clip.Size=UDim2.new(1,0,0,natural/2)
+  clip.GroupTransparency=0.5
+  audio:SetExpanded(true)
+  assert(clip.Visible and clip.Size.Y.Offset==natural/2 and clip.GroupTransparency==0.5)
+  finishTweens()
+  assert(clip.Visible and clip.GroupTransparency==0 and clip.AutomaticSize==Enum.AutomaticSize.Y)
+  audio:SetExpanded(false)
+  assert(clip.Visible)
+  finishTweens()
+  assert(not clip.Visible and clip.Size.Y.Offset==0 and clip.GroupTransparency==1)
+  assert(measureEnd(audio,always)==rhythm)
+  deferTweens=false
+
+  local stars = page:AddRate("Muitas", {Max=20,Description="Nota"})
+  stars:AddChildren():AddLabel("Mais opções")
+  local grid = find(stars.Instance,"Stars"):FindFirstChildOfClass("UIGridLayout")
+  for _, width in ipairs({140,180,240,300,420,580,860}) do
+    for _, item in ipairs({compact,stars}) do
+      item.Instance.AbsoluteSize=Vector2.new(width*scale.Scale,60)
+      item.Instance:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+    end
+    local row = find(stars.Instance,"Stars")
+    local count = grid.FillDirectionMaxCells
+    assert(count>0 and row.Size.X.Offset<=width-24)
+    assert(row.Size.Y.Offset==math.ceil(20/count)*32-4)
+    if row.AnchorPoint.X==0 then
+      assert(row.Position.Y.Offset+row.Size.Y.Offset+6==stars.Instance.Size.Y.Offset)
+    end
+    assert(find(compact.Instance,"Input").Size.X.Offset<=width-24)
+  end
+  local realDelay, waiting = task.delay, {}
+  task.delay = function(seconds, fn)
+    if seconds ~= 0.05 then return realDelay(seconds,fn) end
+    local thread = coroutine.create(fn)
+    table.insert(waiting,thread)
+    return thread
+  end
+  local building = lib:CreateWindow()
+  local custom = building:AddCustom("Construção",{Build=function()
+    assert(coroutine.resume(table.remove(waiting,1)))
+    assert(not building.Instance.Visible)
+  end})
+  assert(custom and not building.Instance.Visible)
+  assert(coroutine.resume(table.remove(waiting,1)))
+  assert(building.Instance.Visible and building.Instance.GroupTransparency==1)
+  task.delay=realDelay
+  building:Destroy()
+  local paused = lib:CreateWindow()
+  frames:Fire(1/60)
+  frames:Fire(5)
+  assert(paused.Instance.GroupTransparency>0.99, "stall cannot skip the fade")
+  paused:Hide()
+  frames:Fire(1)
+  assert(not paused.Instance.Visible and frames:Count()==0)
+  local closed = lib:CreateWindow({IntroDuration=2})
+  closed:Destroy()
+  assert(closed._destroyed and frames:Count()==0)
+  local off = lib:CreateWindow({Animations=false})
+  assert(off.Instance.Visible and frames:Count()==0)
+  local quiet = lib:CreateWindow({Visible=false})
+  assert(not quiet.Instance.Visible and quiet:IsMinimized())
+  lib:Destroy(true)
+  services.RunService=nil
+end
+entranceAndComponents()
+print("First frame, fade, outline, automatic layout and child reversal checks passed")

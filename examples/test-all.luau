@@ -27,7 +27,7 @@ end
 
 local ExodusUi = loadLibrary()
 
-local function mount(visible)
+local function mount()
   -- Re-executa o test-all do ultimo commit (nunca o script atual). Sem
   -- rede/HttpGet (teste), cai para o loadLibrary atual. Mora no topo
   -- do mount para virar OnRestart do CreateWindow. O OnRestart roda
@@ -49,14 +49,11 @@ local function mount(visible)
       return loadstring(src)()
     end
     ExodusUi = loadLibrary()
-    mount(true)
+    mount()
   end
   local Window = ExodusUi:CreateWindow({
     Title = "Exodus",
     SubTitle = "Teste de componentes",
-    Animations = true,
-    AutoScale = true,
-    Visible = visible,
     OnRestart = reloadScript,
   })
 
@@ -579,4 +576,4 @@ local function mount(visible)
   })
 end
 
-mount(false)
+mount()

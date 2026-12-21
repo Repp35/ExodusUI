@@ -42,7 +42,7 @@ template += "\n" + (ROOT / "tests/professional.luau").read_text()
 with tempfile.TemporaryDirectory(dir=ROOT / "tests") as folder:
     script = Path(folder) / "runtime.luau"
     demo = (ROOT / "examples/test-all.luau").read_text()
-    template = template.replace("-- TEST_ALL_BODY", demo[demo.index("local function mount(visible)"):])
+    template = template.replace("-- TEST_ALL_BODY", demo[demo.index("local function mount()"):])
     for filename, variable in [("basic.luau", "ExodusUi"), ("showcase.luau", "UI")]:
         code = (ROOT / "examples" / filename).read_text().split("))()", 1)[1]
         template += f"\ndo\nlocal {variable} = loadLibrary()\n{code}\n{variable}:Destroy(true)\nend\n"

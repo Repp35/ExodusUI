@@ -3,9 +3,7 @@ local Theme = require(script.Parent.Parent.theme.theme)
 local Spec = require(script.Parent.Parent.foundation.spec)
 
 local Motion = {
-  -- Reveal da mini/launcher (aparecer/sumir): mais longo que o da
-  -- janela, para a animacao da mini ser visivel.
-  Duration = { Feedback = 0.24, Control = 0.26, Surface = 0.32, MiniReveal = 0.5 },
+  Duration = { Intro = 1.6, Expand = 0.48, Feedback = 0.24, Control = 0.26, Surface = 0.32, MiniReveal = 0.5 },
 }
 
 function Motion.new(lifetime, enabled)
@@ -24,7 +22,7 @@ function Motion.new(lifetime, enabled)
     record.tween:Cancel()
     remove(record)
   end
-  function motion:to(object, properties, duration, done, easing)
+  function motion:to(object, properties, duration, done, easing, direction)
     if lifetime._destroyed then return end
     -- Apenas propriedades em conflito interrompem uma animação.
     local group = byObject[object]
@@ -42,7 +40,7 @@ function Motion.new(lifetime, enabled)
     end
     local ok, tween = pcall(function()
       return game:GetService("TweenService"):Create(object,
-        TweenInfo.new(duration or Motion.Duration.Control, easing or Enum.EasingStyle.Quart, Enum.EasingDirection.Out), properties)
+        TweenInfo.new(duration or Motion.Duration.Control, easing or Enum.EasingStyle.Quart, direction or Enum.EasingDirection.Out), properties)
     end)
     if not ok then
       for key, value in pairs(properties) do object[key] = value end
@@ -65,6 +63,30 @@ function Motion.new(lifetime, enabled)
     for object in pairs(active) do cancel(object) end
   end)
   return motion
+end
+
+-- Um quadro transparente antes da entrada. Uma pausa longa no carregamento
+-- não pode consumir todo o fade antes que a primeira imagem seja exibida.
+function Motion.intro(lifetime, duration, draw, finish)
+  local ok, run = pcall(function() return game:GetService("RunService") end)
+  if not ok or not run then return end
+  local elapsed, first, connection = 0, true, nil
+  local function stop()
+    if not connection then return end
+    connection:Disconnect()
+    lifetime:remove(connection)
+    connection = nil
+  end
+  connection = lifetime:connect(run.RenderStepped, function(dt)
+    if first then first = false return end
+    elapsed = math.min(duration, elapsed + math.clamp(dt, 0, 1/24))
+    draw(0.5 - 0.5 * math.cos(math.pi * elapsed / duration))
+    if elapsed >= duration then
+      stop()
+      finish()
+    end
+  end)
+  if connection then return stop end
 end
 
 function Motion.edges(motion, root, show, duration, easing, startHidden)

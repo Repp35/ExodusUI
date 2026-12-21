@@ -1,100 +1,43 @@
 --!optimize 2
--- Expansão compartilhada (filho, grupo colapsável e seção): altura + fade
--- com a mesma duração e o mesmo movimento. Antes, só o filho animava a
--- altura (UISizeConstraint); grupo e seção só faziam fade e a altura
--- pulava (6.4 do rework). Agora os três usam a mesma primitiva.
-
+local Layout = require(script.Parent.layout)
 local Motion = require(script.Parent.Parent.core.motion)
 local Spec = require(script.Parent.Parent.foundation.spec)
 local Assets = require(script.Parent.Parent.theme.assets)
 
 local Expand = {}
 
--- Mede a altura do conteúdo de um container. Usa o MAIOR entre o
--- AbsoluteContentSize do layout e a soma dos filhos visiveis (6.6): o
--- layout pode estar desatualizado quando o container esta escondido
--- (o valor fica menor que o conteudo real), e confiar so nele corta o
--- ultimo filho (print 03). O maior dos dois nunca corta; a soma usa o
--- tamanho base dos filhos, que e um piso da altura real.
-local function measureHeight(container)
-  local layout = container:FindFirstChildOfClass("UIListLayout")
-  local layoutHeight = 0
-  if layout then
-    local ok, size = pcall(function() return layout.AbsoluteContentSize end)
-    if ok and size then layoutHeight = size.Y or 0 end
-  end
-  local fallback = 0
-  if layout then
-    local padding = layout.Padding and layout.Padding.Offset or 0
-    local total, count = 0, 0
-    for _, child in ipairs(container:GetChildren()) do
-      if child:IsA("GuiObject") and child.Visible ~= false and child.Size and child.Size.Y then
-        total += child.Size.Y.Offset or 0
-        count += 1
-      end
-    end
-    if count > 0 then fallback = total + padding * (count - 1) end
-  end
-  local contentHeight = math.max(layoutHeight, fallback)
-  if contentHeight <= 0 then
-    -- Sem conteudo medido: o tamanho real (ja inclui o padding).
-    contentHeight = container.AbsoluteSize and container.AbsoluteSize.Y or 0
-    return contentHeight
-  end
-  -- O UIPadding do container (ex.: a margem final do corpo de filhos,
-  -- 6.9) nao entra no AbsoluteContentSize nem na soma dos filhos: sem
-  -- somar aqui, o MaxSize cortava o padding e o ultimo filho voltava
-  -- a ficar colado na borda (print 03). Grupo e secao nao tem
-  -- UIPadding, entao nao muda nada para eles.
-  local pad = container:FindFirstChildOfClass("UIPadding")
-  if pad then
-    contentHeight += (pad.PaddingTop.Offset or 0) + (pad.PaddingBottom.Offset or 0)
-  end
-  return contentHeight
-end
-
--- Abre/fecha um container expansível: a altura anima junto com o fade
--- (antes a altura pulava aberta na hora e só o fade demorava para
--- fechar). `chevron` (opcional) gira 180 quando aberto, 0 quando fechado.
-function Expand.setExpanded(motion, container, show, chevron)
-  show = show == true
-  container.ClipsDescendants = true
-  local sizeConstraint = container:FindFirstChildOfClass("UISizeConstraint")
-  if not sizeConstraint then
-    sizeConstraint = Instance.new("UISizeConstraint")
-    sizeConstraint.Name = "ExpandSize"
-    sizeConstraint.MinSize = Vector2.new(0, 0)
-    sizeConstraint.MaxSize = Vector2.new(math.huge, 0)
-    sizeConstraint.Parent = container
-  end
+-- A expansão só controla o recorte. O corpo recebe sua altura do layout.
+function Expand.setExpanded(motion, clip, show, chevron, initial)
+  local duration = initial and 0 or Motion.Duration.Expand
+  local easing, direction = Enum.EasingStyle.Sine, Enum.EasingDirection.InOut
   if chevron then
-    motion:to(chevron, { Rotation = show and Spec.CHEVRON_ROTATION_OPEN or 0 })
+    motion:to(chevron, {Rotation = show and Spec.CHEVRON_ROTATION_OPEN or 0}, duration, nil, easing, direction)
   end
-  local contentHeight = measureHeight(container)
-  -- Crescer (entrada) usa Sine, encolher (saida) usa Quart, como o
-  -- resto da UI: o Quart na abertura fazia a altura pular quase toda
-  -- no primeiro frame.
-  local easing = show and Enum.EasingStyle.Sine or Enum.EasingStyle.Quart
-  if show then
-    sizeConstraint.MaxSize = Vector2.new(math.huge, 0)
-    container.Visible = true
-    -- Depois da expansao, o MaxSize NAO pode ficar travado na medida
-    -- antiga: conteudo adicionado depois (filho/grupo nascido
-    -- expandido com o container vazio, ou filho novo num container
-    -- ja expandido) seria cortado e o componente ficaria fechado E
-    -- aberto ao mesmo tempo (chevron aberto, conteudo invisivel).
-    -- Solta o MaxSize quando a animacao termina; o recolher trava
-    -- na altura atual antes de encolher (abaixo).
-    motion:to(sizeConstraint, { MaxSize = Vector2.new(math.huge, contentHeight) }, Motion.Duration.Surface, function()
-      pcall(function() sizeConstraint.MaxSize = Vector2.new(math.huge, math.huge) end)
-    end, easing)
-  else
-    -- O MaxSize pode estar solto (inf) depois da expansao: trava na
-    -- altura atual antes de encolher, senao o tween parte do infinito.
-    sizeConstraint.MaxSize = Vector2.new(math.huge, contentHeight)
-    motion:to(sizeConstraint, { MaxSize = Vector2.new(math.huge, 0) }, Motion.Duration.Surface, nil, easing)
+  local wasAuto = clip.AutomaticSize == Enum.AutomaticSize.Y
+  local visible = clip.Visible
+  local current = 0
+  if visible and not initial then
+    current = wasAuto and Layout.height(clip) or clip.Size.Y.Offset
   end
-  Motion.reveal(motion, container, show)
+  clip.AutomaticSize = Enum.AutomaticSize.None
+  clip.Size = UDim2.new(1, 0, 0, current)
+  clip.Interactable = show
+  local body = clip:FindFirstChildOfClass("Frame")
+  local goal = {}
+  if clip:IsA("CanvasGroup") then
+    if not visible then clip.GroupTransparency = 1 end
+    goal.GroupTransparency = show and 0 or 1
+  end
+  if show then clip.Visible = true end
+  goal.Size = UDim2.new(1, 0, 0, show and not initial and Layout.height(body) or 0)
+  motion:to(clip, goal, duration, function()
+    if show then
+      clip.AutomaticSize = Enum.AutomaticSize.Y
+      clip.Size = UDim2.new(1, 0, 0, 0)
+    else
+      clip.Visible = false
+    end
+  end, easing, direction)
 end
 
 -- Botão do chevron com a hitbox padrão (EXPAND_HITBOX x EXPAND_HITBOX):
@@ -142,7 +85,7 @@ function Expand.createController(opts)
     show = show == true
     if not force and expanded == show then return end
     expanded = show
-    Expand.setExpanded(opts.motion, opts.container, show, icon)
+    Expand.setExpanded(opts.motion, opts.container, show, icon, force)
   end
   function controller:IsExpanded() return expanded end
   opts.lifetime:connect(button.Activated, function() controller:SetExpanded(not expanded) end)

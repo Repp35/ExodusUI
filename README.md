@@ -4,13 +4,14 @@ Biblioteca de interfaces em Luau para executores com suporte a teclado, mouse, c
 
 ```luau
 local UI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"))()
-local window = UI:CreateWindow({ Title = "Exodus" })
-local page = window:AddTab({ Title = "Início", Icon = "exodus.home" })
-local sound = page:AddSection("Áudio")
-sound:AddToggle("Enabled", { Title = "Ativar som", Default = true })
-sound:AddSlider("Volume", { Title = "Volume", Min = 0, Max = 100, EnabledWhen = "Enabled" })
-window:AddConfigTab()
+local janela = UI:CreateWindow("Áudio")
+janela:AddToggle("Som", print)
+janela:AddSlider("Volume", { Min = 0, Max = 100, EnabledWhen = "Som" })
 ```
+
+O primeiro controle cria a aba Geral. A janela abre com fade assim que a montagem termina. Para separar os controles por assunto, use `janela:AddTab("Preferências")` e adicione os controles na aba.
+
+[Exemplo completo](examples/test-all.luau) · [Exemplo básico](examples/basic.luau)
 
 O endereço acima acompanha a `main`. Para manter uma integração na mesma versão, substitua `main` pelo SHA do commit que você testou.
 

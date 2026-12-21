@@ -13,7 +13,9 @@
 
 ## Como alterar um controle
 
-Use as medidas de `spec.luau`. O cartão básico soma título, descrição e duas margens verticais. `Layout.labels` reserva a largura do controle, `Layout.field` reposiciona campos em cartões estreitos e `Layout.column` divide a largura descontando os intervalos. Em pares, o contorno pertence ao cartão externo.
+`Layout.stack` organiza páginas, seções, grupos e listas. Por padrão, a distância entre itens também define as margens da lista. O conteúdo mantém sua altura natural. `Expand` anima o recorte dessa altura e a opacidade em uma única transição.
+
+`Layout.bind` distribui o título, a descrição, a seta e os controles conforme a largura disponível. A medida usa coordenadas locais, antes da escala da janela. `Layout.column` divide o espaço das linhas descontando os intervalos. Em pares, o contorno pertence ao cartão externo.
 
 Vincule eventos com `Lifetime:connect` e registre a limpeza com `Lifetime:onDestroy`. Use `Motion:to` para animar uma propriedade e `Motion.reveal` para uma superfície. Em transições com escala própria, sincronize os contornos com `Motion.edges`.
 
@@ -24,14 +26,15 @@ python3 tools/build-dist.py
 LUAU=/caminho/para/luau python3 tools/test.py
 ```
 
-Os testes executam o pacote minificado com um modelo de eventos do Roblox. Verificam também o catálogo, o exemplo completo e a correspondência do pacote com o código-fonte.
+Os testes executam o pacote minificado com um modelo de eventos do Roblox. Os testes simulam a entrada quadro a quadro, medem as bordas em listas verticais e invertem uma expansão em andamento. Também verificam o catálogo, o exemplo completo e a correspondência do pacote com o código-fonte.
 
 ## Validação no executor
 
-1. Abra `examples/showcase.luau` com cache vazio e depois com cache preenchido. Confira se os ícones mantêm tamanho e cor.
-2. Alterne entre Exodus, Dark e Light. Confira rótulos, seleção, campos, diálogos e minis.
-3. Arraste a janela até cada borda, solte e gire o aparelho. Confira se a barra de título e a mini continuam acessíveis.
-4. Procure “saída” com o cartão de áudio fechado. Selecione o resultado e confira a expansão e a rolagem.
+1. Abra `examples/test-all.luau`. Confira a entrada desde o primeiro quadro, o contorno das estrelas e a margem do último filho antes e depois de recolher a lista.
+2. Abra `examples/showcase.luau` com cache vazio e depois com cache preenchido. Confira se os ícones mantêm tamanho e cor.
+3. Alterne entre Exodus, Dark e Light. Confira rótulos, seleção, campos, diálogos e minis.
+4. Arraste a janela até cada borda, solte e gire o aparelho. Confira se a barra de título e a mini continuam acessíveis.
+5. Procure “saída” com o cartão de áudio fechado. Selecione o resultado e confira a expansão e a rolagem.
 5. Feche o seletor de cor dentro de um diálogo e destrua a janela durante a abertura. Confira se há contornos soltos.
 6. Salve um perfil, marque o carregamento automático e execute novamente. Teste as teclas com um campo em foco e com um controle conectado.
 

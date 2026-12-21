@@ -339,13 +339,16 @@ function Mini.create(ctx, id, config)
     miniRelease()
     if type(config.OnRelease) == "function" then pcall(config.OnRelease) end
   end
+  function mini:_present()
+    if not shown or life._destroyed then return end
+    button.Interactable = enabled
+    Motion.reveal(motion, root, true, nil, nil, Motion.Duration.MiniReveal)
+  end
   function mini:Show()
     if life._destroyed or ctx.window._closing or shown then return end
     shown = true
     if mini.ConfigToggle then mini.ConfigToggle:SetValue(true) end
-    button.Interactable = enabled
-    -- Entrada com fade + escala 0.96 -> 1 (Motion.Duration.MiniReveal = 0.5).
-    Motion.reveal(motion, root, true, nil, nil, Motion.Duration.MiniReveal)
+    if not ctx.window._mountPending and not ctx.window._intro then mini:_present() end
   end
   function mini:Hide()
     if not shown then return end
@@ -353,7 +356,7 @@ function Mini.create(ctx, id, config)
     if mini.ConfigToggle and not ctx.window._closing then mini.ConfigToggle:SetValue(false) end
     button.Interactable = false
     release()
-    Motion.reveal(motion, root, false, nil, nil, Motion.Duration.MiniReveal)
+    if root.Visible then Motion.reveal(motion, root, false, nil, nil, Motion.Duration.MiniReveal) end
   end
   function mini:Toggle()
     if shown then mini:Hide() else mini:Show() end

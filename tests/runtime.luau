@@ -194,8 +194,8 @@ local input={InputBegan=signal(),InputEnded=signal(),InputChanged=signal(),Windo
 local deferTweens = false
 local pendingTweens = {}
 local services={CoreGui=root,UserInputService=input,GuiService={},Players={LocalPlayer=nil},
-  TweenService={Create=function(_,object,_,properties)
-    local tween={Completed=signal(), _object=object, _properties=properties}
+  TweenService={Create=function(_,object,info,properties)
+    local tween={Completed=signal(), _object=object, _info=info, _properties=properties}
     function tween:Cancel() pendingTweens[self] = nil end
     function tween:Destroy() end
     function tween:Finish()
@@ -409,9 +409,7 @@ local demoUi = loadLibrary()
 demo(demoUi)
 local win = demoUi._windows[1]
 local opts = demoUi.Options
-assert(not win.Instance.Visible and win.Gui:FindFirstChild("Launcher").Visible)
-win.Gui:FindFirstChild("Launcher"):FindFirstChild("Reopen").Activated:Fire()
-assert(win.Instance.Visible)
+assert(win.Instance.Visible and win.Gui:FindFirstChild("Launcher").Visible, "test-all mounts the full panel")
 local function find(parent,name,text)
   for _,obj in ipairs(parent:GetDescendants()) do
     if obj.Name == name and (not text or obj.Text == text) then return obj end
@@ -476,9 +474,10 @@ local restartBtn = find(win.Instance, "FooterButton_reload")
 assert(restartBtn, "footer has a restart button")
 assert(restartBtn.Text == "Reiniciar", "footer restart button shows its name")
 assert(buttonIconAsset(restartBtn) == "exodus.restart", "restart button uses the restart PNG")
--- 6.11: o painel fica acima das minis independentes; o launcher, acima do painel.
-assert(win.Instance.ZIndex > 12, "panel above independent minis")
-assert(win.Gui:FindFirstChild("Launcher").ZIndex > win.Instance.ZIndex, "launcher above panel")
+assert(win.Gui:FindFirstChild("Launcher").ZIndex < win.Instance.ZIndex, "panel above launcher")
+for _, mini in pairs(win.Minis) do
+  assert(mini.Instance.ZIndex < win.Instance.ZIndex, "panel above every mini")
+end
 -- Sidebar: a superficie nao tem contorno, os botoes de pagina tem.
 local rail = find(win.Instance, "NavSurface")
 assert(not rail:FindFirstChildOfClass("UIStroke"), "nav surface has no outline")
@@ -646,62 +645,22 @@ assert(not opts.SharedChild:IsLocked(), "always-visible child is not locked with
 -- mantem o contorno dele.
 assert(find(opts.UnlockedChild.Instance, "Locked"):FindFirstChildOfClass("UIStroke"), "locked child has its own outline (experiment)")
 assert(find(opts.LockedFeature.Instance, "Locked"):FindFirstChildOfClass("UIStroke"), "locked parent keeps its outline")
--- Filhos: margem final igual a dos outros componentes (6.9, print 01)
--- — o ultimo filho nao fica colado na borda de baixo do cartao do
--- pai. A margem e o CARD_GAP (6), igual ao gap entre componentes.
--- Regra (uma so): so o ULTIMO container do Branch leva PaddingBottom
--- = CARD_GAP; os de cima levam 0. O gap entre dois containers e
--- layout (6) + PaddingTop 1 do de baixo = 7px — o espaco visivel
--- entre os contornos fica igual ao de entre dois componentes (4px),
--- em vez dos 13px de antes (6 de margem + 6 de gap + 1). Vale nos
--- dois sentidos: inline -> dobrado (AutoFarm) e dobrado ->
--- sempre-visivel (locked).
--- (Bloco `do`: os locais daqui nao contam para o limite de 200
--- registradores do chunk.)
 do
-local function bodyPadding(body)
-  for _, child in ipairs(body:GetChildren()) do
-    if child.ClassName == "UIPadding" then return child end
+  local autoBody = opts.Nested.Instance.Parent
+  for _, body in ipairs({opts.UnlockedChild.Instance.Parent, opts.SharedChild.Instance.Parent,
+      autoBody, find(opts.AutoFarm.Instance.Parent, "InlineControls")}) do
+    local pad = body:FindFirstChildOfClass("UIPadding")
+    local gap = body:FindFirstChildOfClass("UIListLayout").Padding.Offset
+    assert(pad.PaddingTop.Offset == gap and pad.PaddingBottom.Offset == gap)
+    assert(pad.PaddingLeft.Offset == pad.PaddingRight.Offset)
+    assert(body.Parent.Parent:FindFirstChildOfClass("UIListLayout").Padding.Offset == 0, "no extra gap on collapse")
   end
-  return nil
-end
-local foldedBody = opts.UnlockedChild.Instance.Parent
-local inlineBody = opts.SharedChild.Instance.Parent
-local foldedPad = bodyPadding(foldedBody)
-local inlinePad = bodyPadding(inlineBody)
--- PaddingTop 1: o contorno (1px, desenhado fora do cartao) do primeiro
--- filho precisa de 1px de margem, senao o CanvasGroup corta o pixel de
--- cima do contorno.
--- Locked: o dobrado (Children) NAO e o ultimo — o sempre-visivel vem
--- depois — entao leva 0; o sempre-visivel (InlineChildren) e o ultimo
--- e leva a margem final 6.
-assert(foldedPad and foldedPad.PaddingTop.Offset == 1 and foldedPad.PaddingBottom.Offset == 0, "folded children before always-visible ones have no end margin")
-assert(inlinePad and inlinePad.PaddingTop.Offset == 1 and inlinePad.PaddingBottom.Offset == 6, "last always-visible children keep the standard end margin")
-assert(opts.UnlockedChild.Instance.Size.Y.Offset == opts.SharedChild.Instance.Size.Y.Offset, "folded and always-visible children are the same height")
--- Expandir e recolher usam a mesma duracao: a altura anima junto.
--- (O corpo dobrado do AutoFarm: margem de cima 1 (pro contorno do
--- primeiro filho nao ser cortado) + Nested + Interval, 44 + 44 + gap 6
--- + margem final 6 = 101. A margem final entra na medida, senao o
--- MaxSize cortava o padding e o ultimo filho voltava a ficar colado.)
-local autoBody = opts.Nested.Instance.Parent
-local expandConstraint = autoBody:FindFirstChildOfClass("UISizeConstraint")
-assert(expandConstraint and autoBody.ClipsDescendants, "folded children animate their height")
-opts.AutoFarm:SetExpanded(false)
-assert(expandConstraint.MaxSize.Y == 0, "collapsed children have zero height")
-opts.AutoFarm:SetExpanded(true)
--- Depois da expansao o MaxSize fica solto (inf): conteudo adicionado
--- depois (filho novo, ou grupo nascido expandido com o container
--- vazio) nao pode ser cortado por uma medida antiga. A altura real
--- continua sendo a do conteudo (AutomaticSize).
-assert(expandConstraint.MaxSize.Y == math.huge, "expanded children release MaxSize so later content is not clipped")
--- AutoFarm: o inline (InlineControls) nao e o ultimo — o dobrado vem
--- depois — entao leva 0; o dobrado (Children) e o ultimo e leva 6.
-local autoInlineBody = find(opts.AutoFarm.Instance.Parent, "InlineControls")
-local autoInlinePad = autoInlineBody and bodyPadding(autoInlineBody)
-assert(autoInlinePad and autoInlinePad.PaddingTop.Offset == 1 and autoInlinePad.PaddingBottom.Offset == 0, "inline controls before folded ones have no end margin")
-local autoPad = bodyPadding(autoBody)
-assert(autoPad and autoPad.PaddingTop.Offset == 1 and autoPad.PaddingBottom.Offset == 6, "folded children last keep the standard end margin")
-assert(autoBody.Visible, "expanded children are visible")
+  assert(opts.UnlockedChild.Instance.Size.Y.Offset == opts.SharedChild.Instance.Size.Y.Offset)
+  local clip = autoBody.Parent
+  opts.AutoFarm:SetExpanded(false)
+  assert(not clip.Visible and clip.Size.Y.Offset == 0 and clip.ClipsDescendants)
+  opts.AutoFarm:SetExpanded(true)
+  assert(clip.Visible and clip.AutomaticSize == Enum.AutomaticSize.Y)
 end
 assert(control("Amount", "Number").TextXAlignment == Enum.TextXAlignment.Center, "stepper value centred")
 assert(control("Status", "Value").AutomaticSize == Enum.AutomaticSize.X, "readout value is content-sized")
@@ -998,7 +957,7 @@ local rateCard = bigRate.Instance
 rateCard.AbsoluteSize = { X = 300, Y = 460 }
 rateCard:GetPropertyChangedSignal("AbsoluteSize"):Fire()
 local starsRow = rateCard:FindFirstChild("Stars")
-assert(starsRow.AnchorPoint.X == 0 and starsRow.Position.Y.Offset == 36, "many stars wrap below the title")
+assert(starsRow.AnchorPoint.X == 0 and starsRow.Position.Y.Offset == 30, "many stars wrap below the title")
 rateCard.AbsoluteSize = { X = 580, Y = 460 }
 rateCard:GetPropertyChangedSignal("AbsoluteSize"):Fire()
 assert(starsRow.AnchorPoint.X == 1, "stars stay on one line when wide")
@@ -1050,7 +1009,7 @@ local mToggle = r4section:AddToggle("Measure", { Title = "M" })
 assert(mToggle.Instance.Size.Y.Offset == 44, "card height is CARD_H")
 local mSlider = r4section:AddSlider("MeasureSlider", { Title = "S", Default = 0, Min = 0, Max = 10 })
 assert(mSlider.Instance.Size.Y.Offset == 60, "slider height is SLIDER_H")
-local sectionLayout = r4section.Instance:FindFirstChild("Container"):FindFirstChildOfClass("UIListLayout")
+local sectionLayout = r4section.Instance:FindFirstChild("Container"):FindFirstChild("Items"):FindFirstChildOfClass("UIListLayout")
 assert(sectionLayout.Padding.Offset == 6, "section gap is CARD_GAP")
 -- Quebra de linha: titulo de grupo/secao quebra; readout tem teto.
 local longGroup = r4tab:AddGroup({ Title = string.rep("Titulo longo ", 10), Collapsible = false })
@@ -1335,7 +1294,7 @@ assert(#api:GetWindows() == 1, "GetWindows returns a copy")
 assert(api:SaveConfig(123) == false, "SaveConfig rejects a non-string name")
 assert(api:LoadConfig(nil) == 0, "LoadConfig rejects a missing name")
 assert(api:Notify("x") == nil, "Notify rejects a non-table config")
-assert(api:CreateWindow("x") == nil, "CreateWindow rejects a non-table config")
+assert(api:CreateWindow(123) == nil, "CreateWindow rejects invalid configs")
 -- MinimizeKey inválida cai para LeftControl: LeftControl alterna, X não.
 local badKeyWin = api:CreateWindow({ Title = "BadKey", MinimizeKey = "x" })
 assert(badKeyWin, "CreateWindow falls back on a bad MinimizeKey")
@@ -1350,7 +1309,7 @@ badKeyWin:Destroy()
 assert(apiWin:AddMini(nil) == nil, "AddMini rejects a missing Id")
 assert(apiWin:AddMini("Str", "x") ~= nil, "AddMini ignores a non-table config")
 local strTab = apiWin:AddTab("x")
-assert(strTab and strTab.Title == "Tab", "AddTab ignores a non-table config")
+assert(strTab and strTab.Title == "x", "AddTab accepts a string title")
 assert(apiWin:AddFooterButton({ Id = "dup", Title = "X", Callback = function() end }) ~= nil, "AddFooterButton adds a button")
 assert(apiWin:AddFooterButton({ Id = "dup", Title = "X", Callback = function() end }) == nil, "AddFooterButton rejects a duplicate Id")
 local badDialog = apiWin:Dialog("x")
@@ -1510,8 +1469,7 @@ local bornChild1 = bornOpen:AddToggle("born1", { Title = "Born1" })
 local bornChild2 = bornOpen:AddToggle("born2", { Title = "Born2" })
 finishTweens()
 local bornContainer = bornOpen.Instance:FindFirstChild("Container")
-local bornConstraint = bornContainer and bornContainer:FindFirstChildOfClass("UISizeConstraint")
-assert(bornConstraint and bornConstraint.MaxSize.Y == math.huge, "group born expanded releases MaxSize so children added later show")
+assert(bornContainer.AutomaticSize == Enum.AutomaticSize.Y, "born-open group grows with content")
 assert(bornChild1.Instance.Visible and bornChild2.Instance.Visible, "children of a group born expanded are visible")
 assert(not bornOpen:IsCollapsed(), "group born expanded reports expanded")
 -- Textos longos: opção de dropdown e texto de input guardam tudo.
