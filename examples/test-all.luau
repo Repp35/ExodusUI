@@ -307,18 +307,21 @@ local function mount()
   })
 
   -- Minis e ações do script
-  Linha:AddToggle("ShowMini", { Title = "Mostrar painel" })
+  local Minis = Window:AddTab({ Title = "Minis", Description = "Variantes e configurações das minis", Icon = "exodus.home" })
+  local Variantes = Minis:AddSection("Variantes")
+  local extras = Minis:AddSection("Outras minis")
   Window:AddMini("Quick", {
-    Title = "Habilitado", Shape = "panel", Bind = "Enabled", VisibleWhen = "ShowMini",
+    Title = "Habilitado", Shape = "panel", Bind = "Enabled", Config = extras,
   })
   local pill = Window:AddMini("Pill", {
+    Config = extras,
     Title = "Modo", Shape = "pill", Bind = "AutoFarm",
     OnDragEnd = function(position) print("[ExodusUi] Pill arrastada para", position) end,
   })
   pill:SetPosition(UDim2.fromOffset(16,130))
   pill:SetText("Modo")
-  Linha:AddButton({Title = "Alternar pílula", Callback = function() pill:Toggle() end})
   local manual = Window:AddMini("Manual", {
+    Config = extras,
     Title = "Painel manual", Action = true, ActionText = "ACIONAR",
     Position = UDim2.new(1,-210,0,120),
     OnPress = function() ExodusUi.Options.Status:SetValue("Pressionado") end,
@@ -326,6 +329,7 @@ local function mount()
     Callback = function() ExodusUi:Notify({ Content = "Ação manual", Channel = "toast" }) end,
   })
   local modes = Window:AddMini("Modes", {
+    Config = extras,
     Title = "Modo", Shape = "square", Size = 65,
     Default = "Hold", Position = UDim2.fromOffset(16,210),
     States = {
@@ -334,21 +338,17 @@ local function mount()
       { Value = "Auto", Color = Color3.fromRGB(43, 88, 105) },
     },
   })
-  Linha:AddButton({ Title = "Mostrar painel manual", Callback = function() manual:Toggle() end })
-  Linha:AddButton({ Title = "Mostrar seletor flutuante", Callback = function() modes:Toggle() end })
-  -- Formas da mini: circulo (Size x Size, redondo) e mini com a config
-  -- padrao ligada (Config = true: tamanho, cor, transparencia,
-  -- invisivel, forma e trava vao para a primeira aba).
+  -- Formas da mini: círculo e variação com configuração.
   local circle = Window:AddMini("Circle", {
+    Config = extras,
     Title = "Círculo", Shape = "circle", Size = 56, Default = false,
     Position = UDim2.fromOffset(16, 290),
   })
-  Linha:AddButton({ Title = "Mostrar círculo", Callback = function() circle:Toggle() end })
   local configured = Window:AddMini("Configurada", {
-    Title = "Config", Shape = "circle", Size = 56, Config = true,
+    Config = extras,
+    Title = "Config", Shape = "circle", Size = 56,
     Position = UDim2.fromOffset(96, 290),
   })
-  Linha:AddButton({ Title = "Mostrar mini configurada", Callback = function() configured:Toggle() end })
   -- Reiniciar via API (nao e nativo): o dev cria o proprio botao no
   -- rodape, mostra o Dialog dele e chama window:Restart(). O Restart
   -- chama OnRestart (reloadScript, acima). Fechar continua nativo na
@@ -404,12 +404,6 @@ local function mount()
     Title = "Texto da mini manual", Default = Color3.fromRGB(233, 240, 255),
     Callback = function(color) manual:SetTextColor(color) end,
   })
-  local miniSettings = ConfigTab:AddGroup({ Title = "Painel manual", Collapsible = true })
-  manual:AddSettings(miniSettings, "Manual")
-  local pillSettings = ConfigTab:AddGroup({ Title = "Pílula", Collapsible = true, Collapsed = true })
-  pill:AddSettings(pillSettings, "Pill")
-  local modeSettings = ConfigTab:AddGroup({ Title = "Seletor flutuante", Collapsible = true, Collapsed = true })
-  modes:AddSettings(modeSettings, "ModeMini")
   Cfg:AddButton({
     Title = "Salvar config",
     Description = "Salva os Values de Options em ExodusUi/teste.json.",
@@ -464,55 +458,56 @@ local function mount()
   -- ficam nas bordas, fora do painel, para todas ficarem visíveis
   -- ao mesmo tempo. Cada uma já nasce visível (Show): os controles
   -- da aba mostram, escondem ou mudam cada variante.
-  local Minis = Window:AddTab({ Title = "Minis", Description = "Todas as variantes de mini UI", Icon = "exodus.home" })
   -- Mini comum: quadrada por padrão (48x48), com estado (liga/desliga).
   local comum = Window:AddMini("MiniComum", {
+    Config = Variantes,
     Title = "Comum", Default = false, Position = UDim2.fromOffset(16, 98),
   })
   comum:Show()
   -- Mini quadrada grande (Size 64).
   local quadrada = Window:AddMini("MiniQuadrada", {
+    Config = Variantes,
     Title = "Quadrada", Shape = "square", Size = 64, Default = true,
     Position = UDim2.fromOffset(16, 162),
   })
   quadrada:Show()
   -- Mini círculo (Size x Size, redonda).
   local circulo = Window:AddMini("MiniCirculo", {
+    Config = Variantes,
     Title = "Círculo", Shape = "circle", Size = 56, Default = false,
     Position = UDim2.fromOffset(16, 242),
   })
   circulo:Show()
   -- Mini pílula (retângulo bem arredondado, 144x48).
   local pilula = Window:AddMini("MiniPilula", {
+    Config = Variantes,
     Title = "Pílula", Shape = "pill", Default = true,
     Position = UDim2.fromOffset(16, 314),
   })
   pilula:Show()
-  -- Mini só com ícone: sem Default, Bind ou States, mostra só o ícone.
+  -- Mini com ícone e estado ON/OFF.
   local icone = Window:AddMini("MiniIcone", {
+    Config = Variantes,
     Title = "Ícone", Icon = "exodus.home", Position = UDim2.fromOffset(16, 378),
   })
   icone:Show()
-  -- Mini travada: dá pra usar, mas não dá pra arrastar.
-  local travada = Window:AddMini("MiniTravada", {
-    Title = "Travada", Default = true, Locked = true,
-    Position = UDim2.fromOffset(16, 442),
-  })
-  travada:Show()
   -- Mini transparente (50%): o fundo some pela metade, segue clicável.
   local transparente = Window:AddMini("MiniTransparente", {
+    Config = Variantes,
     Title = "Transparente", Default = true, Transparency = 0.5,
     Position = UDim2.fromOffset(16, 506),
   })
   transparente:Show()
   -- Mini colorida, com raio de canto próprio (20px).
   local colorida = Window:AddMini("MiniColorida", {
+    Config = Variantes,
     Title = "Colorida", Default = false, Color = Color3.fromRGB(90, 200, 160),
     CornerRadius = 20, Position = UDim2.fromOffset(16, 570),
   })
   colorida:Show()
   -- Mini com estados: cada clique avança Baixo -> Médio -> Alto.
   local estados = Window:AddMini("MiniEstados", {
+    Config = Variantes,
     Title = "Nível", Shape = "square", Size = 65, Default = "Baixo",
     Position = UDim2.fromOffset(16, 634),
     States = {
@@ -522,15 +517,9 @@ local function mount()
     },
   })
   estados:Show()
-  -- Mini invisível: some visualmente, mas segue clicável e arrastável.
-  -- O controle da aba revela ela (SetInvisible).
-  local invisivel = Window:AddMini("MiniInvisivel", {
-    Title = "Invisível", Default = false, Invisible = true,
-    Position = UDim2.fromOffset(16, 715),
-  })
-  invisivel:Show()
   -- Mini grande (painel): cabeçalho com título + botão grande.
   local painelGrande = Window:AddMini("MiniPainel", {
+    Config = Variantes,
     Title = "Painel grande", Shape = "panel", Size = 64,
     Action = true, ActionText = "ACIONAR",
     Position = UDim2.fromOffset(960, 240),
@@ -538,34 +527,6 @@ local function mount()
   })
   painelGrande:Show()
 
-  local Variantes = Minis:AddSection("Variantes")
-  Variantes:AddLabel({ Text = "Cada mini abaixo já está visível na tela, nas bordas, fora do painel." })
-  Variantes:AddLabel({ Text = "As minis da aba Teste (Painel, Pílula, Manual, Seletor, Círculo e Configurada) continuam lá." })
-  local function miniToggle(id, title, mini)
-    Variantes:AddToggle(id, {
-      Title = title, Default = true,
-      Callback = function(value) if value then mini:Show() else mini:Hide() end end,
-    })
-  end
-  miniToggle("ShowMiniComum", "Mini comum (quadrada)", comum)
-  miniToggle("ShowMiniQuadrada", "Mini quadrada grande", quadrada)
-  miniToggle("ShowMiniCirculo", "Mini círculo", circulo)
-  miniToggle("ShowMiniPilula", "Mini pílula", pilula)
-  miniToggle("ShowMiniIcone", "Mini só com ícone", icone)
-  miniToggle("ShowMiniTransparente", "Mini transparente", transparente)
-  miniToggle("ShowMiniColorida", "Mini colorida", colorida)
-  miniToggle("ShowMiniEstados", "Mini com estados", estados)
-  miniToggle("ShowMiniPainel", "Mini grande (painel)", painelGrande)
-  Variantes:AddToggle("MiniInvisivelToggle", {
-    Title = "Mini invisível", Default = true,
-    Description = "Ligada, a mini some da tela mas segue clicável.",
-    Callback = function(value) invisivel:SetInvisible(value) end,
-  })
-  Variantes:AddToggle("MiniTravadaToggle", {
-    Title = "Mini travada", Default = true,
-    Description = "Ligada, a mini não pode ser arrastada.",
-    Callback = function(value) travada:SetLocked(value) end,
-  })
   -- Troca de forma em runtime: a mini comum vira pílula e volta.
   Variantes:AddButton({
     Title = "Comum: virar pílula/quadrado",

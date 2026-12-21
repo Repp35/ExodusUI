@@ -29,7 +29,7 @@ function Mini.create(ctx, id, config)
     bound = nil
   end
   local action = config.Action == true
-  local stateful = not action and (panel or config.Shape == "pill" or bound ~= nil or choices ~= nil or config.Default ~= nil)
+  local stateful = not action
   -- Forma (6.1): quadrado por padrao, 48x48. Pilula so sob demanda
   -- (Shape = "pill" ou SetShape("Pill")). Antes, mini com estado sem
   -- Shape virava pilula (144x48); agora vira quadrado.
@@ -71,7 +71,7 @@ function Mini.create(ctx, id, config)
   local scope = Scope.attach(ctx, root)
   local life = scope.lifetime
   local motion = Motion.new(life, ctx.animations)
-  if config.Acrylic ~= false then Theme.blur(root, life) end
+  if config.Acrylic ~= false and not invisible then Theme.blur(root, life) end
 
   local header, headerGradient
   if panel then
@@ -114,7 +114,7 @@ function Mini.create(ctx, id, config)
   textSize.MinTextSize = Spec.MINI_TEXT_MIN
   textSize.Parent = button
   local icon
-  if config.Icon and not panel and not stateful then
+  if config.Icon and not panel then
     icon = Instance.new("Frame")
     icon.BackgroundTransparency = 1
     icon.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -126,6 +126,7 @@ function Mini.create(ctx, id, config)
 
   local mini = { Id = id, Instance = root, Button = button, Header = header }
   local shown, held, moved = false, nil, false
+  local cancelDrag
   local enabled = true
   local dragging = false
   local settings
@@ -167,16 +168,21 @@ function Mini.create(ctx, id, config)
     -- segue clicavel e arrastavel. O contorno some junto (o reveal
     -- respeita NoOutline e nao o reexibe).
     root:SetAttribute("NoOutline", invisible)
+    button:SetAttribute("NoOutline", invisible)
     local edgeTransparency = invisible and 1 or Spec.OUTLINE_TRANSPARENCY
     local rootEdge = root:FindFirstChildOfClass("UIStroke")
     local outlineSource = panel and theme.MiniPanel or tint
     root:SetAttribute("ExodusOutlineSource", outlineSource)
     if rootEdge then
+      rootEdge.Enabled = not invisible
       rootEdge.Transparency = invisible and 1 or Spec.OUTER_OUTLINE_TRANSPARENCY
       motion:to(rootEdge, {Color=Motion.outerColor(outlineSource)})
     end
     local buttonEdge = button:FindFirstChildOfClass("UIStroke")
-    if buttonEdge then buttonEdge.Transparency = edgeTransparency end
+    if buttonEdge then
+      buttonEdge.Enabled = not invisible
+      buttonEdge.Transparency = edgeTransparency
+    end
     if icon then icon.Visible = not invisible end
     button.Interactable = enabled and shown
     motion:to(button, {
@@ -184,7 +190,7 @@ function Mini.create(ctx, id, config)
       BackgroundTransparency = invisible and 1 or transparency,
       TextColor3 = Spec.textColor(button, theme.MiniText),
       TextTransparency = invisible and 1 or (enabled and 0 or (theme.TransparencyTable.Disabled or 0.6)),
-    })
+    }, (invisible or not root.Visible) and 0 or nil)
   end
   function mini:Fit(w,h)
     if config.AllowOffscreen == true or dragging then return end
@@ -331,8 +337,17 @@ function Mini.create(ctx, id, config)
   -- Invisivel visualmente, clicavel: some tudo (fundo, texto, icone,
   -- contorno) mas a hitbox continua — da pra clicar e arrastar.
   function mini:SetInvisible(nextInvisible)
-    invisible = nextInvisible == true
-    paint()
+    local nextValue = nextInvisible == true
+    if invisible ~= nextValue then
+      -- Finaliza o fade corrente antes de trocar as opacidades base.
+      -- Assim nenhuma animação antiga restaura um fundo ou contorno.
+      if root.Visible then Motion.reveal(motion, root, shown, nil, nil, 0) end
+      invisible = nextValue
+      local blur = root:FindFirstChild("ExodusBlur")
+      if invisible and blur then blur:Destroy()
+      elseif not invisible and config.Acrylic ~= false then Theme.blur(root, life) end
+      paint()
+    end
     sync("Invisible", invisible)
   end
   function mini:IsInvisible() return invisible end
@@ -351,21 +366,30 @@ function Mini.create(ctx, id, config)
   function mini:_present()
     if not shown or life._destroyed then return end
     button.Interactable = enabled
-    Motion.reveal(motion, root, true, nil, nil, Motion.Duration.MiniReveal)
+    Motion.reveal(motion, root, true, nil, nil, invisible and 0 or Motion.Duration.MiniReveal)
+  end
+  local function syncVisibility()
+    if mini.ConfigToggle and mini.ConfigToggle.Value ~= shown then mini.ConfigToggle:SetValue(shown) end
+    local source = ctx.lib.Options[config.VisibleWhen]
+    if source and type(source.Value) == "boolean" and source.Value ~= shown then source:SetValue(shown) end
   end
   function mini:Show()
     if life._destroyed or ctx.window._closing or shown then return end
     shown = true
-    if mini.ConfigToggle then mini.ConfigToggle:SetValue(true) end
+    syncVisibility()
     if not ctx.window._mountPending and not ctx.window._intro then mini:_present() end
   end
   function mini:Hide()
     if not shown then return end
     shown = false
-    if mini.ConfigToggle and not ctx.window._closing then mini.ConfigToggle:SetValue(false) end
+    if not ctx.window._closing then syncVisibility() end
+    if cancelDrag then cancelDrag() end
     button.Interactable = false
     release()
-    if root.Visible then Motion.reveal(motion, root, false, nil, nil, Motion.Duration.MiniReveal) end
+    if root.Visible then Motion.reveal(motion, root, false, nil, nil, invisible and 0 or Motion.Duration.MiniReveal) end
+  end
+  function mini:SetVisible(visible)
+    if visible then self:Show() else self:Hide() end
   end
   function mini:Toggle()
     if shown then mini:Hide() else mini:Show() end
@@ -377,7 +401,7 @@ function Mini.create(ctx, id, config)
     return shown and not Overlay.busy() and not life._destroyed
   end
   -- O arraste permite cruzar a borda. Fit aplica o retorno ao soltar.
-  local cancelDrag = Controls.drag(life, header or button, function(event)
+  cancelDrag = Controls.drag(life, header or button, function(event)
     moved = false
     if locked or config.Movable == false or not canInteract() then return false end
     dragStart, initial = event.Position, root.Position
@@ -416,7 +440,7 @@ function Mini.create(ctx, id, config)
     local kind = event.UserInputType
     if kind ~= Enum.UserInputType.MouseButton1 and kind ~= Enum.UserInputType.Touch and event.KeyCode ~= Enum.KeyCode.ButtonA then return end
     moved = false
-    if not canInteract() or held then return end
+    if not enabled or not canInteract() or held then return end
     held = event
     miniPress()
     if type(config.OnPress) == "function" then pcall(config.OnPress, event) end
@@ -424,7 +448,7 @@ function Mini.create(ctx, id, config)
   life:connect(input.InputEnded, function(event) if event == held then release() end end)
   life:connect(input.WindowFocusReleased, release)
   life:connect(button.Activated, function()
-    if not canInteract() or moved then moved = false return end
+    if not enabled or not canInteract() or moved then moved = false return end
     if stateful then
       if choices then
         mini:SetState(choices[(choiceIndex(value) or 0) % #choices + 1].Value)
@@ -452,7 +476,10 @@ function Mini.create(ctx, id, config)
       end
       local option = container[method](container, prefix .. "." .. key, properties)
       settings[key] = option
-      if option then life:onDestroy(function() option:Destroy() end) end
+      if option then
+        life:onDestroy(function() option:Destroy() end)
+        if option.Value ~= properties.Default then setter(mini, option.Value) end
+      end
     end
     add("AddToggle", "Square", { Title = "Cantos quadrados", Default = square }, mini.SetSquare)
     add("AddSlider", "Scale", { Title = "Tamanho", Default = math.round(factor * 100), Min = 50, Max = 200, Suffix = "%" },
@@ -482,11 +509,13 @@ function Mini.create(ctx, id, config)
       end,
     })
     if not toggle then return nil end
-    if toggle.Value then self:Show() else self:Hide() end
     self.ConfigToggle = toggle
-    self.ConfigChildren = toggle:AddChildren({AlwaysVisible = config.AlwaysVisible == true})
-    self:AddSettings(self.ConfigChildren)
-    if type(config.BuildSettings) == "function" then config.BuildSettings(self.ConfigChildren, self) end
+    self:SetVisible(toggle.Value)
+    if config.ConfigSettings ~= false or type(config.BuildSettings) == "function" then
+      self.ConfigChildren = toggle:AddChildren({AlwaysVisible = config.AlwaysVisible == true})
+      if config.ConfigSettings ~= false then self:AddSettings(self.ConfigChildren) end
+      if type(config.BuildSettings) == "function" then config.BuildSettings(self.ConfigChildren, self) end
+    end
     life:onDestroy(function() toggle:Destroy() end)
     return toggle
   end
@@ -497,12 +526,6 @@ function Mini.create(ctx, id, config)
       if not choices or choiceIndex(nextValue) then value = nextValue paint() end
     end))
   end
-  local visibility = ctx.lib.Options[config.VisibleWhen]
-  if visibility then
-    life:add(visibility:Subscribe(function(visible)
-      if visible == true then mini:Show() else mini:Hide() end
-    end))
-  end
   scope.paints[1] = function() paint() appearance() end
   life:onDestroy(release)
   life:onDestroy(function() root:Destroy() end)
@@ -511,7 +534,12 @@ function Mini.create(ctx, id, config)
   if config.TitleColor then mini:SetTextColor(config.TitleColor, "DragHeader") end
   appearance()
   resize()
-  if config.Visible or (visibility and visibility.Value == true) then mini:Show() end
+  if config.Visible and not ctx.lib.Options[config.VisibleWhen] then mini:Show() end
+  if type(config.VisibleWhen) == "string" then
+    State.watch(config.VisibleWhen, root, function(visible)
+      if type(visible) == "boolean" then mini:SetVisible(visible) end
+    end)
+  end
   return mini
 end
 

@@ -1294,7 +1294,7 @@ function WindowModule.create(lib, config)
   end
   function window:SetMinis(values)
     local setters = {Scale="SetScale", Size="SetSize", Color="SetColor", Locked="SetLocked",
-      Transparency="SetTransparency", Invisible="SetInvisible", Shape="SetShape", Enabled="SetEnabled"}
+      Transparency="SetTransparency", Invisible="SetInvisible", Shape="SetShape", Enabled="SetEnabled", Visible="SetVisible"}
     for _, mini in pairs(self.Minis) do
       for key,value in pairs(values) do
         local method = setters[key]
@@ -1303,6 +1303,7 @@ function WindowModule.create(lib, config)
     end
   end
   local pendingMiniConfigs = {}
+  local defaultMiniSection
   local function attachMiniConfig(mini)
     local tab = window._tabs[1]
     if not tab then
@@ -1310,7 +1311,10 @@ function WindowModule.create(lib, config)
       return
     end
     if window.Minis[mini.Id] ~= mini then return end
-    mini:AttachConfig(tab:AddSection(mini.Title))
+    if not defaultMiniSection or not defaultMiniSection.Instance.Parent then
+      defaultMiniSection = tab:AddSection("Minis")
+    end
+    mini:AttachConfig(defaultMiniSection)
   end
   local quickTab
   TabModule.shortcuts(window, function()
@@ -1545,12 +1549,13 @@ function WindowModule.create(lib, config)
     if window._closing or window._destroyed or window.Minis[id] then return nil end
     local merged = table.clone(miniDefaults)
     for key, value in pairs(miniConfig or {}) do merged[key] = value end
+    if merged.Config == nil then merged.Config = true end
     if merged.AllowOffscreen == nil then merged.AllowOffscreen = config.AllowOffscreen == true end
     miniConfig = merged
     local mini = MiniModule.create(ctx, id, miniConfig)
     window.Minis[id] = mini
-    -- Config = true: a mini ja vem com a config padrao (tamanho, cor,
-    -- transparencia, invisivel, forma, travada) na primeira aba.
+    -- Config por padrão: toggle de visibilidade e filhos na primeira aba.
+    -- Config = false desativa a montagem automática.
     -- Config = container (Section/Group/Tab): a config vai para ele.
     if mini and miniConfig and miniConfig.Config ~= nil then
       if type(miniConfig.Config) == "table" then

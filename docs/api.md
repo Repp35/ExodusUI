@@ -335,7 +335,8 @@ Window:AddMini(id, {
     States = nil,                 -- { { Value, Text, Color } }
     Action = false, ActionText = nil, OnPress = nil, OnRelease = nil,
     OnDragEnd = nil,              -- chamado com a posição ao soltar o arrastar
-    Config = nil,                 -- true: já vem com a config padrão; ou um container (Section/Group/Tab)
+    Config = true,                -- false: sem toggle automático; ou um container (Section/Group/Tab)
+    ConfigSettings = true,        -- false: só toggle, sem os filhos padrão
     Callback,                     -- executado após ativar
 })
 Mini:Show() / Mini:Hide() / Mini:Toggle()
@@ -350,11 +351,11 @@ Mini:SetLocked(b) / Mini:IsLocked() / Mini:IsDragging() / Mini:Destroy()
 Mini:AddSettings(container, prefix)
 ```
 
-A mini começa oculta. Use `Show()`, `Toggle()` ou um toggle ligado por `VisibleWhen`. Arraste o botão compacto ou o cabeçalho do painel com mouse ou toque. `Bind` sincroniza o valor com uma opção existente. `States` percorre os estados declarados. Com `Action = true`, o botão chama `Callback` e pode avisar o script ao pressionar e soltar através de `OnPress` e `OnRelease`.
+A mini começa oculta e o controle é ON/OFF por padrão. Use o toggle de visibilidade, `Show()`, `Toggle()` ou um toggle ligado por `VisibleWhen`. Arraste o botão compacto ou o cabeçalho do painel com mouse ou toque. `Bind` sincroniza o valor com uma opção existente. `States` percorre os estados declarados. Com `Action = true`, o botão chama `Callback` e pode avisar o script ao pressionar e soltar através de `OnPress` e `OnRelease`.
 
 Forma totalmente configurável: `Shape` escolhe o formato (`"pill"` é só uma das opções — retângulo bem arredondado), `Width`/`Height` mudam altura e largura, `CornerRadius` muda o quão arredondado é o canto (em px; sem ele, a forma decide: `"circle"` e `"pill"` são redondos, `"square"` usa 12px, `"panel"` usa o raio do painel). `SetCornerRadius(nil)` volta a deixar a forma decidir. `Invisible = true` some com a mini visualmente (fundo, texto, ícone e contorno) mas a hitbox continua — dá pra clicar e arrastar. `Locked = true` trava a mini no lugar: dá pra usar normalmente, só não dá pra mover enquanto o lock está ativo.
 
-`Config = true` cria o controle de visibilidade na primeira aba. Passe uma seção em `Config` para escolher o local. Os ajustes ficam em `mini.ConfigChildren`. Use `AlwaysVisible = true` para deixá-los expostos e `BuildSettings = function(children, mini) ... end` para acrescentar opções. `mini:AddSettings(section)` continua disponível para inserir apenas os ajustes.
+Por padrão, `Config = true` cria um toggle na seção Minis da primeira aba, inclusive para minis de ação. Passe um container em `Config` para escolher o local, ou `Config = false` para não criar o toggle automaticamente. Os ajustes ficam em `mini.ConfigChildren`; `ConfigSettings = false` desativa os filhos padrão. Use `AlwaysVisible = true` para deixá-los expostos e `BuildSettings = function(children, mini) ... end` para acrescentar opções. `mini:AddSettings(section)` continua disponível para inserir apenas os ajustes.
 
 `UI:SetMiniDefaults(config)` define os padrões de criação. `window:SetMiniDefaults(config)` restringe os padrões à janela. `window:SetMinis({Locked = true, Scale = 1.2})` altera as existentes. Use `window.Minis[id]` para acessar uma mini e `mini:IsVisible()` para consultar a visibilidade.
 
