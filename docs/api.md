@@ -78,7 +78,7 @@ ExodusUi:CreateWindow({
     Folder = "ExodusUi",          -- pasta compartilhada pela instância
     OnRestart = nil,              -- função chamada no Reiniciar; recebe a Window
     Resizable = true,             -- grip de resize no canto inferior direito
-    Visible = true,                -- false inicia no lançador
+    Visible = false,               -- true abre o painel automaticamente
     LauncherShape = "square",      -- "square" (48x48), "circle" (48x48) ou "pill" (72x48)
     LauncherContent = "logo",      -- "logo" (logo do hub) ou "letter" (1ª letra do título)
     TextColor = nil,               -- Color3 opcional para os textos da janela
@@ -112,7 +112,7 @@ Window:Destroy()                  -- sai com fade e depois desmonta (não é ime
 
 ### Montagem, busca e atalhos
 
-A janela começa transparente. O fade inicial usa `IntroDuration` e começa depois da construção dos componentes. A minimização e a reabertura têm duração própria. O painel tem prioridade sobre as minis e o lançador da janela.
+O painel inicia recolhido por padrão. O launcher e as minis marcadas como visíveis aparecem após a montagem; os estados dos controles permanecem ativos. Com `Visible = true`, o fade inicial usa `IntroDuration` e começa depois da construção dos componentes. A minimização e a reabertura têm duração própria. O painel tem prioridade sobre as minis e o lançador da janela.
 
 - `Build = function(window) ... end` agrupa a criação dos controles. `Autoload = true` aplica o perfil ao terminar a montagem.
 - `EnterDelay` define a espera inicial em segundos. Use `DeferMount = true` e `window:Mount()` quando precisar aguardar dados externos.
@@ -361,7 +361,7 @@ Por padrão, `Config = true` cria um toggle na seção Minis da primeira aba, in
 
 ## Reabrir o menu
 
-O lançador aparece depois da entrada e fica atrás do painel. Ao minimizar, ele volta ao tamanho e à opacidade normais. Arraste para mover e toque para alternar a janela. Use `LauncherContent = "letter"` para exibir a inicial do título. O botão de minimizar, `Window:Hide()` e `MinimizeKey` também recolhem a janela.
+O lançador aparece na montagem e fica atrás do painel quando aberto. Ao minimizar, ele volta ao tamanho e à opacidade normais. Arraste para mover e toque para alternar a janela. Use `LauncherContent = "letter"` para exibir a inicial do título. O botão de minimizar, `Window:Hide()` e `MinimizeKey` também recolhem a janela.
 
 ## Dialog / Notify
 

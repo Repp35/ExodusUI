@@ -465,7 +465,11 @@ local demoUi = loadLibrary()
 demo(demoUi)
 local win = demoUi._windows[1]
 local opts = demoUi.Options
-assert(win.Instance.Visible and win.Gui:FindFirstChild("Launcher").Visible, "test-all mounts the full panel")
+assert(not win.Instance.Visible and win:IsMinimized() and win.Gui:FindFirstChild("Launcher").Visible, "test-all starts at the launcher")
+assert(win.Minis.MiniComum.Instance.Visible and win.Minis.MiniQuadrada.Instance.Visible,
+  "visible minis appear without opening the menu")
+win.Gui:FindFirstChild("Launcher"):FindFirstChild("Reopen").Activated:Fire()
+assert(win.Instance.Visible and not win:IsMinimized(), "launcher opens the mounted panel")
 for _,node in ipairs(win.Gui:GetDescendants()) do
   assert(not node:IsA("CanvasGroup"), "test-all renders without offscreen layers")
 end
@@ -773,13 +777,37 @@ assert(stars.AnchorPoint.X == 1 and stars.Position.X.Scale == 1, "rate stars rig
 assert(find(win.Instance, "Image") and find(win.Instance, "Spacer"), "test-all has AddImage and AddSpacer")
 assert(win.Instance:FindFirstChild("Footer"):IsA("ScrollingFrame"), "footer scrolls")
 assert(find(win.Instance, "FooterLine").Position.X.Offset == 12, "footer divider spans the nav too")
-local defaultWin = demoUi:CreateWindow({Title = "DefaultVisible"})
-assert(defaultWin.Instance.Visible, "Visible defaults to true")
-defaultWin:Destroy()
+do
+  local defaultMini, hiddenMini, actionMini, option, actions
+  actions = 0
+  local defaultWin = demoUi:CreateWindow({Title = "DefaultHidden", DeferMount = true, Build = function(window)
+    local section = window:AddTab("Main"):AddSection("S")
+    option = section:AddToggle("defaultHiddenOption", {Default=true})
+    defaultMini = window:AddMini("defaultShownMini", {Visible=true, Default=true, Bind="defaultHiddenOption", Config=false})
+    hiddenMini = window:AddMini("defaultHiddenMini", {Config=false})
+    actionMini = window:AddMini("defaultActionMini", {Visible=true, Action=true, Config=false, Callback=function() actions += 1 end})
+  end})
+  assert(defaultWin:IsMinimized() and not defaultWin.Instance.Visible and not defaultMini.Instance.Visible)
+  defaultWin:Mount()
+  local launcher = defaultWin.Gui:FindFirstChild("Launcher")
+  local reopen = launcher:FindFirstChild("Reopen")
+  assert(defaultWin:IsMinimized() and not defaultWin.Instance.Visible and not defaultWin.Instance.Interactable)
+  assert(launcher.Visible and reopen.Interactable and defaultMini.Instance.Visible and defaultMini.Button.Interactable)
+  assert(option.Value and defaultMini:GetState() and not hiddenMini.Instance.Visible)
+  defaultMini.Button.Activated:Fire()
+  actionMini.Button.Activated:Fire()
+  assert(not option.Value and not defaultMini:GetState() and actions == 1 and defaultWin:IsMinimized())
+  reopen.Activated:Fire()
+  assert(defaultWin.Instance.Visible and defaultMini.Instance.Visible and actionMini.Instance.Visible and not option.Value)
+  reopen.Activated:Fire()
+  assert(defaultWin:IsMinimized() and not defaultWin.Instance.Visible and defaultMini.Instance.Visible and actionMini.Instance.Visible)
+  assert(not hiddenMini.Instance.Visible and not option.Value)
+  defaultWin:Destroy()
+end
 -- Clique de verdade no switch: o input chega no switch E no fundo do
 -- card; so o switch (topo) pode clarear. Janela limpa: so o switch tem
 -- ZIndex 2, entao o stub (geometria plana) resolve o topo por ele.
-local topWin = demoUi:CreateWindow({Title = "Topmost"})
+local topWin = demoUi:CreateWindow({Title = "Topmost", Visible=true})
 local topToggle = topWin:AddTab({Title = "Main"}):AddSection("S"):AddToggle("top", {Title = "Top"})
 local topCard = topToggle.Instance
 local topClick, topBackground, topTrack = nil, nil, nil
@@ -1006,7 +1034,7 @@ do
 end
 -- Minis e launcher cruzam a borda durante o arraste e retornam ao soltar.
 do
-  local dragWindow = demoUi:CreateWindow({Title="Retorno", Size=UDim2.fromOffset(400,300)})
+  local dragWindow = demoUi:CreateWindow({Title="Retorno", Size=UDim2.fromOffset(400,300), Visible=true})
   local reported
   local mini = dragWindow:AddMini("Return", {Position=UDim2.fromOffset(10,10), OnDragEnd=function(position)
     reported = position
@@ -1061,7 +1089,7 @@ do
 end
 -- Entrada: a janela monta transparente e menor, e termina opaca e normal.
 deferTweens = true
-local entering = demoUi:CreateWindow({ Title = "Entrada" })
+local entering = demoUi:CreateWindow({ Title = "Entrada", Visible=true })
 local enteringPanel = entering.Instance
 local enteringScale = enteringPanel:FindFirstChild("UIScale")
 assert(enteringPanel.Visible, "entrance shows the panel")
@@ -1095,7 +1123,10 @@ click(find(confirmBox, "Button", "Reiniciar"))
 local newUi = instances[#instances]
 assert(newUi and newUi ~= demoUi, "reload loads a fresh library instance")
 local reloaded = newUi._windows[1]
-assert(win._destroyed and reloaded ~= win and reloaded.Instance.Visible)
+assert(win._destroyed and reloaded ~= win and reloaded:IsMinimized() and not reloaded.Instance.Visible)
+assert(reloaded.Minis.MiniComum.Instance.Visible)
+reloaded.Gui:FindFirstChild("Launcher"):FindFirstChild("Reopen").Activated:Fire()
+assert(reloaded.Instance.Visible)
 assert(#newUi._windows == 1 and newUi.Options.WalkSpeed.Value == 32)
 click(find(reloaded.Instance, "Close"))
 confirmBox = find(reloaded.Gui.Parent, "Dialog")
@@ -1312,7 +1343,7 @@ r4:Destroy()
 -- no Motion (nenhum TweenService fora de core/motion.luau); aqui vão as
 -- verificações de comportamento das seções 8 e 9.
 local r5 = loadLibrary()
-local r5win = r5:CreateWindow({ Title = "R5", AllowOffscreen = "partial", Animations = true })
+local r5win = r5:CreateWindow({ Title = "R5", AllowOffscreen = "partial", Animations = true, Visible=true })
 local r5panel = r5win.Instance
 local r5titleBar = r5panel:FindFirstChild("TitleBar")
 local r5actions = r5titleBar:FindFirstChild("HeaderActions")
@@ -1512,7 +1543,7 @@ assert(table.find(api:GetThemes(), "Azul"), "themes list has the new theme")
 assert(api:SetTheme("Azul") and api:GetTheme().Name == "Azul", "set theme by name")
 api:SetTheme("Exodus")
 -- GetOption / GetWindows.
-local apiWin = api:CreateWindow({ Title = "API", Animations = false })
+local apiWin = api:CreateWindow({ Title = "API", Animations = false, Visible=true })
 local apiTab = apiWin:AddTab({ Title = "Main" })
 local apiSection = apiTab:AddSection("S")
 local apiToggle = apiSection:AddToggle("apiToggle", { Title = "T", Default = true })
@@ -1529,7 +1560,7 @@ assert(api:LoadConfig(nil) == 0, "LoadConfig rejects a missing name")
 assert(api:Notify("x") == nil, "Notify rejects a non-table config")
 assert(api:CreateWindow(123) == nil, "CreateWindow rejects invalid configs")
 -- MinimizeKey inválida cai para LeftControl: LeftControl alterna, X não.
-local badKeyWin = api:CreateWindow({ Title = "BadKey", MinimizeKey = "x" })
+local badKeyWin = api:CreateWindow({ Title = "BadKey", MinimizeKey = "x", Visible=true })
 assert(badKeyWin, "CreateWindow falls back on a bad MinimizeKey")
 input.InputBegan:Fire({ KeyCode = Enum.KeyCode.LeftControl }, false)
 assert(not badKeyWin.Instance.Visible, "fallback MinimizeKey hides on LeftControl")
@@ -1734,7 +1765,7 @@ late:Destroy()
 assert(r5.Options.late == nil, "destroyed component leaves Options")
 -- Redimensionamento: SetSize (mesmo caminho do grip), com grupo
 -- expandido; o grupo continua expandido depois do resize.
-local rszWin = r5:CreateWindow({ Title = "Rsz", Animations = false })
+local rszWin = r5:CreateWindow({ Title = "Rsz", Animations = false, Visible=true })
 local rszPanel = rszWin.Instance
 assert(rszPanel.Size.X.Offset == 580 and rszPanel.Size.Y.Offset == 460, "window starts at the default size")
 rszWin:SetSize(UDim2.fromOffset(400, 300))
@@ -1756,7 +1787,7 @@ assert(rszScale.Scale == 1, "large viewport restores full scale")
 rszWin:Destroy()
 -- Mouse e toque: a title bar arrasta com toque; o grip com toque
 -- também respeita o hold (igual ao mouse da rodada 4).
-local touchWin = r5:CreateWindow({ Title = "Touch", AllowOffscreen = "partial", Animations = false })
+local touchWin = r5:CreateWindow({ Title = "Touch", AllowOffscreen = "partial", Animations = false, Visible=true })
 local touchPanel = touchWin.Instance
 local touchBar = touchPanel:FindFirstChild("TitleBar")
 local touchActions = touchBar:FindFirstChild("HeaderActions")
@@ -1780,12 +1811,12 @@ touchWin:Destroy()
 -- Fechar durante animações: destruir no meio da entrada e reiniciar
 -- no meio da entrada terminam destruindo a janela.
 deferTweens = true
-local dying = r5:CreateWindow({ Title = "Dying", Animations = true })
+local dying = r5:CreateWindow({ Title = "Dying", Animations = true, Visible=true })
 local dyingPanel = dying.Instance
 dying:Destroy()
 finishTweens()
 assert(dying._destroyed and not dyingPanel.Parent, "destroy during the entrance fade still destroys")
-local restarting = r5:CreateWindow({ Title = "Restarting", Animations = true })
+local restarting = r5:CreateWindow({ Title = "Restarting", Animations = true, Visible=true })
 restarting:Restart()
 finishTweens()
 assert(restarting._destroyed, "restart during the entrance fade destroys the old window")

@@ -9,7 +9,7 @@ janela:AddToggle("Som", print)
 janela:AddSlider("Volume", { Min = 0, Max = 100, EnabledWhen = "Som" })
 ```
 
-O primeiro controle cria a aba Geral. A janela abre com fade assim que a montagem termina. Para separar os controles por assunto, use `janela:AddTab("Preferências")` e adicione os controles na aba.
+O primeiro controle cria a aba Geral. O launcher aparece assim que a montagem termina; o menu começa recolhido e abre ao clicar nele. Para separar os controles por assunto, use `janela:AddTab("Preferências")` e adicione os controles na aba.
 
 [Exemplo completo](examples/test-all.luau) · [Exemplo básico](examples/basic.luau)
 

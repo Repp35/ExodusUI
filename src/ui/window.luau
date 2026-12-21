@@ -109,6 +109,7 @@ function WindowModule.create(lib, config)
   -- animacao de entrada. Nascer visivel pulava a entrada, porque o Show
   -- so aplicava o estado inicial se o painel estivesse escondido.
   panel.Visible = false
+  panel.Interactable = false
   -- Camada do painel (6.11): acima das minis independentes.
   panel.Active = true
   panel.ClipsDescendants = true
@@ -330,7 +331,7 @@ function WindowModule.create(lib, config)
   window._footerLimit = footerLimit
   window.Minis = {}
   window._destroyed = false
-  window._minimized = false
+  window._minimized = config.Visible ~= true
 
   -- Desmontagem imediata (sem animacao). O Destroy() publico passa pela
   -- saida animada quando a janela esta visivel.
@@ -1011,7 +1012,9 @@ function WindowModule.create(lib, config)
   function window:Mount()
     if not window._mountPending or window._closing or window._destroyed then return end
     if config.Autoload then lib:LoadAutoloadConfig() end
-    if config.Visible ~= false then window:Show() else window:Hide() end
+    -- O painel é recolhido por padrão. Hide apresenta o launcher e as
+    -- minis solicitadas sem alterar as opções ou os estados do script.
+    if config.Visible == true then window:Show() else window:Hide() end
   end
 
   local launcherStart, launcherPosition, launcherDragged
