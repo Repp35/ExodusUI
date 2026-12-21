@@ -769,7 +769,6 @@ function Elements.addDropdown(ctx, parent, id, config)
           handle:SetValue(selected)
         else
           handle:SetValue(option)
-          expand(false)
         end
       end)
     end
