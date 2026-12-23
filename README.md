@@ -10,9 +10,6 @@ UI lib em Luau para executores, com componentes reutilizáveis, temas personaliz
 
 ```luau
 local UI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"))()
-local janela = UI:CreateWindow("Áudio")
-janela:AddToggle("Som", print)
-janela:AddSlider("Volume", { Min = 0, Max = 100, EnabledWhen = "Som" })
 ```
 
 ## Documentação
