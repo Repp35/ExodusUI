@@ -190,7 +190,9 @@ function methods:GetChildren() return table.clone(self._children) end
 -- methods / get descendants
 local watchedRoot, scans
 function methods:GetDescendants()
-  if self == watchedRoot then scans += 1 end
+  if self == watchedRoot then
+    scans += 1
+  end
   local out = {}
   for _, child in ipairs(self._children) do
     table.insert(out, child)

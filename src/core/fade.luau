@@ -33,7 +33,6 @@ local function attach(layer, node, key)
     channel = { node = node, key = key, base = value, last = value, primary = layer }
     properties[key] = channel
   else
-    -- Only overlapping fades need a set of additional layers.
     if channel.primary == layer then return end
     local extra = channel.extra or {}
     if extra[layer] then return end
