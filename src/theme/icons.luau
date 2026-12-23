@@ -36,7 +36,7 @@ local function loadPng(source, file)
 end
 
 function Icons.resolveLogo()
-  return loadPng("ghost-logo.png", "ui_logo_ghost_1.png")
+  return loadPng("ghost-logo.png", "ui_logo_ghost_2.png")
 end
 
 function Icons.resolveBuiltin(file)
