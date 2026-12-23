@@ -1,18 +1,26 @@
 <div align="center">
   <img src="assets/ghost-logo.png" width="100" alt="Exodus">
   <h1>Exodus UI</h1>
-  <p>Biblioteca de interfaces · Ghost Inc.</p>
+  <p>UI Library · Ghost Inc.</p>
 </div>
 
-Biblioteca de interfaces em Luau, com suporte a teclado, mouse, controle e toque. Inclui componentes personalizáveis, temas, animações e perfis de configuração.
+UI lib em Luau com componentes reutilizáveis, temas personalizáveis e animações. Suporta mouse, teclado, toque e gamepad.
+
+## Instalação
+
+No Roblox Studio, copie o conteúdo de [`dist/main.luau`](dist/main.luau) para um ModuleScript chamado `ExodusUI` em `ReplicatedStorage`.
+
+Em um LocalScript:
+
+```luau
+local ExodusUI = require(game:GetService("ReplicatedStorage"):WaitForChild("ExodusUI"))
+
+local window = ExodusUI:CreateWindow("Exodus")
+window:AddToggle("Exemplo", print)
+```
 
 ## Documentação
 
-- [API](docs/api.md)
-- [Exemplos](docs/examples.md)
-- [Catálogo de ícones](docs/assets.md)
-- [Desenvolvimento](docs/development.md)
+[API](docs/api.md) · [Exemplos](docs/examples.md) · [Ícones](docs/assets.md) · [Desenvolvimento](docs/development.md)
 
-[Exemplo básico](examples/basic.luau) · [Demonstração completa](examples/test-all.luau) · [Showcase](examples/showcase.luau)
-
-[Licença MIT](LICENSE) · [Licença dos ícones Lucide](assets/catalog/LICENSE-Lucide.txt)
+[Licença MIT](LICENSE) · [Licença Lucide](assets/catalog/LICENSE-Lucide.txt)
