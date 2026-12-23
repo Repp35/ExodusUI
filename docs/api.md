@@ -1,8 +1,8 @@
-# ExodusUi — API 1.4
+# Exodus UI — API
 
 `ExodusUi` é a instância retornada por `init.luau` ou `dist/main.luau`. Use IDs únicos para os controles com estado, inclusive em janelas diferentes.
 
-## Library (`ExodusUi`)
+## Biblioteca (`ExodusUi`)
 
 ```lua
 ExodusUi.Version                  -- "1.5.1"
@@ -353,7 +353,10 @@ Mini:AddSettings(container, prefix)
 
 A mini começa oculta e o controle é ON/OFF por padrão. Use o toggle de visibilidade, `Show()`, `Toggle()` ou um toggle ligado por `VisibleWhen`. Arraste o botão compacto ou o cabeçalho do painel com mouse ou toque. `Bind` sincroniza o valor com uma opção existente. `States` percorre os estados declarados. Com `Action = true`, o botão chama `Callback` e pode avisar o script ao pressionar e soltar através de `OnPress` e `OnRelease`.
 
-Forma totalmente configurável: `Shape` escolhe o formato (`"pill"` é só uma das opções — retângulo bem arredondado), `Width`/`Height` mudam altura e largura, `CornerRadius` muda o quão arredondado é o canto (em px; sem ele, a forma decide: `"circle"` e `"pill"` são redondos, `"square"` usa 12px, `"panel"` usa o raio do painel). `SetCornerRadius(nil)` volta a deixar a forma decidir. `Invisible = true` some com a mini visualmente (fundo, texto, ícone e contorno) mas a hitbox continua — dá pra clicar e arrastar. `Locked = true` trava a mini no lugar: dá pra usar normalmente, só não dá pra mover enquanto o lock está ativo.
+- `Shape` define o formato: `circle`, `pill`, `square` ou `panel`.
+- `Width` e `Height` definem as dimensões; `CornerRadius` define o raio dos cantos em pixels. Sem valor explícito, o raio segue o formato: `circle` e `pill` arredondados, `square` com 12 px e `panel` com o raio do painel. `SetCornerRadius(nil)` restaura esse padrão.
+- `Invisible = true` oculta a mini, mas mantém a área interativa.
+- `Locked = true` impede o arraste sem desativar os controles.
 
 Por padrão, `Config = true` cria um toggle na seção Minis da primeira aba, inclusive para minis de ação. Passe um container em `Config` para escolher o local, ou `Config = false` para não criar o toggle automaticamente. Os ajustes ficam em `mini.ConfigChildren`; `ConfigSettings = false` desativa os filhos padrão. Use `AlwaysVisible = true` para deixá-los expostos e `BuildSettings = function(children, mini) ... end` para acrescentar opções. `mini:AddSettings(section)` continua disponível para inserir apenas os ajustes.
 

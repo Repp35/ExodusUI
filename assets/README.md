@@ -1,3 +1,5 @@
-# Imagens da ExodusUi
+# Assets
 
-O arquivo `ghost-logo.png` é o logo padrão da janela e do launcher. A pasta [catalog](catalog/) contém os PNGs dos ícones. A biblioteca carrega apenas as imagens usadas. Consulte os nomes em [Assets e catálogo](../docs/assets.md).
+`ghost-logo.png` é a logo padrão da janela e do launcher. A pasta [catalog](catalog/) reúne os ícones.
+
+[Referência de assets](../docs/assets.md).

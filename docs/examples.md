@@ -1,8 +1,6 @@
-# ExodusUi — Exemplos
+# Exodus UI — Exemplos
 
-Exemplo completo em [`examples/basic.luau`](../examples/basic.luau). Demonstração de componentes em [`examples/showcase.luau`](../examples/showcase.luau).
-
-[Demonstração completa](../examples/test-all.luau) para executor.
+[Exemplo básico](../examples/basic.luau) · [Showcase](../examples/showcase.luau) · [Demonstração completa](../examples/test-all.luau)
 
 ## Window, Tabs e elementos
 

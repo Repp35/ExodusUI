@@ -1,4 +1,4 @@
-# Desenvolvimento
+# Exodus UI — Desenvolvimento
 
 | Caminho | Responsabilidade |
 | --- | --- |
@@ -26,16 +26,16 @@ python3 tools/build-dist.py
 LUAU=/caminho/para/luau python3 tools/test.py
 ```
 
-Os testes executam o pacote minificado com um modelo de eventos do Roblox. Os testes simulam a entrada quadro a quadro, medem as bordas em listas verticais e invertem uma expansão em andamento. Também verificam o catálogo, o exemplo completo e a correspondência do pacote com o código-fonte.
+Os testes executam o pacote minificado com um modelo de eventos do Roblox. A suíte simula a entrada quadro a quadro, medem as bordas em listas verticais e invertem uma expansão em andamento. Também verificam o catálogo, o exemplo completo e a correspondência do pacote com o código-fonte.
 
-## Validação no executor
+## Validação visual
 
 1. Abra `examples/test-all.luau`. Confira a entrada desde o primeiro quadro, o contorno das estrelas e a margem do último filho antes e depois de recolher a lista.
 2. Abra `examples/showcase.luau` com cache vazio e depois com cache preenchido. Confira se os ícones mantêm tamanho e cor.
 3. Alterne entre Exodus, Dark e Light. Confira rótulos, seleção, campos, diálogos e minis.
 4. Arraste a janela até cada borda, solte e gire o aparelho. Confira se a barra de título e a mini continuam acessíveis.
 5. Procure “saída” com o cartão de áudio fechado. Selecione o resultado e confira a expansão e a rolagem.
-5. Feche o seletor de cor dentro de um diálogo e destrua a janela durante a abertura. Confira se há contornos soltos.
-6. Salve um perfil, marque o carregamento automático e execute novamente. Teste as teclas com um campo em foco e com um controle conectado.
+6. Feche o seletor de cor dentro de um diálogo e destrua a janela durante a abertura. Confira se há contornos soltos.
+7. Salve um perfil, marque o carregamento automático e execute novamente. Teste as teclas com um campo em foco e com um controle conectado.
 
 O modelo local não mede FPS, contraste, tempo de rede ou renderização de vídeo e objetos 3D.

@@ -1,6 +1,6 @@
-# Assets e catálogo
+# Exodus UI — Assets
 
-A ExodusUi usa PNGs para os ícones. Filhos, grupos e menus compartilham o PNG da seta, que gira ao abrir e fechar. Se a imagem estiver indisponível, o controle fica sem ícone.
+A Exodus UI usa PNGs para os ícones. Filhos, grupos e menus compartilham o PNG da seta, que gira ao abrir e fechar. Se a imagem estiver indisponível, o controle fica sem ícone.
 
 ## Assets padrão
 
@@ -55,9 +55,7 @@ Tab:AddSection("Principal")
 Section:AddButton({ Title = "Início", Icon = "exodus.catalog.home" })
 ```
 
-`Recolorable = true` só para os ícones brancos (quase todos — veja a
-coluna na tabela). Os coloridos (`correct`, `wrong`) usam `false`.
-Registrar o mesmo ID de novo só troca a imagem; não duplica nada.
+`Recolorable` indica se o tema pode alterar a cor do ícone. Os ícones coloridos preservam as cores originais. Registrar um ID existente substitui sua imagem.
 
 ### navegacao (10)
 
