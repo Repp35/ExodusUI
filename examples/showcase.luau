@@ -1,7 +1,10 @@
 --!strict
+--!optimize 2
 -- [[ showcase ]]
 
 local UI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"))()
+
+-- label helper
 UI:RegisterComponent("Caption", function(api)
   local label = Instance.new("TextLabel")
   label.BackgroundTransparency = 1
@@ -12,6 +15,8 @@ UI:RegisterComponent("Caption", function(api)
     label.TextColor3 = theme.Accent
   end
 end)
+
+-- showcase window
 local window = UI:CreateWindow({
   Title = "Exodus",
   SubTitle = "Painel de áudio",
@@ -20,6 +25,8 @@ local window = UI:CreateWindow({
   Build = function(win)
     local tab = win:AddTab({ Title = "Som", Icon = "exodus.catalog.sound" })
     local section = tab:AddSection("Reprodução")
+
+    -- audio controls
     local enabled = section:AddToggle("Audio", { Title = "Ativar áudio", Default = true })
     local settings = enabled:AddChildren()
     settings:AddDropdown("Output", {
@@ -27,6 +34,8 @@ local window = UI:CreateWindow({
       Values = { "Fones", "Monitor", "Caixas" },
       Searchable = true,
     })
+
+    -- history chart
     local chart = section:AddChart("History", {
       Title = "Histórico do volume",
       Height = 68,
@@ -43,6 +52,8 @@ local window = UI:CreateWindow({
       Suffix = "%",
       Callback = function(value) chart:Push(value) end,
     })
+
+    -- paired controls
     local pair = section:AddPair()
     pair.Left:AddCheckbox("Mono", { Title = "Mono" })
     pair.Right:AddStepper("Balance", { Title = "Balanço", Min = -10, Max = 10 })

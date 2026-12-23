@@ -3,6 +3,8 @@
 -- [[ spec ]]
 
 local Spec = {}
+
+-- panel dimensions
 Spec.PANEL_W = 580
 Spec.PANEL_H = 460
 Spec.TAB_WIDTH = 160
@@ -16,6 +18,8 @@ Spec.SLIDER_H = 60
 Spec.NAV_BUTTON_H = 36
 Spec.SECTION_TEXT_SIZE = 11
 Spec.TITLE_TEXT_SIZE = 16
+
+-- typography and spacing
 Spec.TEXT = { body = 12, caption = 10, control = 13, title = 16, small = 11, button = 14, large = 15, glyph = 20, mark = 16, pageTitle = 17 }
 Spec.SCROLLBAR = 3
 Spec.INSET = Spec.GAP
@@ -29,6 +33,8 @@ Spec.ICON_SM = 16
 Spec.ICON_LG = 24
 Spec.CHEVRON_GAP = 4
 Spec.EXPAND_GAP = 2
+
+-- motion and appearance
 Spec.PRESS_SCALE = 0.96
 Spec.FEEDBACK_PRESS_SCALE = 0.97
 Spec.ENTER_SCALE = 0.96
@@ -48,6 +54,8 @@ Spec.CHEVRON_SIZE = 16
 Spec.CHEVRON_ROTATION_OPEN = 180
 Spec.EXPAND_HITBOX = 40
 Spec.CHILD_INDENT = Spec.INSET + Spec.CARD_GAP
+
+-- layer order
 Spec.LAYER = {
   EdgeMove = 0,
   Rail = 1,
@@ -60,6 +68,8 @@ Spec.LAYER = {
   ResizeGrip = 30,
   DialogHolder = 20,
 }
+
+-- window resizing
 Spec.WINDOW_MIN_W = 320
 Spec.WINDOW_MIN_H = 280
 Spec.RESIZE_GRIP = 16
@@ -76,11 +86,15 @@ Spec.LAYER.LockBadge = 4
 Spec.LAYER.ExpandArrow = 5
 Spec.DRAG_START_SQ = 36
 Spec.WINDOW_EDGE_MARGIN = 24
+
+-- mobile layout
 Spec.MOBILE_CONTENT_SCALE = 1.2
 Spec.MOBILE_EDGE_RESIZE = 12
 Spec.MOBILE_EDGE_CORNER = 20
 Spec.MOBILE_RESIZE_GRIP = 24
 Spec.PAGE_SLIDE = 8
+
+-- page and title bar
 Spec.PAGE_HEADING_PAD = 4
 Spec.PAGE_HEADING_GAP = 2
 Spec.TITLEBAR_INSET = 6
@@ -93,6 +107,8 @@ Spec.TITLEBAR_TITLE_H = 14
 Spec.TITLEBAR_SUB_H = 16
 Spec.TITLEBAR_TITLE_RIGHT = 176
 Spec.RAIL_INSET = 5
+
+-- launcher
 Spec.LAUNCHER_MARGIN = 16
 Spec.LAUNCHER_SIZE = 48
 Spec.LAUNCHER_PILL_W = 72
@@ -102,6 +118,8 @@ Spec.LAUNCHER_OPEN_SCALE = 0.9
 Spec.LAUNCHER_PRESS_SCALE = 0.9
 Spec.TAB_WIDTH_MIN = 80
 Spec.TAB_WIDTH_MAX = 320
+
+-- header and footer actions
 Spec.HEADER_ACTIONS_MAX = 5
 Spec.HEADER_ACTION = 30
 Spec.HEADER_ACTIONS_GAP = 7
@@ -117,10 +135,14 @@ Spec.OVERFLOW_MENU_W = 180
 Spec.OVERFLOW_MENU_GAP = 4
 Spec.OVERFLOW_ITEM_PAD = 10
 Spec.OVERFLOW_MENU_PAD = 6
+
+-- navigation and sections
 Spec.NAV_ICON_X = 10
 Spec.NAV_LABEL_RIGHT = 8
 Spec.SECTION_HEADING_H = 16
 Spec.ROW_CARD_INSET = Spec.CARD_GAP / 2
+
+-- control dimensions
 Spec.TOGGLE_TRACK_W = 44
 Spec.TOGGLE_TRACK_H = 22
 Spec.TOGGLE_THUMB = 16
@@ -157,6 +179,8 @@ Spec.IMAGE_DEFAULT_SIZE = 120
 Spec.SPACER_MAX_H = 400
 Spec.STEPPER_GAP = 8
 Spec.STEPPER_BOX_W = 54
+
+-- mini dimensions
 Spec.MINI_MIN = 28
 Spec.MINI_MAX = 256
 Spec.MINI_SIZE = 48
@@ -177,6 +201,8 @@ Spec.MINI_TEXT_MIN = 9
 Spec.MINI_EDGE_MARGIN = 16
 Spec.MINI_DRAG_VISIBLE = 16
 Spec.MINI_CORNER_MAX = 48
+
+-- notifications
 Spec.NOTIFY_MARGIN = 16
 Spec.NOTIFY_W = 320
 Spec.NOTIFY_GAP = 8
@@ -189,6 +215,8 @@ Spec.NOTIFY_DISMISS_X = 32
 Spec.NOTIFY_DISMISS_Y = 3
 Spec.NOTIFY_LINE_BOTTOM = 5
 Spec.NOTIFY_LINE_H = 2
+
+-- dialogs
 Spec.DIALOG_MIN_W = 280
 Spec.DIALOG_MAX_W = 800
 Spec.DIALOG_DEFAULT_W = 360
@@ -216,6 +244,8 @@ Spec.DIALOG_BUTTON_W = 110
 Spec.DIALOG_BUTTON_H = 32
 Spec.DIALOG_BUTTON_ICON_X = 10
 Spec.DIALOG_FIT_MARGIN = 20
+
+-- color picker
 Spec.PICKER_PAD = 18
 Spec.PICKER_SV_Y = 46
 Spec.PICKER_SV_SIZE = 160
@@ -231,6 +261,8 @@ Spec.PICKER_ALPHA_Y = 294
 Spec.PICKER_SLIDER_W = 324
 Spec.PICKER_DIALOG_H = 372
 Spec.PICKER_CURSOR = 10
+
+-- native controls
 Spec.NATIVE_BUTTON_H = 32
 Spec.NATIVE_STATE_X = 10
 Spec.NATIVE_STATE_W = 40

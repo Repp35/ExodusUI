@@ -1,4 +1,5 @@
 --!strict
+--!optimize 2
 -- [[ professional ]]
 
 -- integration
@@ -207,7 +208,7 @@ end
 integration()
 print("Layout, search, profiles, components, input and transition checks passed")
 
--- vertical layout
+-- layout measurements
 local function verticalLayout(root, factor)
   local boxes = {}
   local function place(node, y)

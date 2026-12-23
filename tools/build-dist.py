@@ -216,6 +216,7 @@ def build() -> tuple[str, int, int]:
     bundle = "\n".join(chunks) + "\n" + init_body + f"\nreturn ExodusUi\n"
     minified = minify_luau(bundle)
     header = (
+        "--!optimize 2\n"
         f"-- ExodusUi v{VERSION} (generated; do not edit by hand)\n"
         "-- Gerado por tools/build-dist.py a partir de src/ + init.luau.\n"
     )

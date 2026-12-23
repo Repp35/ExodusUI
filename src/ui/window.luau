@@ -44,6 +44,8 @@ function WindowModule.create(lib, config)
     warn("[ExodusUi] CreateWindow: OnRestart precisa ser uma função.")
     config.OnRestart = nil
   end
+
+  -- window defaults
   local theme = Theme.current
   if type(config.Theme) == "string" and config.Theme ~= "" and lib.SetTheme then
     pcall(lib.SetTheme, lib, config.Theme)
@@ -72,6 +74,8 @@ function WindowModule.create(lib, config)
     warn("[ExodusUi] CreateWindow: MinimizeKey precisa ser um Enum.KeyCode.")
     minimizeKey = Enum.KeyCode.LeftControl
   end
+
+  -- screen gui
   local gui = Instance.new("ScreenGui")
   gui.Name = "ExodusUi"
   gui.ResetOnSpawn = false
@@ -93,6 +97,8 @@ function WindowModule.create(lib, config)
     Spec.refreshTextColor(object)
     Motion.feedback(object, motion, theme)
   end)
+
+  -- window panel
   local panel = Instance.new("Frame")
   panel.Name = "Panel"
   panel.BackgroundColor3 = theme.Panel
@@ -111,7 +117,7 @@ function WindowModule.create(lib, config)
   Motion.outline(panel, true)
   if config.Acrylic ~= false then Theme.blur(panel, lifetime) end
 
-  -- Title bar
+  -- title bar
   local titleBar = Instance.new("Frame")
   titleBar.Active = true
   titleBar.Name = "TitleBar"
@@ -160,6 +166,8 @@ function WindowModule.create(lib, config)
     subtitleLabel.Size = UDim2.new(1, -Spec.TITLEBAR_TITLE_RIGHT, 0, Spec.TITLEBAR_SUB_H)
     subtitleLabel.Parent = titleBar
   end
+
+  -- navigation rail and pages
   local nav = Instance.new("ScrollingFrame")
   nav.Name = "Nav"
   nav.BackgroundTransparency = 1
@@ -189,6 +197,8 @@ function WindowModule.create(lib, config)
   pages.Position = UDim2.fromOffset(tabWidth, contentTop)
   pages.Size = UDim2.new(1, -tabWidth, 1, -contentTop - Spec.FOOTER_H)
   pages.Parent = panel
+
+  -- footer layout
   local footer = Instance.new("ScrollingFrame")
   footer.Name = "Footer"
   footer.BackgroundTransparency = 1
@@ -221,6 +231,8 @@ function WindowModule.create(lib, config)
   end
   lifetime:connect(footerLayout:GetPropertyChangedSignal("AbsoluteContentSize"), updateFooterScroll)
   lifetime:connect(footer:GetPropertyChangedSignal("AbsoluteSize"), updateFooterScroll)
+
+  -- window launcher
   local launcherShape = config.LauncherShape
   if launcherShape ~= "square" and launcherShape ~= "pill" and launcherShape ~= "circle" then launcherShape = "square" end
   local launcherW = launcherShape == "pill" and Spec.LAUNCHER_PILL_W or Spec.LAUNCHER_SIZE
@@ -287,6 +299,8 @@ function WindowModule.create(lib, config)
     if input.KeyCode == Enum.KeyCode.ButtonA then launcherRelease() end
   end)
   Pointer.activate(lifetime, reopen, function() launcherRelease() end)
+
+  -- window state and lifecycle
   local window = {}
   window.Title = config.Title
   window.Folder = folder
@@ -330,6 +344,8 @@ function WindowModule.create(lib, config)
   window._destroyNow = destroyNow
   function window:Destroy() window:Close() end
   lifetime:connect(gui.Destroying, function() destroyNow(true) end)
+
+  -- component context
   local ctx = {
     lib = lib,
     window = window,
@@ -375,6 +391,8 @@ function WindowModule.create(lib, config)
       if not window._closing and not window._minimized and not Overlay.busy() and button.Interactable ~= false and button.Visible then callback() end
     end)
   end
+
+  -- theme updates
   local function applyTheme(previous)
     cancelBarAction()
     local changes = {}
@@ -485,6 +503,8 @@ function WindowModule.create(lib, config)
   actionsPadding.PaddingLeft = UDim.new(0, Spec.HEADER_ACTIONS_PAD)
   actionsPadding.PaddingRight = UDim.new(0, Spec.HEADER_ACTIONS_PAD)
   actionsPadding.Parent = actionsBar
+
+  -- header actions
   local function headerAction(name, image, order, callback)
     local action = Instance.new("TextButton")
     action.Name = name
@@ -520,6 +540,8 @@ function WindowModule.create(lib, config)
   local minimize = headerAction("Minimize", "exodus.minimize", 3, function() window:Hide() end)
   headerAction("Close", "exodus.close", 4, askClose)
   if config.Search ~= false then headerAction("Search", "exodus.catalog.search", 0, function() window:OpenSearch() end) end
+
+  -- window shortcuts
   local shortcuts = {}
   for index, key in ipairs({ "Config", "Info" }) do
     local shortcut = headerAction(key, key == "Config" and "exodus.adjust" or "exodus.information", 3 - index, function()
@@ -562,7 +584,7 @@ function WindowModule.create(lib, config)
     divider.BackgroundColor3 = theme.Divider
   end
 
-  -- FooterButtons -------------------------------------------------------
+  -- footer buttons
   local function makeFooterButton(buttonConfig)
     buttonConfig = buttonConfig or {}
     local id = buttonConfig.Id or buttonConfig.Title or "button"
@@ -682,6 +704,8 @@ function WindowModule.create(lib, config)
   window._overflowButton = overflowButton
   stroke(overflowButton)
   local overflowMenu
+
+  -- footer overflow menu
   local function closeOverflowMenu()
     if not overflowMenu then return end
     local menu = overflowMenu
@@ -756,6 +780,8 @@ function WindowModule.create(lib, config)
   local mobileFactor = inputService.TouchEnabled and not inputService.KeyboardEnabled and not inputService.MouseEnabled and Spec.MOBILE_CONTENT_SCALE or 1
   local manualSize = nil
   local logicalWidth, logicalHeight
+
+  -- window sizing and positioning
   local function fit()
     if window._closing then return end
     local viewport = gui.AbsoluteSize
@@ -830,6 +856,8 @@ function WindowModule.create(lib, config)
     fit()
     clampPanelPosition(true)
   end)
+
+  -- presentation transitions
   local function presentLauncher(open, startup)
     local duration = startup and Motion.Duration.FloatingIntro or (open and launcher.Visible and Motion.Duration.LauncherOpen or Motion.Duration.MiniReveal)
     Motion.reveal(motion, launcher, true, nil, Motion.Curve.Enter, duration, open and 0.5 or 1, open and Spec.LAUNCHER_OPEN_SCALE or 1, startup)
@@ -867,6 +895,8 @@ function WindowModule.create(lib, config)
       end,
     })
   end
+
+  -- show hide and close
   function window:Show()
     cancelBarAction()
     showPanel()
@@ -924,6 +954,8 @@ function WindowModule.create(lib, config)
     window:Close()
   end
   window._mountPending = true
+
+  -- mount and input bindings
   function window:Mount()
     if not window._mountPending or window._closing or window._destroyed then return end
     if config.Autoload then lib:LoadAutoloadConfig() end
@@ -1088,7 +1120,7 @@ function WindowModule.create(lib, config)
     window:BindAction("Exodus.Minimize", minimizeKey, function() window:Toggle() end)
   end
 
-  -- API da Window -------------------------------------------------------
+  -- mini defaults and configuration
   local miniDefaults = table.clone(lib._miniDefaults)
   for key, value in pairs(config.MiniDefaults or {}) do
     miniDefaults[key] = value
@@ -1135,6 +1167,8 @@ function WindowModule.create(lib, config)
     if not quickTab or not quickTab.Instance.Parent then quickTab = window:AddTab("Geral") end
     return quickTab
   end)
+
+  -- tab creation and selection
   function window:AddTab(tabConfig)
     if type(tabConfig) == "string" then tabConfig = { Title = tabConfig } end
     if type(tabConfig) ~= "table" then tabConfig = {} end
@@ -1218,6 +1252,8 @@ function WindowModule.create(lib, config)
     local number = tonumber(n)
     if number and number > 0 then window._navLimit = math.max(1, math.floor(number)) end
   end
+
+  -- footer actions api
   function window:AddFooterButton(buttonConfig)
     if type(buttonConfig) ~= "table" then buttonConfig = {} end
     if buttonConfig.Id and window._footerButtonsById[buttonConfig.Id] then
@@ -1252,6 +1288,8 @@ function WindowModule.create(lib, config)
     local footerButton = window._footerButtonsById[id]
     if footerButton then footerButton:Destroy() end
   end
+
+  -- window appearance api
   function window:SetTitle(text)
     text = text or ""
     window.Title = text
@@ -1310,6 +1348,8 @@ function WindowModule.create(lib, config)
     if subtitleLabel then Spec.applyFont(subtitleLabel, font, "body") end
     applyTheme()
   end
+
+  -- mini creation
   function window:AddMini(id, miniConfig)
     if type(id) ~= "string" or id == "" then
       warn("[ExodusUi] AddMini precisa de um Id (string).")
@@ -1351,7 +1391,7 @@ function WindowModule.create(lib, config)
   end
   function window:GetTabs() return table.clone(window._tabs) end
 
-  -- SetInfoVersion/SetInfoAbout/SetInfoName atualizam o conteúdo em
+  -- information tab
   function window:AddInfoTab(infoConfig)
     if type(infoConfig) ~= "table" then infoConfig = {} end
     local tab = window:AddTab({
@@ -1381,6 +1421,8 @@ function WindowModule.create(lib, config)
     if type(infoConfig.Extra) == "function" then pcall(infoConfig.Extra, tab) end
     return tab
   end
+
+  -- configuration tab
   function window:AddConfigTab(cfg)
     if type(cfg) ~= "table" then cfg = {} end
     local fileName = type(cfg.FileName) == "string" and cfg.FileName ~= "" and cfg.FileName or "default"
@@ -1484,6 +1526,8 @@ function WindowModule.create(lib, config)
     if type(cfg.Extra) == "function" then pcall(cfg.Extra, tab) end
     return tab
   end
+
+  -- dialog api
   function window:Dialog(dialogConfig)
     if type(dialogConfig) ~= "table" then dialogConfig = {} end
     dialogConfig = table.clone(dialogConfig)
@@ -1515,6 +1559,8 @@ function WindowModule.create(lib, config)
   applyTheme()
   window:_headers()
   local building, due = 0, false
+
+  -- automatic mounting
   local function autoMount()
     if building > 0 then
       due = true

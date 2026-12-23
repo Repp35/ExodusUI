@@ -1,7 +1,10 @@
 --!strict
+--!optimize 2
 -- [[ runtime ]]
 
 local builtinTypeof = typeof
+
+-- runtime type and signal mocks
 function typeof(value)
   if type(value) == "table" and value._type then return value._type end
   return builtinTypeof(value)
@@ -48,6 +51,8 @@ Enum = setmetatable({}, {
   end,
 })
 Color3 = {}
+
+-- color and geometry mocks
 function Color3.new(r, g, b)
   return {
     _type = "Color3",
@@ -110,7 +115,7 @@ local signals = {
 }
 Instance = {}
 
--- instance / new
+-- instance mock
 function Instance.new(class)
   if class == "UIBlur" then error("Unsupported") end
   local object = {
@@ -287,6 +292,8 @@ end
 local root = Instance.new("Folder")
 local input =
   { InputBegan = signal(), InputEnded = signal(), InputChanged = signal(), WindowFocusReleased = signal(), GetFocusedTextBox = function() return nil end }
+
+-- pointer input helpers
 local function beginPointer(area, event)
   input.InputBegan:Fire(event, false)
   area.InputBegan:Fire(event)
@@ -336,6 +343,8 @@ local services = {
 game = { GetService = function(_, name) return services[name] end }
 shared = {}
 local saved
+
+-- client state mocks
 local function getgenvMock() return shared end
 getgenv = getgenvMock
 shared.writefile = function(_, data) saved = data end
@@ -348,6 +357,8 @@ services.HttpService = {
   JSONDecode = function() return services.snapshot end,
 }
 local loadLibrary = BUNDLE_FACTORY
+
+-- example harness
 local function demo(ExodusUi)
 
   -- TEST_ALL_BODY
@@ -541,6 +552,8 @@ assert(#root:GetChildren() == 0, "library destroys all guis")
 assert(input.InputBegan:Count() == 0 and input.InputChanged:Count() == 0 and input.InputEnded:Count() == 0, "all global input listeners released")
 local old = loadLibrary()
 local oldWindow = old:CreateWindow({ Title = "Old" })
+
+-- reload and asset fixtures
 local replacement = loadLibrary()
 assert(old._destroyed and oldWindow._destroyed, "reload destroys previous instance")
 replacement:Destroy()

@@ -6,6 +6,8 @@ local Theme = require(script.Parent.theme)
 local Icons = require(script.Parent.icons)
 local Assets = {}
 local instances = setmetatable({}, { __mode = "k" })
+
+-- asset subscribers
 local function refresh(name, image)
   for label, key in pairs(instances) do
     if key == name and label.Parent then
@@ -14,6 +16,8 @@ local function refresh(name, image)
     end
   end
 end
+
+-- built-in assets
 local registry = {
   ["exodus.logo"] = { Image = "ghost-logo.png", Recolorable = false, Builtin = true },
   ["exodus.close"] = { Image = "x.png", Recolorable = true, Builtin = true },
@@ -34,6 +38,8 @@ local registry = {
   ["exodus.rating-fill"] = { Image = "rating-star-fill.png", Recolorable = true, Builtin = true, Local = true },
   ["exodus.resize"] = { Image = "move-diagonal-2.png", Recolorable = true, Builtin = true },
 }
+
+-- icon catalog
 local CATALOG = {
   { Id = "exodus.catalog.alert", File = "alert.png", Category = "status", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.announcement", File = "announcement.png", Category = "comunicacao", Recolorable = true, AssetId = "" },
@@ -217,6 +223,8 @@ local CATALOG = {
   { Id = "exodus.catalog.funnel", File = "funnel.png", Category = "interface", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.bookmark", File = "bookmark.png", Category = "interface", Recolorable = true, AssetId = "" },
 }
+
+-- catalog index
 local CATALOG_BY_ID = {}
 for _, entry in ipairs(CATALOG) do
   CATALOG_BY_ID[entry.Id] = entry

@@ -12,6 +12,8 @@ function Lifetime.new()
   self._destroyed = false
   return self
 end
+
+-- resource cleanup
 local function cleanup(item)
   if type(item) == "function" then
     item()
@@ -60,6 +62,8 @@ function Lifetime:connect(signal, fn)
   if not ok then return nil end
   return self:add(connection)
 end
+
+-- destruction callbacks
 function Lifetime:onDestroy(fn)
   if type(fn) == "function" then self:add(fn) end
 end

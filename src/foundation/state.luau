@@ -82,6 +82,8 @@ function State.unregister(id, handle)
   options[id] = nil
   bind(id, nil)
 end
+
+-- option access
 function State.getOptions() return options end
 function State.get(id) return options[id] end
 function State.clear() table.clear(options) end

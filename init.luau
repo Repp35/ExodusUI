@@ -40,6 +40,8 @@ local function destroyPreviousInstance()
 end
 destroyPreviousInstance()
 local ExodusUi = {}
+
+-- library state
 ExodusUi.Version = "1.5.1"
 ExodusUi.Options = State.getOptions()
 Profiles.attach(ExodusUi)
@@ -80,7 +82,7 @@ function ExodusUi:Translate(key, original)
   return strings and strings[key] or original or key
 end
 
--- exodus ui /  localize
+-- exodus ui / localize
 function ExodusUi:_localize(node, key, original)
   if not node or not key then return end
   self._translations[node] = { key, original or node.Text }
@@ -96,6 +98,8 @@ function ExodusUi:SetLocale(name)
   end
   return true
 end
+
+-- window creation
 function ExodusUi:CreateWindow(config)
   if ExodusUi._destroyed then
     warn("[ExodusUi] Esta instancia foi destruida (reload). Use a instancia retornada pelo loadstring mais recente.")
@@ -116,6 +120,8 @@ function ExodusUi:SetTheme(name)
   return applied
 end
 function ExodusUi:GetTheme() return Theme.getTheme() end
+
+-- assets
 function ExodusUi:RegisterAsset(name, image, opts) return Assets.register(name, image, opts) end
 function ExodusUi:SetAsset(name, image, opts) return Assets.set(name, image, opts) end
 function ExodusUi:PreloadAssets(names, done)
@@ -125,6 +131,8 @@ end
 function ExodusUi:GetAsset(name) return Assets.get(name) end
 function ExodusUi:GetCatalog() return Assets.catalog() end
 function ExodusUi:GetThemes() return Theme.listThemes() end
+
+-- options and defaults
 function ExodusUi:GetOption(id)
   if type(id) ~= "string" then return nil end
   return State.get(id)
@@ -142,6 +150,8 @@ function ExodusUi:Notify(config)
   end
   return Overlay.notify(ExodusUi._lifetime, config, ExodusUi._defaultFont)
 end
+
+-- configuration
 function ExodusUi:SaveConfig(name)
   if not Profiles.valid(name) then
     warn("[ExodusUi] SaveConfig precisa de um nome (string).")
@@ -164,7 +174,7 @@ function ExodusUi:SetConfigFolder(folder)
   if type(folder) == "string" and folder ~= "" then ExodusUi._configFolder = folder end
 end
 
--- exodus ui /  finish destroy
+-- exodus ui / finish destroy
 function ExodusUi._finishDestroy()
   if not ExodusUi._destroyed or #ExodusUi._windows > 0 then return end
   State.clear()

@@ -1,7 +1,10 @@
 --!strict
+--!optimize 2
 -- [[ basic ]]
 
 local ExodusUi = loadstring(game:HttpGet("https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"))()
+
+-- window setup
 local Window = ExodusUi:CreateWindow({
   Title = "Exodus",
   SubTitle = "Preferências",
@@ -9,6 +12,8 @@ local Window = ExodusUi:CreateWindow({
   Animations = true,
   AutoScale = true,
 })
+
+-- general tab
 local Main = Window:AddTab({ Title = "Geral", Icon = "exodus.home" })
 local Search = Main:AddSection("Busca")
 local Controls = Main:AddSection("Preferências")
@@ -25,6 +30,8 @@ Controls:AddDropdown("Quality", {
   Values = { "Baixa", "Média", "Alta" },
   Default = "Alta",
 })
+
+-- advanced controls
 local Advanced = Main:AddGroup({ Title = "Avançado", Collapsible = true, Collapsed = true })
 Advanced:AddKeybind("Shortcut", {
   Title = "Atalho",
@@ -32,9 +39,13 @@ Advanced:AddKeybind("Shortcut", {
   Mode = "Hold",
   Callback = function(active) print("Ativo:", active) end,
 })
+
+-- appearance tab
 local Settings = Window:AddTab({ Title = "Aparência", Icon = "exodus.settings" })
 local Appearance = Settings:AddSection("Visual")
 Appearance:AddColorpicker("Tint", { Title = "Cor", Default = Color3.fromRGB(143, 113, 247) })
+
+-- quick mini
 local mini = Window:AddMini("Quick", {
   Title = "UI",
   Callback = function() Window:Toggle() end,

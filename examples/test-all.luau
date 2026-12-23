@@ -1,4 +1,5 @@
 --!strict
+--!optimize 2
 -- [[ test all ]]
 
 -- latest ref
@@ -35,6 +36,8 @@ local function mount()
     ExodusUi = loadLibrary()
     mount()
   end
+
+  -- demo window
   local Window = ExodusUi:CreateWindow({
     Title = "Exodus",
     SubTitle = "Teste de componentes",
@@ -43,6 +46,8 @@ local function mount()
   local function log(id)
     return function(value) print("[ExodusUi]", id, "=", value) end
   end
+
+  -- test tab
   local Teste = Window:AddTab({ Title = "Teste", Description = "Controles, seleções e ações", Icon = "exodus.home" })
   local Controles
   local Busca = Teste:AddSection("Busca")
@@ -51,6 +56,8 @@ local function mount()
     Placeholder = "Digite para filtrar os componentes…",
     Callback = function(query) Controles:SetFilter(query) end,
   })
+
+  -- stateful controls
   Controles = Teste:AddSection("Controles com estado")
   local parent = Controles:AddToggle("AutoFarm", {
     Title = "Auto Farm",
@@ -138,6 +145,8 @@ local function mount()
     Default = "A",
     Callback = log("ModeLabels"),
   })
+
+  -- rating controls
   local rates = Teste:AddSection("Taxas")
   rates:AddNumber("RatePerSecond", { Title = "Por segundo", Default = 12, Min = 1, Max = 60 })
   rates:AddNumber("RateInterval", { Title = "Intervalo em ms", Default = 80, Min = 10, Max = 1000 })
@@ -169,6 +178,8 @@ local function mount()
   Controles:AddReadout("Status", { Title = "Status", Default = "Pronto" })
   Controles:AddReadout("ValorLongo", { Title = "Valor longo", Default = ("x"):rep(100) })
   Controles:AddProgressBar("Progress", { Title = "Progresso", Default = 70, Min = 0, Max = 100 })
+
+  -- paired controls
   local Pares = Teste:AddSection("Combinações (pares)")
   local pair1 = Pares:AddPair()
   pair1.Left:AddRate("PairRating", { Title = "Avaliação", Default = 4, Max = 5, Callback = log("PairRating") })
@@ -182,6 +193,8 @@ local function mount()
   local pair4 = Pares:AddPair()
   pair4.Left:AddToggle("PairSwitch", { Title = "Liga", Default = true, Callback = log("PairSwitch") })
   pair4.Right:AddRate("PairStars", { Title = "Nota", Default = 3, Max = 5, Callback = log("PairStars") })
+
+  -- text and information
   local Visual = Teste:AddSection("Texto e informação")
   Visual:AddLabel({ Text = "Isto é um Label — texto simples, sem estado." })
   Visual:AddParagraph({
@@ -268,6 +281,8 @@ local function mount()
     Description = "Dispara um Notify de exemplo.",
     Callback = function() ExodusUi:Notify({ Title = "Exodus", Content = "Isto é uma notificação.", Duration = 4 }) end,
   })
+
+  -- rows and groups
   local Linha = Teste:AddSection("Linha e grupo")
   local row = Linha:AddRow()
   row:AddToggle("RowA", { Title = "A", Default = true, Callback = log("RowA") })
@@ -275,6 +290,8 @@ local function mount()
   local grupo = Teste:AddGroup({ Title = "Avançado (clique para recolher)", Collapsible = true, Collapsed = true })
   grupo:AddSlider("Precision", { Title = "Precisão", Default = 50, Min = 0, Max = 100, Callback = log("Precision") })
   grupo:AddParagraph({ Title = "Estado", Content = "Tudo que tem Id vive em ExodusUi.Options." })
+
+  -- dynamic controls
   local Dinamico = Teste:AddSection("Dinâmico")
   local dynCount = 0
   Dinamico:AddButton({
@@ -301,6 +318,8 @@ local function mount()
     Default = true,
     Callback = function(value) ExodusUi.Options.Rating:SetVisible(value) end,
   })
+
+  -- window actions
   local Janela = Teste:AddSection("Janela")
   Janela:AddButton({
     Title = "Janela pequena",
@@ -313,7 +332,7 @@ local function mount()
     Callback = function() Window:SetSize(UDim2.fromOffset(580, 460)) end,
   })
 
-  -- Minis e ações do script
+  -- minis and script actions
   local Minis = Window:AddTab({ Title = "Minis", Description = "Variantes e configurações das minis", Icon = "exodus.home" })
   local Variantes = Minis:AddSection("Variantes")
   local extras = Minis:AddSection("Outras minis")
@@ -388,6 +407,8 @@ local function mount()
   ExodusUi.Options.AutoFarm:OnChanged(function(value) print("[ExodusUi] Options.AutoFarm:", value) end)
   ExodusUi.Options.WalkSpeed:SetValue(32)
   print("[ExodusUi] WalkSpeed agora:", ExodusUi.Options.WalkSpeed:GetValue())
+
+  -- universal settings
   local Universal = Window:AddTab({ Title = "Universal", Description = "Preferências gerais", Icon = "exodus.globe" })
   local Uni = Universal:AddSection("Universal")
   Uni:AddToggle("Fly", { Title = "Fly", Default = false, Callback = log("Fly") })
@@ -401,6 +422,8 @@ local function mount()
       ExodusUi:Notify({ Channel = "toast", Content = "Valores restaurados" })
     end,
   })
+
+  -- configuration tab
   local ConfigTab = Window:AddTab({ Title = "Config", Description = "Configurações e aparência", Icon = "exodus.settings" })
   local Cfg = ConfigTab:AddSection("Config")
   Cfg:AddColorpicker("MenuTextColor", {
@@ -439,6 +462,8 @@ local function mount()
       ExodusUi:Notify({ Channel = "toast", Content = "Tema Exodus" })
     end,
   })
+
+  -- information tab
   local Info = Window:AddTab({ Title = "Info", Icon = "exodus.information", Description = "Sobre a ExodusUi" })
   local Sobre = Info:AddSection("Sobre")
   Sobre:AddDisplay({ Title = "UI", Content = "ExodusUi" })
@@ -450,6 +475,8 @@ local function mount()
   Sobre:AddDivider()
   Sobre:AddLabel({ Text = "Minimize (botão ou LeftControl) esconde a janela e mostra o botão de reabrir." })
   Sobre:AddLabel({ Text = "A UI nunca roda duas vezes: executar o loadstring de novo destrói a instância anterior." })
+
+  -- mini variants
   local comum = Window:AddMini("MiniComum", {
     Config = Variantes,
     Title = "Comum",

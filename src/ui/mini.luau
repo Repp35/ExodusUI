@@ -22,6 +22,8 @@ function Mini.create(ctx, id, config)
   local bound = ctx.lib.Options[config.Bind]
   local choices = config.States
   if type(choices) ~= "table" or #choices == 0 then choices = nil end
+
+  -- state selection
   local function choiceIndex(value)
     if choices then
       for index, choice in ipairs(choices) do
@@ -48,6 +50,8 @@ function Mini.create(ctx, id, config)
   local locked = config.Locked == true
   local invisible = config.Invisible == true
   local color = config.Color
+
+  -- state colors
   local stateColors = {}
   local value = config.Default == true
   if choices then
@@ -119,6 +123,8 @@ function Mini.create(ctx, id, config)
     icon.Parent = button
     Assets.createIcon(icon, config.Icon)
   end
+
+  -- mini state
   local mini = { Id = id, Instance = root, Button = button, Header = header }
   local shown, held, moved = false, nil, false
   local cancelDrag
@@ -132,6 +138,8 @@ function Mini.create(ctx, id, config)
     settings[key]:SetValue(setting)
     syncing = false
   end
+
+  -- appearance updates
   local function paint()
     local selected = choices and choices[choiceIndex(value)]
     local caption = config.Title or tostring(id)
@@ -178,6 +186,8 @@ function Mini.create(ctx, id, config)
       TextTransparency = invisible and 1 or (enabled and 0 or (theme.TransparencyTable.Disabled or 0.6)),
     }, (invisible or not root.Visible) and 0 or nil)
   end
+
+  -- position and size constraints
   function mini:Fit(w, h)
     if config.AllowOffscreen == true or dragging then return end
     local viewport = ctx.gui.AbsoluteSize
@@ -213,6 +223,8 @@ function Mini.create(ctx, id, config)
     resize()
     return true
   end
+
+  -- shape and text
   function mini:SetShape(newShape)
     if type(newShape) == "string" then newShape = string.lower(newShape) end
     applyShape(newShape)
@@ -227,6 +239,8 @@ function Mini.create(ctx, id, config)
     if header then header.Text = config.Title end
     paint()
   end
+
+  -- enabled state and choices
   function mini:SetEnabled(nextEnabled)
     enabled = nextEnabled ~= false
     paint()
@@ -246,6 +260,8 @@ function Mini.create(ctx, id, config)
       paint()
     end
   end
+
+  -- colors and geometry
   function mini:SetColor(nextColor, forState)
     if nextColor ~= nil and typeof(nextColor) ~= "Color3" then return end
     if forState == nil then
@@ -308,6 +324,8 @@ function Mini.create(ctx, id, config)
     end
     appearance()
   end
+
+  -- invisibility
   function mini:SetInvisible(nextInvisible)
     local nextValue = nextInvisible == true
     if invisible ~= nextValue then
@@ -325,6 +343,8 @@ function Mini.create(ctx, id, config)
   end
   function mini:IsInvisible() return invisible end
   local miniPress, miniRelease = Motion.pressScale(motion, root, Spec.PRESS_SCALE)
+
+  -- visibility and presentation
   local function release()
     if not held then return end
     held = nil
@@ -373,6 +393,8 @@ function Mini.create(ctx, id, config)
   end
   local input = game:GetService("UserInputService")
   local dragStart, initial
+
+  -- drag interaction
   local function canInteract() return shown and not Overlay.busy() and not life._destroyed end
   cancelDrag = Controls.drag(life, header or button, function(event)
     moved = false
@@ -435,6 +457,8 @@ function Mini.create(ctx, id, config)
     end
     if type(config.Callback) == "function" then pcall(config.Callback, value) end
   end)
+
+  -- settings controls
   function mini:AddSettings(container, prefix)
     if settings then return settings end
     prefix = prefix or ("Mini." .. tostring(id))
@@ -496,6 +520,8 @@ function Mini.create(ctx, id, config)
     return settings
   end
   mini.Title = config.Title or tostring(id)
+
+  -- configuration bindings
   function mini:AttachConfig(container)
     if self.ConfigToggle then return self.ConfigToggle end
     local toggle = container:AddToggle("Mini." .. id .. ".Visible", {

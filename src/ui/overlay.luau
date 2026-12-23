@@ -176,6 +176,8 @@ function Overlay.notify(lifetime, config, font)
   local motion = Motion.new(lifetime, config.Animations)
   card.Visible = false
   Motion.reveal(motion, card, true)
+
+  -- notification dismissal
   local function close()
     if destroyed then return end
     destroyed = true
@@ -214,6 +216,8 @@ function Overlay.notify(lifetime, config, font)
     local ok = pcall(function() lifetime:delay(duration, close) end)
     if not ok and lifetime then lifetime:onDestroy(close) end
   end
+
+  -- notification api
   local notification = { Close = close, Instance = card }
   function notification:SetTextColor(color, role) Spec.setTextColor(card, color, role) end
   function notification:SetTitle(text) Motion.text(motion, titleLabel, text or "", 0) end
@@ -292,6 +296,8 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   local scale = Instance.new("UIScale")
   scale.Parent = box
   local closing, fitted = false, false
+
+  -- dialog layout
   local function fit()
     if closing then return end
     local size = gui.AbsoluteSize
@@ -339,6 +345,8 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   local buttons = config.Buttons or { { Title = "OK" } }
   if type(buttons) ~= "table" then buttons = { { Title = "OK" } } end
   local destroyed = false
+
+  -- dialog state
   local dialog = { _owner = windowOwner, _parent = parentDialog, Instance = box, Holder = holder, _lifetime = lifetime }
   activeDialog = dialog
   local input = game:GetService("UserInputService")
@@ -428,6 +436,8 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   list.Padding = UDim.new(0, Spec.DIALOG_ACTIONS_GAP)
   list.Parent = row
   local count, totalWidth = 0, 0
+
+  -- action layout
   local function updateActions()
     local overflow = totalWidth > available
     local height = Spec.DIALOG_ACTIONS_H + (overflow and Spec.SCROLLBAR or 0)
@@ -541,6 +551,8 @@ function Overlay.confirm(lifetime, config, owner, font, animations)
     },
   }, owner, font, animations)
 end
+
+-- dialog cleanup
 function Overlay.closeDialogs(owner)
   local dialog = activeDialog
   while dialog do

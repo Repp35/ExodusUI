@@ -26,6 +26,8 @@ function Picker.open(ctx, handle, title)
       frame.Parent = box
       return frame
     end
+
+    -- color fields
     local sv = field("Frame", "SV", Spec.PICKER_PAD, Spec.PICKER_SV_Y, Spec.PICKER_SV_SIZE, Spec.PICKER_SV_SIZE)
     local motion = Motion.new(life, ctx.animations)
     local preview =
@@ -52,6 +54,8 @@ function Picker.open(ctx, handle, title)
     end
     local opacity = caption("Opacity", Spec.PICKER_PAD, Spec.PICKER_OPACITY_Y, Spec.PICKER_SLIDER_W)
     caption("HueCaption", Spec.PICKER_PAD, Spec.PICKER_HUE_CAPTION_Y, Spec.PICKER_SLIDER_W).Text = "Matiz"
+
+    -- hue and opacity sliders
     local hue = Controls.slider(box, life, motion, {
       Name = "Hue",
       Position = UDim2.fromOffset(Spec.PICKER_PAD, Spec.PICKER_HUE_Y),
@@ -98,6 +102,8 @@ function Picker.open(ctx, handle, title)
     end
     layer(white, 0)
     layer(Color3.new(0, 0, 0), 270)
+
+    -- opacity preview
     local keys = {}
     for i = 0, 6 do
       keys[i + 1] = ColorSequenceKeypoint.new(i / 6, Color3.fromHSV(i / 6, 1, 1))
@@ -135,6 +141,8 @@ function Picker.open(ctx, handle, title)
       mark.Parent = parent
       return mark
     end
+
+    -- color selection
     local point = cursor(sv, Spec.PICKER_CURSOR, Spec.PICKER_CURSOR)
     Controls.corner(point, theme.RadiusTable.Pill)
     local function refresh()

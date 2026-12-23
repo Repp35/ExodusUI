@@ -256,6 +256,8 @@ local function registerOrWarn(ctx, id, handle, card)
   end
   return handle
 end
+
+-- click binding
 local function connectClick(ctx, button, fn)
   if ctx.lifetime then
     Pointer.activate(ctx.lifetime, button, fn)

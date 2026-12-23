@@ -7,6 +7,8 @@ local Motion = require(script.Parent.Parent.core.motion)
 local Spec = require(script.Parent.Parent.foundation.spec)
 local Layout = require(script.Parent.Parent.foundation.layout)
 local Navigation = {}
+
+-- search normalization
 local function normalize(text)
   local value = string.lower(tostring(text or ""))
   return (

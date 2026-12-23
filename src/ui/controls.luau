@@ -30,6 +30,8 @@ function Controls.field(box)
   Controls.corner(box, theme.RadiusTable.Control)
   Motion.outline(box)
 end
+
+-- pointer drag
 function Controls.drag(life, area, start, changed, finish, stopOutside) return Pointer.drag(life, area, start, changed, finish, stopOutside) end
 
 -- controls / slider

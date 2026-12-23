@@ -19,7 +19,7 @@ local function rawGet(name)
 end
 function Env.get(name) return rawGet(name) end
 
--- Tabela global gravavel onde a library registra a instancia ativa
+-- shared instance registry
 local function probeWritable(candidate)
   if type(candidate) ~= "table" then return false end
   local ok = pcall(function() candidate.__ExodusUiProbe = true end)
@@ -46,6 +46,8 @@ function Env.globalEnv()
   if probeWritable(_G) then return _G end
   return nil
 end
+
+-- gui parent
 function Env.parentGui()
   local gethui = rawGet("gethui")
   if type(gethui) == "function" then
@@ -64,6 +66,8 @@ function Env.parentGui()
   end
   return nil
 end
+
+-- file storage
 function Env.writeFile(path, content)
   local writefile = rawGet("writefile")
   if type(writefile) ~= "function" then return false end

@@ -6,6 +6,8 @@ local Theme = require(script.Parent.Parent.theme.theme)
 local Spec = require(script.Parent.Parent.foundation.spec)
 local Fade = require(script.Parent.fade)
 local Pointer = require(script.Parent.pointer)
+
+-- easing curves
 local Motion = {
   TextPulse = 0.12,
   Duration = {
@@ -55,6 +57,8 @@ function Motion.new(lifetime, enabled)
     record.tween:Cancel()
     remove(record)
   end
+
+  -- property tweens
   function motion:to(object, properties, duration, done, easing, direction)
     if lifetime._destroyed then return end
     local group = byObject[object]
@@ -118,6 +122,8 @@ function Motion.new(lifetime, enabled)
     group[record] = true
     tween:Play()
   end
+
+  -- fade layers
   local fades = {}
   local function release(root, layer)
     fades[root] = nil
@@ -354,6 +360,8 @@ function Motion.feedback(button, motion, theme)
     pressScale.Name = "PressScale"
     pressScale.Parent = button
   end
+
+  -- pointer feedback
   local function mousePosition()
     local ok, players = pcall(function() return game:GetService("Players") end)
     if not ok or not players then return nil end

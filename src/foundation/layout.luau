@@ -37,6 +37,8 @@ function Layout.stack(root, gap, horizontal, vertical)
   end
   return list
 end
+
+-- grid measurements
 function Layout.height(object) return math.round(object.AbsoluteSize.Y / Layout.scale(object)) end
 function Layout.span(count, width, gap, pad) return count * width + math.max(0, count - 1) * gap + 2 * pad end
 function Layout.column(count) return 1 / count, -Spec.CARD_GAP * (count - 1) / count end

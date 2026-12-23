@@ -5,6 +5,8 @@
 local Theme = {}
 local function rgb(r, g, b) return Color3.fromRGB(r, g, b) end
 local ACCENT_LIGHT = Color3.fromRGB(214, 228, 255)
+
+-- default theme
 local Exodus = {
   Name = "Exodus",
   Background = rgb(17, 12, 28),
@@ -151,6 +153,8 @@ local Exodus = {
     Notification = 14,
   },
 }
+
+-- theme state
 Theme.themes = { Exodus = Exodus }
 Theme.defaultName = "Exodus"
 Theme.current = {}

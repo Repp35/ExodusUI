@@ -23,7 +23,7 @@ jobs:
           if [[ -f dist/main.luau ]]; then
             mv -- dist/main.luau "$RUNNER_TEMP/exodus-ui-main.luau"
           fi
-      - uses: Repp35/Exodus-formatter@v1.1.0
+      - uses: Repp35/Exodus-formatter@v1.2.0
         with:
           mode: write
       - name: Gerar dist

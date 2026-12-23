@@ -45,6 +45,8 @@ local function topmost(area, pos)
   end
   return true
 end
+
+-- scroll lock
 local function lockScroll()
   for scroll, state in pairs(scrolls) do
     state.saved = scroll.ScrollingEnabled
@@ -223,6 +225,8 @@ function Pointer.scroll(area)
     stopIfUnused()
   end)
 end
+
+-- pointer cancellation and scrolling
 function Pointer.cancelInside(area)
   local node = session and session.owner and session.owner.area
   while node do

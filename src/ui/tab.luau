@@ -84,6 +84,8 @@ local standalone = {
   AddSpacer = true,
   AddPair = true,
 }
+
+-- keyboard shortcuts
 function Tab.shortcuts(target, resolve)
   for _, kind in ipairs(components) do
     local name = "Add" .. kind
