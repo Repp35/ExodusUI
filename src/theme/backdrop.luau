@@ -1,7 +1,7 @@
 --!strict
 --!optimize 2
--- Camera-space fallback for clients without a native background modifier.
--- No Lighting modifications. Only our own camera children are released.
+-- [[ backdrop ]]
+
 local Backdrop = {}
 local function competing(parent)
   for _, child in ipairs(parent:GetChildren()) do
@@ -10,6 +10,7 @@ local function competing(parent)
   return false
 end
 
+-- create strip
 local function createStrip(folder)
   local plane = Instance.new("Part")
   plane.Name = "Backdrop"
@@ -25,10 +26,13 @@ local function createStrip(folder)
   return { part = plane, mesh = mesh }
 end
 
+-- backdrop / bind
 function Backdrop.bind(panel, lifetime)
   local world = game:GetService("Workspace")
   local run = game:GetService("RunService")
-  if not world or not run or not run.PreRender then return function() end end
+  if not world or not run or not run.PreRender then
+    return function() end
+  end
   local enabled, camera, folder, focus, frame
   local strips = {}
   local corner = panel:FindFirstChildOfClass("UICorner")
@@ -52,16 +56,21 @@ function Backdrop.bind(panel, lifetime)
     local pose = camera.CFrame
     local distance = math.abs(camera.NearPlaneZ) + 0.015
     local radius = math.min(size.X / 2, size.Y / 2, corner.CornerRadius.Offset)
-    local reshape = size ~= lastSize or viewport ~= lastViewport or camera.FieldOfView ~= lastFov
-      or radius ~= lastRadius or distance ~= lastDistance or not lastCamera
+    local reshape = size ~= lastSize
+      or viewport ~= lastViewport
+      or camera.FieldOfView ~= lastFov
+      or radius ~= lastRadius
+      or distance ~= lastDistance
+      or not lastCamera
     if not reshape and lastCamera == pose and lastBounds == bounds and folder.Parent then return end
     lastCamera, lastBounds, lastSize, lastViewport = pose, bounds, size, viewport
     lastFov, lastRadius, lastDistance = camera.FieldOfView, radius, distance
     local unit = 2 * distance * math.tan(math.rad(camera.FieldOfView) / 2) / viewport.Y
-    local center = camera.CFrame * CFrame.new((bounds.X + (size.X - viewport.X) / 2) * unit,
-      (viewport.Y / 2 - bounds.Y - size.Y / 2) * unit, -distance)
+    local center = camera.CFrame * CFrame.new((bounds.X + (size.X - viewport.X) / 2) * unit, (viewport.Y / 2 - bounds.Y - size.Y / 2) * unit, -distance)
     if not reshape then
-      for _, item in ipairs(strips) do item.part.CFrame = center * item.offset end
+      for _, item in ipairs(strips) do
+        item.part.CFrame = center * item.offset
+      end
       folder.Parent = camera
       if focus then focus.Enabled = true end
       return
@@ -95,8 +104,9 @@ function Backdrop.bind(panel, lifetime)
     local ok = pcall(function()
       folder = Instance.new("Folder")
       folder.Name = "ExodusBackdrop"
-      for i = 1, 7 do strips[i] = createStrip(folder) end
-      -- Never override an experience's depth settings. Keep the far field sharp.
+      for i = 1, 7 do
+        strips[i] = createStrip(folder)
+      end
       if not competing(camera) and not competing(game:GetService("Lighting")) then
         pcall(function()
           focus = Instance.new("DepthOfFieldEffect")
@@ -122,4 +132,5 @@ function Backdrop.bind(panel, lifetime)
     sync()
   end
 end
+
 return Backdrop

@@ -306,8 +306,6 @@ function Assets.resolveImage(icon)
   if item then return Icons.resolveCatalog(item.File) end
   return nil
 end
-
--- Artwork is optional. File loading may yield, so recheck the active theme after it returns.
 function Assets.artwork(panel, motion)
   local art = Instance.new("ImageLabel")
   art.Name = "ThemeArtwork"

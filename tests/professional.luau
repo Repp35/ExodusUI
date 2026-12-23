@@ -556,7 +556,6 @@ local function exclusiveTouchAndMobile()
 end
 exclusiveTouchAndMobile()
 print("Exclusive touch, scroll, mobile scale and proportional resize checks passed")
-
 local function desktopVisuals()
   input.MouseEnabled, input.KeyboardEnabled, input.TouchEnabled = true, true, false
   Instance.nativeBlur = true
@@ -617,7 +616,6 @@ local function desktopVisuals()
 end
 desktopVisuals()
 print("Desktop geometry, native blur, themed artwork and nested columns passed")
-
 local function cameraFallback()
   local world, camera = Instance.new("Workspace"), Instance.new("Camera")
   local previousRun = services.RunService
@@ -625,7 +623,11 @@ local function cameraFallback()
   services.Workspace, services.Lighting, services.RunService = world, Instance.new("Lighting"), { PreRender = frames }
   local oldVector, oldFrame = Vector3, CFrame
   Vector3 = { new = function(x, y, z) return { X = x, Y = y, Z = z } end }
-  CFrame = { new = function(x, y, z) return setmetatable({ x, y, z }, { __mul = function(_, b) return b end }) end }
+  CFrame = {
+    new = function(x, y, z)
+      return setmetatable({ x, y, z }, { __mul = function(_, b) return b end })
+    end,
+  }
   camera.CFrame = CFrame.new(0, 0, 0)
   camera.ViewportSize, camera.NearPlaneZ, camera.FieldOfView = Vector2.new(1280, 720), -0.5, 70
   world.CurrentCamera = camera

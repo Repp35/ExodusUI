@@ -378,11 +378,11 @@ function Spec.setTextColor(root, color, role)
     Spec.refreshTextColor(object)
   end
 end
-
--- Keep the original touch targets. Desktop metrics are local to each window.
--- Executor ui/core/spec.js and app/settings/page.css.
 local desktop = setmetatable({
-  PANEL_W = 840, PANEL_H = 520, TAB_WIDTH = 154, WINDOW_EDGE_MARGIN = 48,
+  PANEL_W = 840,
+  PANEL_H = 520,
+  TAB_WIDTH = 154,
+  WINDOW_EDGE_MARGIN = 48,
 }, { __index = Spec })
 function Spec.windowMetrics(input)
   if not input.TouchEnabled and (input.KeyboardEnabled or input.MouseEnabled) then return desktop end

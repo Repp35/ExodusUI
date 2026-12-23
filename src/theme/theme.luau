@@ -156,7 +156,6 @@ local Exodus = {
     Notification = 14,
   },
 }
-
 Exodus.Panel = Exodus.Background
 
 -- theme state
@@ -216,10 +215,8 @@ function Theme.createTheme(name, tokens)
   Theme.themes[name] = resolved
   return resolved
 end
-
 Palettes.install(Theme.createTheme)
 local aliases = { Dark = "Escuro", Light = "Claro", Ghost = "Exodus", ["Ghost Inc"] = "Exodus", Kwaii = "Kawaii" }
-
 function Theme.setTheme(name)
   local requested = name
   if not Theme.themes[name] then name = aliases[name] or name end
@@ -283,7 +280,6 @@ function Theme.blur(surface, lifetime)
     end
     modifier = result
   end
-  -- The native modifier follows the parent's bounds and UICorner.
   local ok = pcall(function()
     local strength = tonumber(settings.Strength) or 0.5
     local levels = Enum.UIBlurStrength

@@ -459,9 +459,7 @@ function WindowModule.create(lib, config)
     reopen.BackgroundTransparency = t.TransparencyTable.FloatingButton
     titleBar.BackgroundColor3 = t.TitleBar
     heart.Visible = t.Palette == "Kawaii"
-    if heart.Visible and not heart:FindFirstChild("Icon") then
-      Assets.createIcon(heart, "exodus.catalog.heart", { Size = UDim2.fromOffset(11, 11) })
-    end
+    if heart.Visible and not heart:FindFirstChild("Icon") then Assets.createIcon(heart, "exodus.catalog.heart", { Size = UDim2.fromOffset(11, 11) }) end
     alignHeart()
     titleLabel.TextColor3 = Spec.textColor(titleLabel, t.Text)
     if subtitleLabel then
@@ -735,8 +733,11 @@ function WindowModule.create(lib, config)
       button.BackgroundColor3 = t[token]
       local ink = t.Text
       if id == "close" or id == "reload" then
-        if t.Palette == "Claro" then ink = Color3.new(1, 1, 1)
-        elseif id == "reload" and t.Palette == "Escuro" then ink = Color3.new(0, 0, 0) end
+        if t.Palette == "Claro" then
+          ink = Color3.new(1, 1, 1)
+        elseif id == "reload" and t.Palette == "Escuro" then
+          ink = Color3.new(0, 0, 0)
+        end
         local holder = button:FindFirstChild("IconHolder")
         local image = holder and holder:FindFirstChild("Icon")
         if image and (t.Palette == "Claro" or t.Palette == "Escuro") then image.ImageColor3 = ink end
@@ -923,9 +924,7 @@ function WindowModule.create(lib, config)
   local function setMode(nextMode)
     if window._closing or nextMode == mode then return end
     Pointer.cancelInside(panel)
-    if mode == "Window" then
-      restore = { size = manualSize, zoom = zoom, position = panel.Position }
-    end
+    if mode == "Window" then restore = { size = manualSize, zoom = zoom, position = panel.Position } end
     mode = nextMode
     zoom = 1
     if mode == "Window" then
@@ -941,12 +940,14 @@ function WindowModule.create(lib, config)
   function window:IsMaximized() return mode == "Maximized" end
   function window:IsFullscreen() return mode == "Full" end
   function window:SetFullscreen(value)
-    if value then setMode("Full") elseif mode == "Full" then setMode("Window") end
+    if value then
+      setMode("Full")
+    elseif mode == "Full" then
+      setMode("Window")
+    end
   end
   window.SetViewportMode = window.SetFullscreen
-  function window:Center()
-    motion:to(panel, { Position = UDim2.fromScale(0.5, 0.5) }, 0)
-  end
+  function window:Center() motion:to(panel, { Position = UDim2.fromScale(0.5, 0.5) }, 0) end
   function window:ResetSize()
     window:Restore()
     manualSize, zoom = nil, 1
@@ -1165,8 +1166,17 @@ function WindowModule.create(lib, config)
             restore.size, restore.zoom, restore.position = originalSize, startZoom, originalPosition
             return
           end
-          local nextSize, center = Geometry.resize(gui.AbsoluteSize, startCenter, startWidth, startHeight,
-            event.Position.X - startCursor.X, event.Position.Y - startCursor.Y, axisX, axisY, startScale)
+          local nextSize, center = Geometry.resize(
+            gui.AbsoluteSize,
+            startCenter,
+            startWidth,
+            startHeight,
+            event.Position.X - startCursor.X,
+            event.Position.Y - startCursor.Y,
+            axisX,
+            axisY,
+            startScale
+          )
           manualSize, zoom = nextSize, 1
           fit()
           setPanelCenter(center)
@@ -1371,7 +1381,11 @@ function WindowModule.create(lib, config)
     window._paints[tab._paint] = tab._paint
     navCtx.lifetime:onDestroy(function() window._paints[tab._paint] = nil end)
     Pointer.activate(navCtx.lifetime, navButton, function() window:SelectTab(tab) end)
-    if not window._selectedTab then window:SelectTab(tab) else tab._paint() end
+    if not window._selectedTab then
+      window:SelectTab(tab)
+    else
+      tab._paint()
+    end
     if #pendingMiniConfigs > 0 then
       for _, pending in ipairs(pendingMiniConfigs) do
         attachMiniConfig(pending)
@@ -1394,9 +1408,7 @@ function WindowModule.create(lib, config)
       if leaving then
         previous.Instance.Interactable = false
         motion:fade(previous.Instance, false, Motion.Duration.PageOut, {
-          step = function(alpha)
-            previous.Instance.Position = UDim2.fromOffset(-direction * math.round((1 - alpha) * 4), 0)
-          end,
+          step = function(alpha) previous.Instance.Position = UDim2.fromOffset(-direction * math.round((1 - alpha) * 4), 0) end,
         })
       end
       motion:fade(tab.Instance, true, Motion.Duration.PageIn, {
@@ -1726,8 +1738,11 @@ function WindowModule.create(lib, config)
   if lib._windows then lib._windows[#lib._windows + 1] = window end
   window:SetFont(selectedFont)
   applyTheme()
-  if config.Fullscreen or config.ViewportMode then window:SetFullscreen(true)
-  elseif config.Maximized then window:Maximize() end
+  if config.Fullscreen or config.ViewportMode then
+    window:SetFullscreen(true)
+  elseif config.Maximized then
+    window:Maximize()
+  end
   window:_headers()
   local building, due = 0, false
 

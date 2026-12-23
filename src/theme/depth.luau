@@ -1,8 +1,11 @@
 --!strict
 --!optimize 2
+-- [[ depth ]]
+
 local Depth = {}
 local supported = true
 
+-- depth / shadow
 function Depth.shadow(surface, radius, offset, transparency)
   if not supported or surface:FindFirstChild("ExodusShadow") then return end
   local shadow
@@ -26,6 +29,7 @@ function Depth.shadow(surface, radius, offset, transparency)
   end
 end
 
+-- depth / edge
 function Depth.edge(surface, edge, outer)
   local gradient = Instance.new("UIGradient")
   gradient.Name = "EdgeLight"

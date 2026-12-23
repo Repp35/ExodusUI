@@ -32,7 +32,6 @@ function Transition.prepare(objects, animate)
   end
   return buffer
 end
--- Stagger native color tweens by distance from the most recent press.
 function Transition.play(buffer, motion, panel)
   if not buffer then return end
   local p, s = panel.AbsolutePosition, panel.AbsoluteSize
