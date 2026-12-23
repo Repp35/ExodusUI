@@ -36,3 +36,24 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'Formatar Lua e gerar dist'
           git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"
+      - name: Renderizar temas da main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 libegl1 libxkbcommon0
+          bin="$(mktemp -d)"
+          curl --retry 3 -fsSL https://github.com/Anime-Vanguards/r-interface/releases/download/v0.32.0/r-interface-0.32.0-linux-x86_64.zip -o "$bin/renderer.zip"
+          echo "4a2bb933de6ec4fac0f801da79c388af6ef7167acacf7b3ac0ecea40375e655b  $bin/renderer.zip" | sha256sum -c -
+          unzip -q "$bin/renderer.zip" r-interface -d "$bin"
+          chmod +x "$bin/r-interface"
+          PATH="$bin:$PATH" python3 tools/capture.py
+      - name: Atualizar apenas os PNGs em screen
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git add -- screen/ghost.png screen/kawaii.png screen/claro.png screen/escuro.png
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Atualizar capturas dos temas'
+          git push origin HEAD:refs/heads/main

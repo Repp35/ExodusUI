@@ -1,0 +1,87 @@
+"""Render the test-all window with r-interface, keeping only the four PNGs."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+THEMES = {"ghost": "Exodus", "kawaii": "Kawaii", "claro": "Claro", "escuro": "Escuro"}
+
+# Resolve the same local asset names as the live library without network access.
+STORY = """return function(target)
+local _G = {
+  isfile = function() return true end,
+  getcustomasset = function(path)
+    local file = path:match("ui_catalog_1_(.*)")
+    if file then return "rbxasset://exodus/catalog/" .. file end
+    local theme = path:match("ui_theme_1_(.*)")
+    if theme then return "rbxasset://exodus/themes/" .. theme end
+    return "rbxasset://exodus/" .. (path:match("ui_builtin_1_(.*)") or "ghost-logo.png")
+  end,
+}
+local ExodusUi = (function()
+%s
+end)()
+%s
+local w = ExodusUi._windows[1]
+w:Mount()
+w:Show()
+ExodusUi:SetTheme("%s")
+w.Instance.Parent = target
+end
+"""
+
+
+def prepare_content(content):
+    shutil.copytree(ROOT / "assets", content / "exodus")
+    fonts = content / "fonts"
+    shutil.copytree(ROOT / "tools/fonts", fonts)
+    families = fonts / "families"
+    families.mkdir()
+    faces = []
+    for weight, name in [(400, "Regular"), (500, "Medium"), (600, "SemiBold"), (700, "Bold")]:
+        face = "700Bold" if weight >= 600 else "400Regular"
+        faces.append(dict(name=name, weight=weight, style="normal",
+                          assetId=f"rbxasset://fonts/Montserrat_{face}.ttf"))
+    for family in ("Montserrat", "GothamSSm", "LegacyArial", "BuilderSans", "SourceSansPro"):
+        (families / f"{family}.json").write_text(json.dumps(dict(name=family, faces=faces)))
+    shutil.copyfile(fonts / "Montserrat_400Regular.ttf", fonts / "SourceSansPro-Regular.ttf")
+
+
+def capture(work):
+    content = work / "content"
+    project = work / "project"
+    project.mkdir()
+    prepare_content(content)
+    bundle = (ROOT / "dist/main.luau").read_text()
+    example = (ROOT / "examples/test-all.luau").read_text()
+    demo = example[example.index("local function mount()"):]
+    for name, theme in THEMES.items():
+        story = project / f"{name}.story.luau"
+        story.write_text(STORY % (bundle, demo, theme))
+        out = work / name
+        subprocess.run(
+            ["r-interface", "render", "--offline", "--scale", "1", "--project", str(project),
+             "--story", str(story), "--dir", str(out), "--viewport", "1024x640", "--time", "2"],
+            env={**os.environ, "R_INTERFACE_ROBLOX_CONTENT": str(content)},
+            check=True, timeout=120, stdout=subprocess.DEVNULL,
+        )
+        scene = json.loads((out / "scene.json").read_text())
+        png = (out / "render.png").read_bytes()
+        if not scene["fonts"] or not any(n["name"] == "Panel" for n in scene["nodes"]):
+            raise RuntimeError(f"Missing fonts or window in {name}")
+        if png[:8] != b"\x89PNG\r\n\x1a\n" or len(png) < 10000:
+            raise RuntimeError(f"Invalid PNG for {name}")
+    if len({(work / key / "render.png").read_bytes() for key in THEMES}) != len(THEMES):
+        raise RuntimeError("Two themes produced identical images")
+    destination = ROOT / "screen"
+    destination.mkdir(exist_ok=True)
+    for name in THEMES:
+        shutil.copyfile(work / name / "render.png", destination / f"{name}.png")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as folder:
+        capture(Path(folder))
