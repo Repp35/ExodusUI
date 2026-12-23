@@ -4,7 +4,7 @@
   <p>UI Library · Ghost Inc.</p>
 </div>
 
-UI lib em Luau para executores, com componentes reutilizáveis, temas personalizáveis e animações. Suporta mouse, teclado, toque e gamepad.
+UI lib em Luau para executores.
 
 ## Instalação
 
