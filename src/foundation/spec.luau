@@ -92,7 +92,7 @@ Spec.MOBILE_CONTENT_SCALE = 1.2
 Spec.MOBILE_EDGE_RESIZE = 12
 Spec.MOBILE_EDGE_CORNER = 20
 Spec.MOBILE_RESIZE_GRIP = 24
-Spec.PAGE_SLIDE = 8
+Spec.PAGE_SLIDE = 3
 
 -- page and title bar
 Spec.PAGE_HEADING_PAD = 4
@@ -377,6 +377,16 @@ function Spec.setTextColor(root, color, role)
   for _, object in ipairs(root:GetDescendants()) do
     Spec.refreshTextColor(object)
   end
+end
+
+-- Keep the original touch targets. Desktop metrics are local to each window.
+-- Executor ui/core/spec.js and app/settings/page.css.
+local desktop = setmetatable({
+  PANEL_W = 840, PANEL_H = 520, TAB_WIDTH = 154, WINDOW_EDGE_MARGIN = 48,
+}, { __index = Spec })
+function Spec.windowMetrics(input)
+  if not input.TouchEnabled and (input.KeyboardEnabled or input.MouseEnabled) then return desktop end
+  return Spec
 end
 
 return Spec

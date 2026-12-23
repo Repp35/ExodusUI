@@ -2,6 +2,8 @@
 --!optimize 2
 -- [[ window ]]
 
+local Backdrop = require(script.Parent.Parent.theme.backdrop)
+local Geometry = require(script.Parent.Parent.foundation.geometry)
 local Pointer = require(script.Parent.Parent.core.pointer)
 local Shortcuts = require(script.Parent.Parent.core.shortcuts)
 local Navigation = require(script.Parent.navigation)
@@ -59,11 +61,13 @@ function WindowModule.create(lib, config)
   end
   local lifetime = Lifetime.new()
   local motion = Motion.new(lifetime, config.Animations)
+  local inputService = game:GetService("UserInputService")
+  local metrics = Spec.windowMetrics(inputService)
   local selectedFont = config.Font or lib._defaultFont
   local function applyFont(object) Spec.applyTextRole(object, selectedFont) end
-  local size = config.Size or UDim2.fromOffset(Spec.PANEL_W, Spec.PANEL_H)
-  if typeof(size) ~= "UDim2" then size = UDim2.fromOffset(Spec.PANEL_W, Spec.PANEL_H) end
-  local tabWidth = State.clampNumber(config.TabWidth, Spec.TAB_WIDTH_MIN, Spec.TAB_WIDTH_MAX, Spec.TAB_WIDTH)
+  local size = config.Size or UDim2.fromOffset(metrics.PANEL_W, metrics.PANEL_H)
+  if typeof(size) ~= "UDim2" then size = UDim2.fromOffset(metrics.PANEL_W, metrics.PANEL_H) end
+  local tabWidth = State.clampNumber(config.TabWidth, Spec.TAB_WIDTH_MIN, Spec.TAB_WIDTH_MAX, metrics.TAB_WIDTH)
   local navLimit = math.floor(State.clampNumber(config.NavLimit, 1, 100, 8))
   local footerLimit = math.floor(State.clampNumber(config.FooterLimit, 1, 20, 4))
   local font = Spec.resolveFont(config.Font or lib._defaultFont or Enum.Font.Gotham)
@@ -116,7 +120,25 @@ function WindowModule.create(lib, config)
   panel.Parent = gui
   corner(panel, theme.RadiusTable.Panel or Spec.RADIUS.panel)
   Motion.outline(panel, true)
-  if config.Acrylic ~= false then Theme.blur(panel, lifetime) end
+  local backdrop = Backdrop.bind(panel, lifetime)
+  local updateArtwork = Assets.artwork(panel, motion)
+  local reflection = Instance.new("Frame")
+  reflection.Name = "Reflection"
+  reflection.Size = UDim2.fromScale(1, 1)
+  reflection.BackgroundTransparency = 0.89
+  reflection.BorderSizePixel = 0
+  reflection.ZIndex = 0
+  reflection.Parent = panel
+  local reflectionCorner = corner(reflection, theme.RadiusTable.Panel)
+  local light = Instance.new("UIGradient")
+  light.Rotation = 132
+  light.Transparency = NumberSequence.new(0, 1)
+  light.Parent = reflection
+  local sheen = Instance.new("UIGradient")
+  sheen.Name = "Glass"
+  sheen.Rotation = 115
+  sheen.Transparency = NumberSequence.new(0, 0.11)
+  sheen.Parent = panel
 
   -- title bar
   local titleBar = Instance.new("Frame")
@@ -125,9 +147,9 @@ function WindowModule.create(lib, config)
   titleBar.BackgroundColor3 = theme.TitleBar
   titleBar.BorderSizePixel = 0
   local topBarInset = Spec.TITLEBAR_INSET
-  local contentTop = topBarInset + Spec.TITLE_H + Spec.TITLEBAR_CONTENT_GAP
+  local contentTop = topBarInset + metrics.TITLE_H + Spec.TITLEBAR_CONTENT_GAP
   titleBar.Position = UDim2.fromOffset(topBarInset, topBarInset)
-  titleBar.Size = UDim2.new(1, -2 * topBarInset, 0, Spec.TITLE_H)
+  titleBar.Size = UDim2.new(1, -2 * topBarInset, 0, metrics.TITLE_H)
   titleBar.Parent = panel
   corner(titleBar, theme.RadiusTable.TitleBar or Spec.RADIUS.titleBar)
   stroke(titleBar)
@@ -136,7 +158,7 @@ function WindowModule.create(lib, config)
   logoHolder.BackgroundTransparency = 1
   logoHolder.AnchorPoint = Vector2.new(0, 0.5)
   logoHolder.Position = UDim2.new(0, Spec.INSET, 0.5, 0)
-  logoHolder.Size = UDim2.fromOffset(Spec.LOGO_SIZE, Spec.LOGO_SIZE)
+  logoHolder.Size = UDim2.fromOffset(metrics.LOGO_SIZE, metrics.LOGO_SIZE)
   logoHolder.Parent = titleBar
   local titleLabel = Instance.new("TextLabel")
   titleLabel.Name = "Title"
@@ -148,9 +170,23 @@ function WindowModule.create(lib, config)
   titleLabel.TextSize = Spec.TITLE_TEXT_SIZE
   titleLabel.TextXAlignment = Enum.TextXAlignment.Left
   titleLabel.Position =
-    UDim2.fromOffset(Spec.INSET + Spec.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, config.SubTitle and Spec.TITLEBAR_TITLE_Y_SUB or Spec.TITLEBAR_TITLE_Y)
+    UDim2.fromOffset(Spec.INSET + metrics.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, config.SubTitle and metrics.TITLEBAR_TITLE_Y_SUB or metrics.TITLEBAR_TITLE_Y)
   titleLabel.Size = UDim2.new(1, -Spec.TITLEBAR_TITLE_RIGHT, 0, Spec.TITLEBAR_TITLE_H)
   titleLabel.Parent = titleBar
+  local heart = Instance.new("Frame")
+  heart.Name = "KawaiiHeart"
+  heart.BackgroundTransparency = 1
+  heart.Visible = false
+  heart.Size = UDim2.fromOffset(14, Spec.TITLEBAR_TITLE_H)
+  heart.Parent = titleBar
+  local function alignHeart()
+    if not heart.Visible then return end
+    local bounds = titleLabel.TextBounds
+    local used = math.min(bounds and bounds.X or 0, math.max(0, titleLabel.AbsoluteSize.X - 16))
+    heart.Position = UDim2.fromOffset(titleLabel.Position.X.Offset + used + 3, titleLabel.Position.Y.Offset)
+  end
+  lifetime:connect(titleLabel:GetPropertyChangedSignal("TextBounds"), alignHeart)
+  lifetime:connect(titleLabel:GetPropertyChangedSignal("AbsoluteSize"), alignHeart)
   local subtitleLabel
   if config.SubTitle then
     subtitleLabel = Instance.new("TextLabel")
@@ -163,7 +199,7 @@ function WindowModule.create(lib, config)
     subtitleLabel.Font = Enum.Font.Gotham
     subtitleLabel.TextSize = Spec.TEXT.small
     subtitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-    subtitleLabel.Position = UDim2.fromOffset(Spec.INSET + Spec.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, Spec.TITLEBAR_TITLE_Y_SUB + Spec.TITLEBAR_TITLE_H)
+    subtitleLabel.Position = UDim2.fromOffset(Spec.INSET + metrics.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, metrics.TITLEBAR_TITLE_Y_SUB + Spec.TITLEBAR_TITLE_H)
     subtitleLabel.Size = UDim2.new(1, -Spec.TITLEBAR_TITLE_RIGHT, 0, Spec.TITLEBAR_SUB_H)
     subtitleLabel.Parent = titleBar
   end
@@ -348,6 +384,7 @@ function WindowModule.create(lib, config)
 
   -- component context
   local ctx = {
+    desktop = metrics ~= Spec,
     lib = lib,
     window = window,
     lifetime = lifetime,
@@ -394,22 +431,38 @@ function WindowModule.create(lib, config)
   end
 
   -- theme updates
+  local finishTransition
   local function applyTheme(animate, objects)
     cancelBarAction()
-    local changes = Transition.prepare(objects or gui:GetDescendants(), animate and motion.Enabled)
+    if finishTransition then finishTransition() end
+    local animated = animate and motion.Enabled and panel.Visible and not window._intro
+    local changes = Transition.prepare(objects or gui:GetDescendants(), animated)
+    updateArtwork(animated)
     local t = Theme.current
     panel.BackgroundColor3 = t.Panel
     panel.BackgroundTransparency = t.TransparencyTable.Panel
+    sheen.Enabled = config.Acrylic ~= false
+    reflection.Visible = sheen.Enabled
+    reflection.BackgroundColor3 = t.AccentLight
+    reflectionCorner.CornerRadius = UDim.new(0, t.RadiusTable.Panel)
+    titleBar.BackgroundTransparency = t.TransparencyTable.TitleBar
     local blur = panel:FindFirstChild("ExodusBlur")
     if config.Acrylic ~= false and t.Blur.Enabled then
-      Theme.blur(panel, lifetime)
-    elseif blur then
-      blur:Destroy()
+      local native = Theme.blur(panel, lifetime)
+      backdrop(not native and config.CameraGlass ~= false)
+    else
+      backdrop(false)
+      if blur then blur:Destroy() end
     end
     panel:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, t.RadiusTable.Panel)
     titleBar:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, t.RadiusTable.TitleBar)
     reopen.BackgroundTransparency = t.TransparencyTable.FloatingButton
     titleBar.BackgroundColor3 = t.TitleBar
+    heart.Visible = t.Palette == "Kawaii"
+    if heart.Visible and not heart:FindFirstChild("Icon") then
+      Assets.createIcon(heart, "exodus.catalog.heart", { Size = UDim2.fromOffset(11, 11) })
+    end
+    alignHeart()
     titleLabel.TextColor3 = Spec.textColor(titleLabel, t.Text)
     if subtitleLabel then
       subtitleLabel.TextColor3 = Spec.textColor(subtitleLabel, t.TextMuted)
@@ -421,7 +474,7 @@ function WindowModule.create(lib, config)
     for _, paint in pairs(window._paints) do
       pcall(paint)
     end
-    Transition.play(changes, motion)
+    finishTransition = Transition.play(changes, motion, panel)
   end
   window._applyTheme = applyTheme
   function window:SetTextColor(color, role) Spec.setTextColor(gui, color, role) end
@@ -439,7 +492,7 @@ function WindowModule.create(lib, config)
   local rail = Instance.new("Frame")
   rail.Name = "NavSurface"
   rail.BackgroundColor3 = theme.Surface
-  rail.BackgroundTransparency = 0.68
+  rail.BackgroundTransparency = theme.TransparencyTable.Navigation
   rail.BorderSizePixel = 0
   rail.Position = UDim2.fromOffset(Spec.RAIL_INSET, contentTop + Spec.RAIL_INSET)
   rail.Size = UDim2.new(0, tabWidth - 2 * Spec.RAIL_INSET, 1, -contentTop - Spec.FOOTER_H - 2 * Spec.RAIL_INSET)
@@ -459,10 +512,10 @@ function WindowModule.create(lib, config)
   actionsBar.BackgroundTransparency = 1
   actionsBar.BorderSizePixel = 0
   actionsBar.AnchorPoint = Vector2.new(1, 0)
-  actionsBar.Position = UDim2.new(1, -Spec.HEADER_ACTIONS_RIGHT, 0, Spec.HEADER_ACTIONS_TOP)
+  actionsBar.Position = UDim2.new(1, -Spec.HEADER_ACTIONS_RIGHT, 0, metrics.HEADER_ACTIONS_TOP)
   actionsBar.Size = UDim2.fromOffset(
-    Layout.span(Spec.HEADER_ACTIONS_MAX, Spec.HEADER_ACTION, Spec.HEADER_ACTIONS_GAP, Spec.HEADER_ACTIONS_PAD),
-    Spec.HEADER_ACTION + 2 * Spec.HEADER_ACTIONS_PAD
+    Layout.span(Spec.HEADER_ACTIONS_MAX, metrics.HEADER_ACTION, Spec.HEADER_ACTIONS_GAP, Spec.HEADER_ACTIONS_PAD),
+    metrics.HEADER_ACTION + 2 * Spec.HEADER_ACTIONS_PAD
   )
   actionsBar.ScrollingDirection = Enum.ScrollingDirection.X
   actionsBar.ScrollBarThickness = 0
@@ -489,21 +542,25 @@ function WindowModule.create(lib, config)
     action.Name = name
     action.Text = ""
     action.BackgroundColor3 = theme.HeaderButton
-    action.BackgroundTransparency = 0.12
+    action.BackgroundTransparency = theme.TransparencyTable.HeaderButton
     action.BorderSizePixel = 0
     action.LayoutOrder = order
-    action.Size = UDim2.fromOffset(Spec.HEADER_ACTION, Spec.HEADER_ACTION)
+    action.Size = UDim2.fromOffset(metrics.HEADER_ACTION, metrics.HEADER_ACTION)
     action.Parent = actionsBar
     stroke(action)
     corner(action, theme.RadiusTable.HeaderButton)
     local holder = Instance.new("Frame")
     holder.BackgroundTransparency = 1
     holder.Size = UDim2.fromOffset(Spec.ICON, Spec.ICON)
-    holder.Position = UDim2.fromOffset((Spec.HEADER_ACTION - Spec.ICON) / 2, (Spec.HEADER_ACTION - Spec.ICON) / 2)
+    holder.Position = UDim2.fromOffset((metrics.HEADER_ACTION - Spec.ICON) / 2, (metrics.HEADER_ACTION - Spec.ICON) / 2)
     holder.Parent = action
-    Assets.createIcon(holder, image)
+    if image then Assets.createIcon(holder, image) end
     Pointer.activate(lifetime, action, function() activateBar(action, motion, callback) end)
-    window._paints[#window._paints + 1] = function() action.BackgroundColor3 = theme.HeaderButton end
+    window._paints[#window._paints + 1] = function()
+      action.BackgroundColor3 = theme.HeaderButton
+      action.BackgroundTransparency = theme.TransparencyTable.HeaderButton
+      action.TextColor3 = theme.Text
+    end
     return action
   end
   local function askClose()
@@ -517,7 +574,29 @@ function WindowModule.create(lib, config)
     }, lib._lifetime, selectedFont, config.Animations)
   end
   local minimize = headerAction("Minimize", "exodus.minimize", 3, function() window:Hide() end)
-  headerAction("Close", "exodus.close", 4, askClose)
+  local maximize = headerAction("Maximize", nil, 4, function() window:Maximize() end)
+  local square = Instance.new("Frame")
+  square.Name = "WindowGlyph"
+  square.AnchorPoint = Vector2.new(0.5, 0.5)
+  square.Position = UDim2.fromScale(0.5, 0.5)
+  square.Size = UDim2.fromOffset(10, 10)
+  square.BackgroundTransparency = 1
+  square.Parent = maximize
+  local border = Instance.new("UIStroke")
+  border.Thickness = 1.5
+  border.Parent = square
+  local restoreMark = Instance.new("Frame")
+  restoreMark.BorderSizePixel = 0
+  restoreMark.Size = UDim2.new(1, 0, 0, 1)
+  restoreMark.Position = UDim2.fromOffset(0, 2)
+  restoreMark.Visible = false
+  restoreMark.Parent = square
+  window._paints[#window._paints + 1] = function()
+    border.Color = theme.Icon
+    restoreMark.BackgroundColor3 = theme.Icon
+  end
+  maximize.Visible = config.Maximizable ~= false
+  headerAction("Close", "exodus.close", 5, askClose)
   if config.Search ~= false then headerAction("Search", "exodus.catalog.search", 0, function() window:OpenSearch() end) end
 
   -- window shortcuts
@@ -552,13 +631,14 @@ function WindowModule.create(lib, config)
         count += 1
       end
     end
-    local span = Layout.span(count, Spec.HEADER_ACTION, Spec.HEADER_ACTIONS_GAP, Spec.HEADER_ACTIONS_PAD)
-    actionsBar.Size = UDim2.fromOffset(span, Spec.HEADER_ACTION + 2 * Spec.HEADER_ACTIONS_PAD)
+    local span = Layout.span(count, metrics.HEADER_ACTION, Spec.HEADER_ACTIONS_GAP, Spec.HEADER_ACTIONS_PAD)
+    actionsBar.Size = UDim2.fromOffset(span, metrics.HEADER_ACTION + 2 * Spec.HEADER_ACTIONS_PAD)
     local reserved = span + Spec.HEADER_ACTIONS_RIGHT + titleLabel.Position.X.Offset + Spec.CARD_GAP
     titleLabel.Size = UDim2.new(1, -reserved, 0, Spec.TITLEBAR_TITLE_H)
     if subtitleLabel then subtitleLabel.Size = UDim2.new(1, -reserved, 0, Spec.TITLEBAR_SUB_H) end
   end
   window._paints[#window._paints + 1] = function()
+    rail.BackgroundTransparency = theme.TransparencyTable.Navigation
     rail.BackgroundColor3 = theme.Surface
     divider.BackgroundColor3 = theme.Divider
   end
@@ -648,13 +728,23 @@ function WindowModule.create(lib, config)
         end)
       end
     end)
-    buttonCtx.paints[1] = function()
+    local function paintFooter()
       local t = Theme.current
       button.BackgroundTransparency = t.TransparencyTable[token]
       button:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, t.RadiusTable.HeaderButton)
       button.BackgroundColor3 = t[token]
-      button.TextColor3 = Spec.textColor(button, t.Text)
+      local ink = t.Text
+      if id == "close" or id == "reload" then
+        if t.Palette == "Claro" then ink = Color3.new(1, 1, 1)
+        elseif id == "reload" and t.Palette == "Escuro" then ink = Color3.new(0, 0, 0) end
+        local holder = button:FindFirstChild("IconHolder")
+        local image = holder and holder:FindFirstChild("Icon")
+        if image and (t.Palette == "Claro" or t.Palette == "Escuro") then image.ImageColor3 = ink end
+      end
+      button.TextColor3 = Spec.textColor(button, ink)
     end
+    buttonCtx.paints[1] = paintFooter
+    paintFooter()
     window._footerButtons[#window._footerButtons + 1] = footerButton
     window._footerButtonsById[id] = footerButton
     return footerButton
@@ -755,9 +845,8 @@ function WindowModule.create(lib, config)
   scale.Parent = panel
   local targetScale, zoom = 1, 1
   local baseFit, minZoom, maxZoom = 1, 0.35, 2.5
-  local inputService = game:GetService("UserInputService")
   local mobileFactor = inputService.TouchEnabled and not inputService.KeyboardEnabled and not inputService.MouseEnabled and Spec.MOBILE_CONTENT_SCALE or 1
-  local manualSize = nil
+  local manualSize, restore, mode = nil, nil, "Window"
   local logicalWidth, logicalHeight
 
   -- window sizing and positioning
@@ -765,7 +854,11 @@ function WindowModule.create(lib, config)
     if window._closing then return end
     local viewport = gui.AbsoluteSize
     if viewport.X <= 0 or viewport.Y <= 0 then return end
-    local base = manualSize or size
+    local base, forcedScale = manualSize or size, nil
+    if mode ~= "Window" then
+      base, forcedScale = Geometry.fill(viewport, mode == "Full" and 0 or metrics.WINDOW_EDGE_MARGIN)
+      motion:to(panel, { Position = UDim2.fromScale(0.5, 0.5) }, 0)
+    end
     local width = math.max(1, base.X.Scale * viewport.X + base.X.Offset)
     local height = math.max(1, base.Y.Scale * viewport.Y + base.Y.Offset)
     logicalWidth, logicalHeight = width / mobileFactor, height / mobileFactor
@@ -776,8 +869,9 @@ function WindowModule.create(lib, config)
     rail.Size = UDim2.new(0, widthForNav - 2 * Spec.RAIL_INSET, 1, -contentTop - Spec.FOOTER_H - 2 * Spec.RAIL_INSET)
     pages.Position = UDim2.fromOffset(widthForNav, contentTop)
     pages.Size = UDim2.new(1, -widthForNav, 1, -contentTop - Spec.FOOTER_H)
-    local limit = math.max(0.1, math.min((viewport.X - Spec.WINDOW_EDGE_MARGIN) / width, (viewport.Y - Spec.WINDOW_EDGE_MARGIN) / height))
-    baseFit = config.AutoScale == false and 1 or math.min(1, limit)
+    local margin = manualSize and config.ResizeMode ~= "Scale" and 0 or metrics.WINDOW_EDGE_MARGIN
+    local limit = math.max(0.1, math.min((viewport.X - margin) / width, (viewport.Y - margin) / height))
+    baseFit = forcedScale or (config.AutoScale == false and 1 or math.min(1, limit))
     maxZoom = math.max(1, math.min(2.5, limit / baseFit))
     minZoom = 0.35
     zoom = math.clamp(zoom, minZoom, maxZoom)
@@ -786,7 +880,7 @@ function WindowModule.create(lib, config)
   end
   fit()
   local function clampPanelPosition(settle)
-    if config.AllowOffscreen == true or window._closing then return end
+    if mode ~= "Window" or config.AllowOffscreen == true or window._closing then return end
     local viewport = gui.AbsoluteSize
     if viewport.X <= 0 or viewport.Y <= 0 then return end
     local w, h = panel.AbsoluteSize.X, panel.AbsoluteSize.Y
@@ -825,6 +919,39 @@ function WindowModule.create(lib, config)
     for _, mini in pairs(window.Minis) do
       mini:Fit()
     end
+  end
+  local function setMode(nextMode)
+    if window._closing or nextMode == mode then return end
+    Pointer.cancelInside(panel)
+    if mode == "Window" then
+      restore = { size = manualSize, zoom = zoom, position = panel.Position }
+    end
+    mode = nextMode
+    zoom = 1
+    if mode == "Window" then
+      manualSize, zoom = restore.size, restore.zoom
+      motion:to(panel, { Position = restore.position }, 0)
+      restore = nil
+    end
+    restoreMark.Visible = mode ~= "Window"
+    window:Fit()
+  end
+  function window:Maximize() setMode(mode == "Window" and "Maximized" or "Window") end
+  function window:Restore() setMode("Window") end
+  function window:IsMaximized() return mode == "Maximized" end
+  function window:IsFullscreen() return mode == "Full" end
+  function window:SetFullscreen(value)
+    if value then setMode("Full") elseif mode == "Full" then setMode("Window") end
+  end
+  window.SetViewportMode = window.SetFullscreen
+  function window:Center()
+    motion:to(panel, { Position = UDim2.fromScale(0.5, 0.5) }, 0)
+  end
+  function window:ResetSize()
+    window:Restore()
+    manualSize, zoom = nil, 1
+    window:Center()
+    window:Fit()
   end
   function window:SetAllowOffscreen(value)
     config.AllowOffscreen = value
@@ -968,7 +1095,7 @@ function WindowModule.create(lib, config)
   end)
   local okUis, uis = pcall(function() return game:GetService("UserInputService") end)
   if okUis and uis then
-    local dragStart, startPosition
+    local dragStart, startPosition, target, lastClick, moved
     Controls.drag(lifetime, titleBar, function(input)
       if Overlay.busy() then return false end
       local overAction = false
@@ -987,14 +1114,32 @@ function WindowModule.create(lib, config)
         end
       end
       if overAction then return false end
+      moved, target = false, nil
       dragStart = input.Position
       startPosition = panel.Position
       motion:to(panel, { Position = startPosition }, 0)
     end, function(input)
       local delta = input.Position - dragStart
-      panel.Position = UDim2.new(startPosition.X.Scale, startPosition.X.Offset + delta.X, startPosition.Y.Scale, startPosition.Y.Offset + delta.Y)
-      clampPanelPosition()
-    end, function() clampPanelPosition(true) end)
+      if delta.X * delta.X + delta.Y * delta.Y < Spec.DRAG_START_SQ and not moved then return end
+      moved, lastClick = true, nil
+      if mode ~= "Window" then return end
+      target = UDim2.new(startPosition.X.Scale, startPosition.X.Offset + delta.X, startPosition.Y.Scale, startPosition.Y.Offset + delta.Y)
+      motion:to(panel, { Position = target }, config.SmoothDrag == false and 0 or 0.075, nil, Motion.Curve.Enter)
+    end, function()
+      if target then
+        motion:to(panel, { Position = target }, 0)
+        clampPanelPosition()
+        clampPanelPosition(true)
+      elseif not moved and maximize.Visible then
+        local now = os.clock()
+        if lastClick and now - lastClick < 0.32 then
+          lastClick = nil
+          window:Maximize()
+        else
+          lastClick = now
+        end
+      end
+    end)
     local function panelCenter()
       local viewport = gui.AbsoluteSize
       return Vector2.new(panel.Position.X.Scale * viewport.X + panel.Position.X.Offset, panel.Position.Y.Scale * viewport.Y + panel.Position.Y.Offset)
@@ -1004,13 +1149,29 @@ function WindowModule.create(lib, config)
       panel.Position = UDim2.new(0.5, center.X - viewport.X * 0.5, 0.5, center.Y - viewport.Y * 0.5)
     end
     local function edgeResize(handle, axisX, axisY)
-      local startCursor, startCenter, startWidth, startHeight, startZoom
+      local startCursor, startCenter, startWidth, startHeight, startZoom, startScale
+      local originalSize, originalPosition
       Controls.drag(lifetime, handle, function(event)
-        if Overlay.busy() or not logicalWidth then return false end
+        if mode ~= "Window" or Overlay.busy() or not logicalWidth then return false end
         startCursor, startCenter, startZoom = event.Position, panelCenter(), zoom
+        originalSize, originalPosition = manualSize, panel.Position
+        startScale = targetScale
         startWidth, startHeight = logicalWidth * targetScale, logicalHeight * targetScale
         motion:to(panel, { Position = panel.Position }, 0)
       end, function(event)
+        if config.ResizeMode ~= "Scale" then
+          if maximize.Visible and Geometry.atEdge(gui.AbsoluteSize, event.Position, startCursor, axisX, axisY) then
+            window:SetFullscreen(true)
+            restore.size, restore.zoom, restore.position = originalSize, startZoom, originalPosition
+            return
+          end
+          local nextSize, center = Geometry.resize(gui.AbsoluteSize, startCenter, startWidth, startHeight,
+            event.Position.X - startCursor.X, event.Position.Y - startCursor.Y, axisX, axisY, startScale)
+          manualSize, zoom = nextSize, 1
+          fit()
+          setPanelCenter(center)
+          return
+        end
         local dx = (event.Position.X - startCursor.X) * axisX
         local dy = (event.Position.Y - startCursor.Y) * axisY
         local w = axisX ~= 0 and startWidth or 0
@@ -1029,7 +1190,7 @@ function WindowModule.create(lib, config)
     local function edgeMove(handle)
       local startCursor, startCenter
       Controls.drag(lifetime, handle, function(event)
-        if Overlay.busy() then return false end
+        if mode ~= "Window" or Overlay.busy() then return false end
         startCursor = event.Position
         startCenter = panelCenter()
         motion:to(panel, { Position = panel.Position }, 0)
@@ -1093,9 +1254,11 @@ function WindowModule.create(lib, config)
       edgeMove(handle)
       return handle
     end
-    moveBand("MoveLeft", Vector2.new(0, 0), UDim2.new(0, edgeResizeWidth, 0, 0), UDim2.new(0, Spec.EDGE_MOVE, 1, 0))
-    moveBand("MoveRight", Vector2.new(1, 0), UDim2.new(1, -edgeResizeWidth, 0, 0), UDim2.new(0, Spec.EDGE_MOVE, 1, 0))
-    moveBand("MoveBottom", Vector2.new(0, 1), UDim2.new(0, 0, 1, -edgeResizeWidth), UDim2.new(1, 0, 0, Spec.EDGE_MOVE))
+    if config.ResizeMode == "Scale" or config.MoveBands == true then
+      moveBand("MoveLeft", Vector2.new(0, 0), UDim2.new(0, edgeResizeWidth, 0, 0), UDim2.new(0, Spec.EDGE_MOVE, 1, 0))
+      moveBand("MoveRight", Vector2.new(1, 0), UDim2.new(1, -edgeResizeWidth, 0, 0), UDim2.new(0, Spec.EDGE_MOVE, 1, 0))
+      moveBand("MoveBottom", Vector2.new(0, 1), UDim2.new(0, 0, 1, -edgeResizeWidth), UDim2.new(1, 0, 0, Spec.EDGE_MOVE))
+    end
     window:BindAction("Exodus.Minimize", minimizeKey, function() window:Toggle() end)
   end
 
@@ -1154,13 +1317,13 @@ function WindowModule.create(lib, config)
     local navButton = Instance.new("TextButton")
     navButton.Name = "NavButton"
     navButton.BackgroundColor3 = theme.PageButton
-    navButton.BackgroundTransparency = 0.3
+    navButton.BackgroundTransparency = 0.92
     navButton.BorderSizePixel = 0
     navButton.Text = ""
-    navButton.Size = UDim2.new(1, 0, 0, Spec.NAV_BUTTON_H)
+    navButton.Size = UDim2.new(1, 0, 0, metrics.NAV_BUTTON_H)
     navButton.Parent = nav
     corner(navButton, theme.RadiusTable.TitleBar or Spec.RADIUS.titleBar)
-    stroke(navButton)
+    local navEdge = stroke(navButton)
     local navLabel = Instance.new("TextLabel")
     navLabel.Name = "Title"
     navLabel.BackgroundTransparency = 1
@@ -1186,8 +1349,21 @@ function WindowModule.create(lib, config)
     window:_headers()
     tab._paint = function()
       local t = Theme.current
-      motion:to(navButton, { BackgroundColor3 = window._selectedTab == tab and t.HeaderButtonActive or t.PageButton })
-      navLabel.TextColor3 = Spec.textColor(navLabel, window._selectedTab == tab and t.Name == "Light" and Color3.new(1, 1, 1) or t.Text)
+      local active = window._selectedTab == tab
+      motion:to(navButton, { BackgroundColor3 = active and t.HeaderButtonActive or t.PageButton })
+      motion:to(navButton, { BackgroundTransparency = active and 0.18 or 0.92 })
+      local opacity = active and 0.55 or 0.91
+      navButton:SetAttribute("RestingEdge", opacity)
+      motion:to(navEdge, { Transparency = opacity })
+      navLabel.TextTransparency = active and 0 or 0.12
+      local holder = navButton:FindFirstChild("IconHolder")
+      local icon = holder and holder:FindFirstChild("Icon")
+      if icon and t.Palette == "Claro" then
+        local id = icon:GetAttribute("ExodusAsset")
+        Assets.applyRecolor(icon, id)
+        if active and icon.ImageColor3 ~= Color3.new(1, 1, 1) then icon.ImageColor3 = Color3.new(1, 1, 1) end
+      end
+      navLabel.TextColor3 = Spec.textColor(navLabel, window._selectedTab == tab and t.Palette == "Claro" and Color3.new(1, 1, 1) or t.Text)
       local navCorner = navButton:FindFirstChildOfClass("UICorner")
       if navCorner then navCorner.CornerRadius = UDim.new(0, t.RadiusTable.TitleBar or Spec.RADIUS.titleBar) end
     end
@@ -1195,7 +1371,7 @@ function WindowModule.create(lib, config)
     window._paints[tab._paint] = tab._paint
     navCtx.lifetime:onDestroy(function() window._paints[tab._paint] = nil end)
     Pointer.activate(navCtx.lifetime, navButton, function() window:SelectTab(tab) end)
-    if not window._selectedTab then window:SelectTab(tab) end
+    if not window._selectedTab then window:SelectTab(tab) else tab._paint() end
     if #pendingMiniConfigs > 0 then
       for _, pending in ipairs(pendingMiniConfigs) do
         attachMiniConfig(pending)
@@ -1212,18 +1388,30 @@ function WindowModule.create(lib, config)
     local previous = window._selectedTab
     window._selectedTab = tab
     if panel.Visible and not window._intro then
-      local start = 0.25
-      motion:fade(tab.Instance, true, Motion.Duration.Surface, {
-        start = start,
-        easing = Motion.Curve.Enter,
+      local forward = not previous or table.find(window._tabs, tab) >= (table.find(window._tabs, previous) or 0)
+      local direction = forward and 1 or -1
+      local leaving = previous and previous.Instance.Visible
+      if leaving then
+        previous.Instance.Interactable = false
+        motion:fade(previous.Instance, false, Motion.Duration.PageOut, {
+          step = function(alpha)
+            previous.Instance.Position = UDim2.fromOffset(-direction * math.round((1 - alpha) * 4), 0)
+          end,
+        })
+      end
+      motion:fade(tab.Instance, true, Motion.Duration.PageIn, {
+        start = 0,
+        delay = leaving and Motion.Duration.PageOut - Motion.Duration.PageOverlap or 0,
+        easing = Motion.Curve.Responsive,
         step = function(alpha)
-          local remaining = math.clamp((1 - alpha) / (1 - start), 0, 1)
-          tab.Instance.Position = UDim2.fromOffset(0, math.round(Spec.PAGE_SLIDE * remaining))
+          local remaining = math.clamp(1 - alpha, 0, 1)
+          tab.Instance.Position = UDim2.fromOffset(direction * math.round(8 * remaining), math.round(Spec.PAGE_SLIDE * remaining))
         end,
       })
     end
     for _, other in ipairs(window._tabs) do
-      other.Instance.Visible = other == tab
+      other.Instance.Interactable = other == tab
+      if other ~= previous or not panel.Visible or window._intro then other.Instance.Visible = other == tab end
       if other == previous or other == tab then other._paint() end
     end
   end
@@ -1281,7 +1469,7 @@ function WindowModule.create(lib, config)
         subtitleLabel:Destroy()
         subtitleLabel = nil
       end
-      titleLabel.Position = UDim2.fromOffset(Spec.INSET + Spec.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, Spec.TITLEBAR_TITLE_Y)
+      titleLabel.Position = UDim2.fromOffset(Spec.INSET + metrics.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, metrics.TITLEBAR_TITLE_Y)
       return
     end
     if not subtitleLabel then
@@ -1294,18 +1482,19 @@ function WindowModule.create(lib, config)
       subtitleLabel.Font = Enum.Font.Gotham
       subtitleLabel.TextSize = Spec.TEXT.small
       subtitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-      subtitleLabel.Position = UDim2.fromOffset(Spec.INSET + Spec.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, Spec.TITLEBAR_TITLE_Y_SUB + Spec.TITLEBAR_TITLE_H)
+      subtitleLabel.Position = UDim2.fromOffset(Spec.INSET + metrics.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, metrics.TITLEBAR_TITLE_Y_SUB + Spec.TITLEBAR_TITLE_H)
       subtitleLabel.Size = UDim2.new(1, -Spec.TITLEBAR_TITLE_RIGHT, 0, Spec.TITLEBAR_SUB_H)
       subtitleLabel.Parent = titleBar
     end
     subtitleLabel.Text = text
-    titleLabel.Position = UDim2.fromOffset(Spec.INSET + Spec.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, Spec.TITLEBAR_TITLE_Y_SUB)
+    titleLabel.Position = UDim2.fromOffset(Spec.INSET + metrics.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, metrics.TITLEBAR_TITLE_Y_SUB)
   end
   function window:SetSize(size)
     if typeof(size) ~= "UDim2" then
       warn("[ExodusUi] SetSize precisa de um UDim2.")
       return
     end
+    window:Restore()
     manualSize = size
     zoom = 1
     panel.Size = size
@@ -1494,7 +1683,7 @@ function WindowModule.create(lib, config)
       local appearance = tab:AddSection(cfg.AppearanceTitle or "Aparência")
       appearance:AddDropdown(
         prefix .. ".Theme",
-        { Title = "Tema", Values = lib:GetThemes(), Default = theme.Name, Callback = function(name) lib:SetTheme(name) end }
+        { Title = "Tema", Values = lib:GetThemes(), Default = theme.Palette, Callback = function(name) lib:SetTheme(name) end }
       )
       appearance:AddColorpicker(prefix .. ".TextColor", {
         Title = "Cor dos textos",
@@ -1537,6 +1726,8 @@ function WindowModule.create(lib, config)
   if lib._windows then lib._windows[#lib._windows + 1] = window end
   window:SetFont(selectedFont)
   applyTheme()
+  if config.Fullscreen or config.ViewportMode then window:SetFullscreen(true)
+  elseif config.Maximized then window:Maximize() end
   window:_headers()
   local building, due = 0, false
 

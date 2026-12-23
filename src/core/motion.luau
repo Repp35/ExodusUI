@@ -2,6 +2,7 @@
 --!optimize 2
 -- [[ motion ]]
 
+local Depth = require(script.Parent.Parent.theme.depth)
 local Theme = require(script.Parent.Parent.theme.theme)
 local Spec = require(script.Parent.Parent.foundation.spec)
 local Fade = require(script.Parent.fade)
@@ -12,6 +13,10 @@ local Motion = {
   TextPulse = 0.12,
   Duration = {
     Intro = 0.4,
+    PageOut = 0.16,
+    PageIn = 0.32,
+    PageOverlap = 0.06,
+    Theme = 0.82,
     Surface = 0.2,
     PanelExit = 0.26,
     FloatingIntro = 0.24,
@@ -59,7 +64,7 @@ function Motion.new(lifetime, enabled)
   end
 
   -- property tweens
-  function motion:to(object, properties, duration, done, easing, direction)
+  function motion:to(object, properties, duration, done, easing, direction, delay)
     if lifetime._destroyed then return end
     local group = byObject[object]
     if group then
@@ -101,7 +106,7 @@ function Motion.new(lifetime, enabled)
     end
     easing, direction = resolveCurve(easing, direction, Motion.Curve.Responsive)
     local ok, tween = pcall(
-      function() return game:GetService("TweenService"):Create(object, TweenInfo.new(duration or Motion.Duration.Control, easing, direction), properties) end
+      function() return game:GetService("TweenService"):Create(object, TweenInfo.new(duration or Motion.Duration.Control, easing, direction, 0, false, delay or 0), properties) end
     )
     if not ok then
       for key, value in pairs(properties) do
@@ -187,7 +192,7 @@ function Motion.new(lifetime, enabled)
       if layer.stop then return end
     end
     local easing, direction = resolveCurve(options.easing, options.direction, Motion.Curve.Smooth)
-    motion:to(layer.clock, { Value = target }, duration, finish, easing, direction)
+    motion:to(layer.clock, { Value = target }, duration, finish, easing, direction, options.delay)
   end
   lifetime:onDestroy(function()
     for object in pairs(active) do
@@ -305,6 +310,7 @@ function Motion.outline(surface, exterior)
     edge = Instance.new("UIStroke")
     edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
     edge.Parent = surface
+    Depth.edge(surface, edge, exterior)
     local function refresh()
       if edge.Parent ~= surface then return end
       local background = surface:GetAttribute("ExodusOutlineSource") or surface.BackgroundColor3 or Theme.current.Surface
@@ -415,7 +421,7 @@ function Motion.feedback(button, motion, theme)
     local entering = level > feedbackLevel
     feedbackLevel = level
     motion:to(edge, {
-      Transparency = level == 2 and Spec.OUTLINE_PRESS_TRANSPARENCY or (level == 1 and Spec.OUTLINE_HOVER_TRANSPARENCY or Spec.OUTLINE_TRANSPARENCY),
+      Transparency = level == 2 and Spec.OUTLINE_PRESS_TRANSPARENCY or (level == 1 and Spec.OUTLINE_HOVER_TRANSPARENCY or surface:GetAttribute("RestingEdge") or Spec.OUTLINE_TRANSPARENCY),
     }, entering and Motion.Duration.OutlineIn or Motion.Duration.OutlineOut, nil, entering and Motion.Curve.Enter or Motion.Curve.Smooth)
   end
   if textBox then

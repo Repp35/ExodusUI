@@ -2,6 +2,7 @@
 --!optimize 2
 -- [[ assets ]]
 
+local Depth = require(script.Parent.depth)
 local Theme = require(script.Parent.theme)
 local Icons = require(script.Parent.icons)
 local Assets = {}
@@ -306,9 +307,55 @@ function Assets.resolveImage(icon)
   return nil
 end
 
+-- Artwork is optional. File loading may yield, so recheck the active theme after it returns.
+function Assets.artwork(panel, motion)
+  local art = Instance.new("ImageLabel")
+  art.Name = "ThemeArtwork"
+  art.AnchorPoint = Vector2.new(1, 1)
+  art.Position = UDim2.fromScale(1, 1)
+  art.Size = UDim2.fromScale(1, 1)
+  art.BackgroundTransparency = 1
+  art.ImageTransparency = 1
+  art.ScaleType = Enum.ScaleType.Fit
+  art.ZIndex = 0
+  art.Visible = false
+  art.Parent = panel
+  local aspect = Instance.new("UIAspectRatioConstraint")
+  aspect.AspectRatio = 1000 / 829
+  aspect.Parent = art
+  local revision = 0
+  return function(animate)
+    revision += 1
+    local ticket = revision
+    if Theme.current.Palette ~= "Kawaii" then
+      if art.Visible then
+        motion:to(art, { ImageTransparency = 1 }, animate and 0.16 or 0, function()
+          if ticket == revision then art.Visible = false end
+        end)
+      end
+      return
+    end
+    task.delay(0, function()
+      local image = Icons.themeImage("natsuki-kawaii")
+      if ticket ~= revision or not art.Parent or not image then return end
+      art.Image = image
+      art.Visible = true
+      motion:to(art, { ImageTransparency = 0.84 }, animate and 0.28 or 0)
+    end)
+  end
+end
+
 -- assets / apply recolor
 function Assets.applyRecolor(imageLabel, icon)
   if not imageLabel or type(icon) ~= "string" then return end
+  if icon == "exodus.logo" and registry[icon] and registry[icon].Builtin then
+    local name = Theme.current.Palette
+    local file = name == "Kawaii" and "ghost-kawaii" or ((name == "Claro" or name == "Escuro") and "ghost-neutral")
+    task.delay(0, function()
+      local source = (file and Icons.themeImage(file)) or Icons.resolveLogo()
+      if source and Theme.current.Palette == name and imageLabel.Parent then imageLabel.Image = source end
+    end)
+  end
   local entry = registry[icon] or CATALOG_BY_ID[icon]
   if entry and entry.Recolorable then
     imageLabel.ImageColor3 = entry.Builtin and Theme.current.Icon or Theme.current.AccentLight
@@ -335,10 +382,11 @@ function Assets.createIcon(parent, icon, properties)
   for key, value in pairs(properties) do
     pcall(function() label[key] = value end)
   end
-  Assets.applyRecolor(label, icon)
   label:SetAttribute("ExodusAsset", icon)
   instances[label] = icon
+  Depth.shadow(label, 2, 1, 0.73)
   label.Parent = parent
+  Assets.applyRecolor(label, icon)
   return label
 end
 

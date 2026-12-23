@@ -388,6 +388,22 @@ local function makeAdder(ctx, parent)
       return handle
     end
   end
+  local function place(handle)
+    order += 1
+    handle.Instance.LayoutOrder = order
+    return handle
+  end
+  function adder:AddSection(title)
+    if ctx.lifetime._destroyed then return end
+    return place(Tab.createSection(ctx, parent, title))
+  end
+  function adder:AddGroup(config, options)
+    if ctx.lifetime._destroyed then return end
+    return place(Tab.createGroup(ctx, parent, config, options))
+  end
+  function adder:SetVisible(value)
+    if self.Instance then self.Instance.Visible = value ~= false end
+  end
   return adder
 end
 
@@ -420,8 +436,22 @@ function Tab.createRow(ctx, parent)
   end
   layout.Wraps = true
   ctx.lifetime:connect(row:GetPropertyChangedSignal("AbsoluteSize"), arrange)
-  ctx.lifetime:connect(row.ChildAdded, arrange)
-  ctx.lifetime:connect(row.ChildRemoved, arrange)
+  local watchers = {}
+  local function removed(child)
+    local connection = watchers[child]
+    if connection then
+      connection:Disconnect()
+      ctx.lifetime:remove(connection)
+      watchers[child] = nil
+      arrange()
+    end
+  end
+  ctx.lifetime:connect(row.ChildAdded, function(child)
+    if not child:IsA("GuiObject") then return end
+    watchers[child] = ctx.lifetime:connect(child:GetPropertyChangedSignal("Visible"), arrange)
+    arrange()
+  end)
+  ctx.lifetime:connect(row.ChildRemoved, removed)
   local rowHandle = makeAdder(ctx, row)
   rowHandle.Instance = row
   rowHandle.Kind = "Row"
@@ -433,14 +463,21 @@ function Tab.createRow(ctx, parent)
 end
 
 -- tab / create group
-function Tab.createGroup(ctx, parent, config)
+function Tab.createGroup(ctx, parent, config, options)
+  if type(options) == "table" then
+    local id = config
+    config = table.clone(options)
+    config.Title = config.Title or id
+    config.Collapsible = config.Collapsible ~= false
+    if config.Collapsed == nil then config.Collapsed = config.Default == false end
+  end
   if type(config) == "string" then config = { Title = config } end
   config = type(config) == "table" and config or {}
   local theme = Theme.current
   local group = Instance.new("Frame")
   group.Name = "Group"
   group.BackgroundColor3 = theme.Surface
-  group.BackgroundTransparency = 0.2
+  group.BackgroundTransparency = theme.TransparencyTable.Element
   group.BorderSizePixel = 0
   group.AutomaticSize = Enum.AutomaticSize.Y
   group.Size = UDim2.new(1, 0, 0, 0)
@@ -449,7 +486,10 @@ function Tab.createGroup(ctx, parent, config)
   Layout.stack(group, 0, Spec.GAP, Spec.GAP)
   corner(group, theme.RadiusTable.Card or 10)
   stroke(group)
-  ctx.paints[1] = function() group.BackgroundColor3 = Theme.current.Surface end
+  ctx.paints[1] = function()
+    group.BackgroundColor3 = Theme.current.Surface
+    group.BackgroundTransparency = Theme.current.TransparencyTable.Element
+  end
   local title
   if config.Title then
     local titleParent = group
@@ -630,6 +670,7 @@ function Tab.create(ctx, pageParent, navButton, config, parentTab)
     label.Text = text
     label.Font = font
     label.TextSize = size
+    if ctx.desktop then label.TextXAlignment = Enum.TextXAlignment.Left end
     local token = name == "PageTitle" and "PageTitle" or "TextMuted"
     label.TextColor3 = Spec.textColor(label, theme[token])
     label.Size = UDim2.new(1, 0, 0, size + Spec.PAGE_HEADING_PAD)
@@ -751,8 +792,9 @@ function Tab.create(ctx, pageParent, navButton, config, parentTab)
   function tab:AddSection(title)
     if not destroyed then return Tab.createSection(ctx, page, title) end
   end
-  function tab:AddGroup(config)
-    if not destroyed then return Tab.createGroup(ctx, page, config) end
+  tab.AddSubPage = tab.AddPage
+  function tab:AddGroup(config, options)
+    if not destroyed then return Tab.createGroup(ctx, page, config, options) end
   end
   function tab:Select()
     if destroyed then return end

@@ -45,7 +45,7 @@ end
 
 -- capture
 local function capture(layer, node)
-  if node:IsA("UIStroke") then
+  if node:IsA("UIStroke") or node.ClassName == "UIBlur" or node.ClassName == "UIShadow" then
     attach(layer, node, "Transparency")
     return
   end

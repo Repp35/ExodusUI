@@ -6,7 +6,11 @@ local Pointer = {}
 local entries, scrolls, connections = {}, {}, {}
 local accepted = setmetatable({}, { __mode = "k" })
 local pending = setmetatable({}, { __mode = "k" })
-local session
+local session, lastPosition, lastTime
+function Pointer.recentPosition()
+  if lastTime and os.clock() - lastTime < 5 then return lastPosition end
+  return nil
+end
 local function primary(event) return event and (event.UserInputType == Enum.UserInputType.MouseButton1 or event.UserInputType == Enum.UserInputType.Touch) end
 
 -- point inside
@@ -122,6 +126,7 @@ local function ensure()
   end
   connect(input.InputBegan, function(event)
     if not primary(event) or not event.Position then return end
+    lastPosition, lastTime = event.Position, os.clock()
     local candidate = pending[event]
     pending[event] = nil
     accepted[event] = nil

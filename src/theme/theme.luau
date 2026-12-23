@@ -2,6 +2,7 @@
 --!optimize 2
 -- [[ theme ]]
 
+local Palettes = require(script.Parent.palettes)
 local Theme = {}
 local function rgb(r, g, b) return Color3.fromRGB(r, g, b) end
 local ACCENT_LIGHT = Color3.fromRGB(214, 228, 255)
@@ -9,8 +10,8 @@ local ACCENT_LIGHT = Color3.fromRGB(214, 228, 255)
 -- default theme
 local Exodus = {
   Name = "Exodus",
-  Background = rgb(17, 12, 28),
-  Surface = rgb(29, 22, 44),
+  Background = rgb(17, 12, 30),
+  Surface = rgb(42, 33, 61),
   Accent = rgb(143, 113, 247),
   AccentLight = ACCENT_LIGHT,
   Text = rgb(233, 240, 255),
@@ -20,11 +21,11 @@ local Exodus = {
   Warning = rgb(240, 190, 31),
   Error = rgb(245, 87, 87),
   Radius = 10,
-  Transparency = 0.03,
+  Transparency = 0.30,
   AccentPink = rgb(242, 91, 166),
   Icon = rgb(224, 232, 255),
-  Panel = rgb(17, 12, 28),
-  TitleBar = rgb(29, 22, 44),
+  Panel = rgb(17, 12, 30),
+  TitleBar = rgb(48, 38, 68),
   TitleBarLine = rgb(63, 57, 96),
   HeaderButton = rgb(43, 32, 63),
   HeaderButtonActive = rgb(143, 113, 247),
@@ -35,7 +36,7 @@ local Exodus = {
   FloatingButton = rgb(22, 17, 36),
   Readout = rgb(22, 17, 36),
   Scrollbar = rgb(143, 113, 247),
-  Element = rgb(29, 22, 44),
+  Element = rgb(54, 43, 74),
   ElementHover = rgb(29, 22, 44),
   Hover = rgb(29, 22, 44),
   HoverChange = 0.05,
@@ -48,8 +49,8 @@ local Exodus = {
   SectionAccent = rgb(188, 104, 206),
   Shadow = Color3.new(0, 0, 0),
   ToggleSlider = rgb(58, 46, 77),
-  ToggleToggled = rgb(154, 110, 252),
-  ToggleThumb = rgb(233, 240, 255),
+  ToggleToggled = rgb(157, 130, 236),
+  ToggleThumb = rgb(244, 239, 255),
   CheckboxOff = rgb(58, 46, 77),
   CheckboxOn = rgb(208, 108, 226),
   Checkmark = rgb(224, 232, 255),
@@ -74,7 +75,7 @@ local Exodus = {
   DialogButton = rgb(43, 32, 63),
   DialogButtonPrimary = rgb(143, 113, 247),
   DialogScrollbar = rgb(143, 113, 247),
-  Notification = rgb(17, 12, 28),
+  Notification = rgb(17, 12, 30),
   NotificationTitle = rgb(233, 240, 255),
   NotificationText = rgb(233, 240, 255),
   ToastInfo = rgb(70, 59, 136),
@@ -100,25 +101,27 @@ local Exodus = {
     Hold = rgb(242, 91, 166),
   },
   TransparencyTable = {
-    Panel = 0.03,
-    Element = 0.1,
+    Panel = 0.30,
+    Element = 0.64,
+    TitleBar = 0.55,
+    Navigation = 0.70,
     FloatingButton = 0.1,
-    HeaderButton = 0.3,
+    HeaderButton = 0.42,
     CloseButton = 0.12,
     ReloadButton = 0.12,
     Readout = 0.2,
-    Dialog = 0.02,
+    Dialog = 0.16,
     DialogHolder = 0.35,
     Toast = 0.2,
     Notification = 0.2,
     Disabled = 0.45,
     Divider = 0.35,
-    SecondaryText = 0.43,
-    PageDescription = 0.43,
+    SecondaryText = 0.28,
+    PageDescription = 0.28,
     BodyText = 0.43,
     SectionText = 0.17,
   },
-  Blur = { Enabled = true, Strength = 0.5 },
+  Blur = { Enabled = true, Strength = 0.8, Transparency = 0 },
   OutlineTable = {
     Thickness = 1,
     DarkFactor = 0.5,
@@ -154,6 +157,8 @@ local Exodus = {
   },
 }
 
+Exodus.Panel = Exodus.Background
+
 -- theme state
 Theme.themes = { Exodus = Exodus }
 Theme.defaultName = "Exodus"
@@ -173,14 +178,6 @@ local function resolve(defaults, overrides)
       out[key] = value
     end
   end
-  if out.Surface then
-    out.TitleBar = out.Surface
-    out.Element = out.Surface
-    out.DropdownFrame = out.Surface
-    out.DropdownHolder = out.Surface
-    out.DropdownOption = out.Surface
-  end
-  if out.Background then out.Panel = out.Background end
   return out
 end
 
@@ -198,7 +195,7 @@ function Theme.createTheme(name, tokens)
   local aliases = {
     Text = { "PageTitle", "TextMuted" },
     Background = { "Panel" },
-    Surface = { "Element", "TitleBar", "DropdownHolder" },
+    Surface = { "Element", "TitleBar", "DropdownHolder", "DropdownFrame", "DropdownOption" },
     Accent = { "HeaderButtonActive", "ToggleToggled", "SliderFill", "Scrollbar" },
   }
   for key, targets in pairs(aliases) do
@@ -220,71 +217,20 @@ function Theme.createTheme(name, tokens)
   return resolved
 end
 
--- neutral
-local function neutral(name, light)
-  local bg = light and rgb(237, 240, 246) or rgb(16, 18, 23)
-  local surface = light and rgb(255, 255, 255) or rgb(29, 32, 40)
-  local raised = light and rgb(225, 230, 240) or rgb(44, 48, 60)
-  local text = light and rgb(28, 33, 46) or rgb(239, 242, 250)
-  local muted = light and rgb(57, 66, 88) or rgb(194, 202, 221)
-  local edge = light and rgb(137, 149, 171) or rgb(91, 100, 123)
-  local accent = light and rgb(99, 75, 207) or rgb(151, 133, 251)
-  local tokens = {
-    Background = bg,
-    Surface = surface,
-    Text = text,
-    TextMuted = muted,
-    Outline = edge,
-    Divider = edge,
-    TitleBarLine = edge,
-    Accent = accent,
-    Icon = text,
-    AccentLight = light and accent or text,
-    Checkmark = rgb(255, 255, 255),
-    DropdownSelected = light and rgb(213, 206, 255) or rgb(70, 57, 127),
-    InputPlaceholder = muted,
-    SectionAccent = accent,
-    SelectionThumb = accent,
-    ActiveIndicator = accent,
-    ProgressFill = accent,
-    MiniText = text,
-    TransparencyTable = { SecondaryText = 0.12, BodyText = 0.08, Panel = 0.02 },
-  }
-  for _, key in ipairs({ "InputText", "NotificationText", "NotificationTitle", "DropdownOptionText" }) do
-    tokens[key] = text
-  end
-  for _, key in ipairs({ "MiniPanel", "MiniHeader", "Dialog", "Notification", "FloatingButton", "Readout", "Hover", "ElementHover", "Pressed" }) do
-    tokens[key] = surface
-  end
-  for _, key in ipairs({
-    "Input",
-    "InputFocused",
-    "DropdownSearch",
-    "Keybind",
-    "SelectionTrack",
-    "SliderRail",
-    "ToggleSlider",
-    "CheckboxOff",
-    "DialogButton",
-    "HeaderButton",
-    "PageButton",
-  }) do
-    tokens[key] = raised
-  end
-  Theme.createTheme(name, tokens)
-end
-neutral("Dark", false)
-neutral("Light", true)
+Palettes.install(Theme.createTheme)
+local aliases = { Dark = "Escuro", Light = "Claro", Ghost = "Exodus", ["Ghost Inc"] = "Exodus", Kwaii = "Kawaii" }
 
--- theme / set theme
 function Theme.setTheme(name)
+  local requested = name
+  if not Theme.themes[name] then name = aliases[name] or name end
   local definition = Theme.themes[name]
   if not definition then
     warn("[ExodusUi] Tema desconhecido: '" .. tostring(name) .. "'.")
     return nil
   end
   local resolved = resolve(Exodus, definition)
-  resolved.Name = name
+  resolved.Name = (requested == "Light" or requested == "Dark") and requested or name
+  resolved.Palette = name
   table.clear(Theme.current)
   for key, value in pairs(resolved) do
     Theme.current[key] = value
@@ -322,22 +268,33 @@ local blurUnsupported = false
 -- theme / blur
 function Theme.blur(surface, lifetime)
   if not surface or not surface:IsA("GuiObject") then return nil end
-  local current = Theme.current
-  if current.Blur and current.Blur.Enabled == false then return nil end
-  if blurUnsupported then return nil end
-  local existing = surface:FindFirstChild("ExodusBlur")
-  if existing then return existing end
-  local ok, modifier = pcall(Instance.new, "UIBlur")
-  if not ok or not modifier then
-    blurUnsupported = true
+  local settings = Theme.current.Blur
+  local modifier = surface:FindFirstChild("ExodusBlur")
+  if not settings.Enabled then
+    if modifier then modifier:Destroy() end
     return nil
   end
-  local applied = pcall(function()
+  if blurUnsupported then return nil end
+  if not modifier then
+    local ok, result = pcall(Instance.new, "UIBlur")
+    if not ok or not result then
+      blurUnsupported = true
+      return nil
+    end
+    modifier = result
+  end
+  -- The native modifier follows the parent's bounds and UICorner.
+  local ok = pcall(function()
+    local strength = tonumber(settings.Strength) or 0.5
+    local levels = Enum.UIBlurStrength
     modifier.Name = "ExodusBlur"
+    modifier.Strength = strength < 0.34 and levels.Light or (strength > 0.66 and levels.Heavy or levels.Medium)
+    modifier.Transparency = math.clamp(tonumber(settings.Transparency) or 0, 0, 1)
+    modifier.Enabled = true
     modifier.Parent = surface
   end)
-  if not applied then
-    pcall(function() modifier:Destroy() end)
+  if not ok then
+    modifier:Destroy()
     return nil
   end
   return modifier

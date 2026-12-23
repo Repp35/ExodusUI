@@ -117,7 +117,7 @@ Instance = {}
 
 -- instance mock
 function Instance.new(class)
-  if class == "UIBlur" then error("Unsupported") end
+  if class == "UIBlur" and not Instance.nativeBlur then error("Unsupported") end
   local object = {
     _type = "Instance",
     _props = {
@@ -1082,13 +1082,14 @@ do
   for tween in pairs(pendingTweens) do
     if tween._object.Name == "Opacity" and tween._properties.Value == 1 then slide = tween end
   end
-  assert(slide and slide._info[1] == 0.2 and slide._info[2] == Enum.EasingStyle.Sine and slide._info[3] == Enum.EasingDirection.Out)
-  assert(second.Instance.Position.Y.Offset == 8)
-  slide._object.Value = 0.625
-  assert(second.Instance.Position.Y.Offset == 4, "page opacity and slide use the same progress")
+  assert(slide and slide._info[1] == 0.32 and slide._info[2] == Enum.EasingStyle.Cubic and slide._info[3] == Enum.EasingDirection.Out)
+  assert(math.abs(slide._info[6] - 0.10) < 1e-6)
+  assert(second.Instance.Position.Y.Offset == 3 and second.Instance.Position.X.Offset == 8)
+  slide._object.Value = 0.5
+  assert(second.Instance.Position.Y.Offset == 2, "page opacity and slide use the same progress")
   win:SelectTab(first)
   win:SelectTab(second)
-  assert(second.Instance.Position.Y.Offset == 4, "rapid navigation resumes without a position jump")
+  assert(second.Instance.Position.Y.Offset == 2, "rapid navigation resumes without a position jump")
   finishTweens()
   assert(second.Instance.Visible and second.Instance.Position.Y.Offset == 0 and not first.Instance.Visible)
   local launcher = win.Gui:FindFirstChild("Launcher")
@@ -1190,6 +1191,12 @@ do
   beginPointer(titleBar, gesture)
   gesture.Position = Vector2.new(-200, 100)
   input.InputChanged:Fire(gesture)
+  for tween in pairs(pendingTweens) do
+    if tween._object == panel and tween._properties.Position then
+      assert(tween._info[1] == 0.075, "title drag follows a short tween")
+      tween:Finish()
+    end
+  end
   local outside = panel.Position.X.Offset
   input.InputEnded:Fire(gesture)
   local spring
@@ -1467,7 +1474,7 @@ end
 r4win:Destroy()
 r4:Destroy()
 local r5 = loadLibrary()
-local r5win = r5:CreateWindow({ Title = "R5", AllowOffscreen = "partial", Animations = true, Visible = true })
+local r5win = r5:CreateWindow({ Title = "R5", ResizeMode = "Scale", AllowOffscreen = "partial", Animations = true, Visible = true })
 local r5panel = r5win.Instance
 local r5titleBar = r5panel:FindFirstChild("TitleBar")
 local r5actions = r5titleBar:FindFirstChild("HeaderActions")
@@ -1521,7 +1528,7 @@ gripMove(Vector2.new(180, 260))
 assert(r5panel.Position.X.Offset == moveBeforePos.X.Offset + 40 and r5panel.Position.Y.Offset == moveBeforePos.Y.Offset + 30)
 assert(r5scale.Scale == beforeMoveScale, "move band does not resize")
 gripRelease()
-local noRsz = r5:CreateWindow({ Title = "NoRsz", Resizable = false })
+local noRsz = r5:CreateWindow({ Title = "NoRsz", MoveBands = true, Resizable = false })
 local noRszPanel = noRsz.Instance
 assert(noRszPanel:FindFirstChild("ResizeGrip") == nil, "Resizable=false has no grip")
 assert(noRszPanel:FindFirstChild("ResizeRight") == nil, "Resizable=false has no edge resize handle")
@@ -1850,7 +1857,7 @@ local function r5Tests()
   rszGui:GetPropertyChangedSignal("AbsoluteSize"):Fire()
   assert(rszScale.Scale == 1, "large viewport restores full scale")
   rszWin:Destroy()
-  local touchWin = r5:CreateWindow({ Title = "Touch", AllowOffscreen = "partial", Animations = false, Visible = true })
+  local touchWin = r5:CreateWindow({ Title = "Touch", ResizeMode = "Scale", AllowOffscreen = "partial", Animations = false, Visible = true })
   local touchPanel = touchWin.Instance
   local touchBar = touchPanel:FindFirstChild("TitleBar")
   local touchActions = touchBar:FindFirstChild("HeaderActions")

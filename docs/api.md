@@ -73,7 +73,7 @@ ExodusUi:CreateWindow({
     Animations = true,            -- false aplica o estado final sem tween
     IntroDuration = 0.4,          -- duração da entrada em segundos
     AutoScale = true,             -- ajusta a janela ao viewport; false mantém escala 1
-    Acrylic = true,               -- blur atrás (desliga se o executor não suporta)
+    Acrylic = true,               -- vidro e desfoque conforme suporte do cliente
     MinimizeKey = Enum.KeyCode.LeftControl,
     Folder = "ExodusUi",          -- pasta compartilhada pela instância
     OnRestart = nil,              -- função chamada no Reiniciar; recebe a Window
@@ -104,11 +104,20 @@ Window:GetTabs()                -- -> cópia das abas da janela
 Window:IsMinimized()            -- -> true quando a janela está minimizada
 Window:SetTitle(t) / Window:SetSubTitle(t)  -- título e subtítulo em runtime
 Window:SetSize(size)            -- redimensiona (UDim2); o fit recalcula a escala
+Window:Center() / Window:ResetSize()
+Window:Maximize() / Window:Restore() / Window:IsMaximized()
+Window:SetFullscreen(true) / Window:IsFullscreen()
 Window:Show() / Window:Hide() / Window:Toggle()
 Window:Close()                    -- encerra com transição
 Window:Restart()                  -- Reiniciar: destrói e chama OnRestart, se houver
 Window:Destroy()                  -- sai com fade e depois desmonta (não é imediato)
 ```
+
+### Janela e interação
+
+Sem tamanho explícito, a janela usa 840 × 520 no PC com mouse ou teclado e sem tela sensível ao toque. A versão de toque conserva a base de 580 × 460. A escala automática ajusta a janela à tela disponível. Um clique duplo no título alterna entre maximizar e restaurar. Arrastar uma borda para fora até o limite da tela ocupa a área inteira. Use o botão de restaurar para voltar.
+
+O redimensionamento pelas bordas ajusta cada eixo separadamente. Use `ResizeMode = "Scale"` para manter o zoom proporcional com faixas laterais de arraste. `SmoothDrag = false` desativa a suavização do movimento. `SetViewportMode` é um alias de `SetFullscreen`.
 
 ### Montagem, busca e atalhos
 
@@ -208,6 +217,8 @@ Section:SetFilter(query)          -- filtra títulos dos elementos diretos; "" r
 Section:SetCollapsed(b) / Section:IsCollapsed() -- também em Group
 Group:SetFilter(query) / Row:SetFilter(query)
 ```
+
+`AddSubPage` também chama `AddPage`. Para criar colunas de controles, use `local row = tab:AddRow()`, depois `row:AddSection("Entrada")` e `row:AddSection("Saída")`. Seções e grupos também aceitam subseções e grupos aninhados.
 
 Uma página interna tem o mesmo cabeçalho e métodos de controles de uma aba e usa a rolagem da aba principal. `Position = "Before"` coloca a página antes do conteúdo principal; `"After"` (padrão) coloca depois. Várias páginas são empilhadas na ordem de criação. Use `Page:SetPosition("Before")` para mover, `Page:Select()` para ir até ela, ou `Page:AddPage(...)` para aninhar outra página. `Window:GetTabs()` continua retornando apenas as abas da sidebar.
 
@@ -392,7 +403,11 @@ ExodusUi:CreateTheme("MeuTema", {
 })
 ```
 
-Os temas incluídos são `Exodus` (padrão), `Dark` e `Light`. Chaves desconhecidas e valores de tipo incompatível são ignorados. Tema controla apenas cores, transparência, blur, contornos e raios; estrutura, tamanho, fonte e lógica são independentes.
+Os temas incluídos são `Exodus` (padrão), `Kawaii`, `Claro` e `Escuro`. Os nomes antigos `Dark` e `Light` continuam aceitos. O Ghost padrão troca de imagem conforme a paleta e a arte Kawaii usa PNGs em `assets/themes`. Uma logo personalizada é preservada.
+
+Com `Acrylic = true`, a janela tenta usar `UIBlur`. Se o cliente não oferecer o modificador, usa vidro projetado diante da câmera e tenta profundidade de campo próxima quando não há outro efeito de profundidade ativo. Esse método aproxima os cantos e pode afetar objetos muito próximos da câmera. A qualidade depende do dispositivo. Use `CameraGlass = false` para desativar a projeção. Nenhum efeito preexistente do jogo é modificado.
+
+Chaves desconhecidas e valores de tipo incompatível são ignorados. Tema controla apenas cores, transparência, blur, contornos e raios; estrutura, tamanho, fonte e lógica são independentes.
 
 `Background` define a cor do painel; `Surface`, as superfícies; `Accent`, os destaques dos controles. Tokens específicos, como `Panel` ou `SliderFill`, têm prioridade quando fornecidos junto dos tokens semânticos.
 

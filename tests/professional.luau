@@ -556,3 +556,102 @@ local function exclusiveTouchAndMobile()
 end
 exclusiveTouchAndMobile()
 print("Exclusive touch, scroll, mobile scale and proportional resize checks passed")
+
+local function desktopVisuals()
+  input.MouseEnabled, input.KeyboardEnabled, input.TouchEnabled = true, true, false
+  Instance.nativeBlur = true
+  local lib = loadLibrary()
+  local win = lib:CreateWindow({ Title = "Visual", Visible = true, Animations = false })
+  local panel = win.Instance
+  win.Gui.AbsoluteSize = Vector2.new(1280, 800)
+  win:Fit()
+  assert(panel.Size.X.Offset == 840 and panel.Size.Y.Offset == 520)
+  local blur = panel:FindFirstChild("ExodusBlur")
+  assert(blur and blur.Enabled and blur.Strength == Enum.UIBlurStrength.Heavy)
+  assert(panel:FindFirstChild("Reflection") and panel:FindFirstChild("ExodusShadow"))
+  local tab = win:AddTab("Principal")
+  local row = tab:AddSubPage("Visual"):AddRow()
+  local left = row:AddSection("Tema")
+  local right = row:AddGroup("Preferências", { Default = false })
+  local toggle = left:AddToggle("keep", { Default = true })
+  assert(right:IsCollapsed() and #win:GetTabs() == 1)
+  local logo = find(panel, "LogoHolder"):FindFirstChild("Icon")
+  local original = logo.Image
+  for _, name in ipairs({ "Kawaii", "Escuro", "Claro", "Ghost Inc" }) do
+    assert(lib:SetTheme(name))
+    assert(toggle.Value and lib.Options.keep == toggle)
+    assert(panel:FindFirstChild("ExodusBlur") == blur)
+    local artwork = panel:FindFirstChild("ThemeArtwork")
+    assert(artwork.Visible == (name == "Kawaii"))
+    if name == "Kawaii" then
+      assert(artwork.Image:find("natsuki%-kawaii") and logo.Image:find("ghost%-kawaii"))
+      assert(lib:GetTheme().TitleBar.R ~= lib:GetTheme().Element.R)
+    elseif name == "Ghost Inc" then
+      assert(logo.Image == original)
+    else
+      assert(logo.Image:find("ghost%-neutral"))
+    end
+  end
+  lib:CreateTheme("Flat", { Blur = { Enabled = false } })
+  lib:SetTheme("Flat")
+  assert(not panel:FindFirstChild("ExodusBlur"))
+  lib:SetTheme("Exodus")
+  win:Maximize()
+  assert(win:IsMaximized() and panel.Size.X.Offset == 1232 and panel.Size.Y.Offset == 752)
+  win:SetViewportMode(true)
+  assert(win:IsFullscreen() and panel.Size.X.Offset == 1280 and panel.Size.Y.Offset == 800)
+  win:Restore()
+  assert(panel.Size.X.Offset == 840 and panel.Size.Y.Offset == 520)
+  local rightEdge = panel:FindFirstChild("ResizeRight")
+  beginPointer(rightEdge, { UserInputType = Enum.UserInputType.MouseButton1, Position = Vector2.new(445, 200) })
+  gripMove(Vector2.new(485, 200))
+  assert(panel.Size.X.Offset == 880 and panel.Size.Y.Offset == 520 and panel.Position.X.Offset == 20)
+  gripMove(Vector2.new(1279, 200))
+  gripRelease()
+  assert(win:IsFullscreen())
+  win:Restore()
+  assert(panel.Size.X.Offset == 840 and panel.Size.Y.Offset == 520)
+  lib:Destroy(true)
+  input.MouseEnabled, input.KeyboardEnabled, input.TouchEnabled = nil, nil, nil
+  Instance.nativeBlur = nil
+end
+desktopVisuals()
+print("Desktop geometry, native blur, themed artwork and nested columns passed")
+
+local function cameraFallback()
+  local world, camera = Instance.new("Workspace"), Instance.new("Camera")
+  local previousRun = services.RunService
+  local frames = signal()
+  services.Workspace, services.Lighting, services.RunService = world, Instance.new("Lighting"), { PreRender = frames }
+  local oldVector, oldFrame = Vector3, CFrame
+  Vector3 = { new = function(x, y, z) return { X = x, Y = y, Z = z } end }
+  CFrame = { new = function(x, y, z) return setmetatable({ x, y, z }, { __mul = function(_, b) return b end }) end }
+  camera.CFrame = CFrame.new(0, 0, 0)
+  camera.ViewportSize, camera.NearPlaneZ, camera.FieldOfView = Vector2.new(1280, 720), -0.5, 70
+  world.CurrentCamera = camera
+  local lib = loadLibrary()
+  local w = lib:CreateWindow({ Visible = true, Animations = false })
+  local visible = w.Instance:GetPropertyChangedSignal("Visible")
+  visible:Fire()
+  assert(frames:Count() == 1 and camera:FindFirstChild("ExodusNear").FarIntensity == 0)
+  local folder = camera:FindFirstChild("ExodusBackdrop")
+  assert(#folder:GetChildren() == 7)
+  frames:Fire()
+  w.Instance.AbsolutePosition = Vector2.new(10, 25)
+  frames:Fire()
+  assert(folder.Parent == camera)
+  w:Hide()
+  visible:Fire()
+  assert(frames:Count() == 0 and #camera:GetChildren() == 0)
+  local existing = Instance.new("DepthOfFieldEffect")
+  existing.Enabled, existing.Parent = true, services.Lighting
+  w:Show()
+  visible:Fire()
+  assert(camera:FindFirstChild("ExodusBackdrop") and not camera:FindFirstChild("ExodusNear") and existing.Enabled)
+  lib:Destroy(true)
+  assert(frames:Count() == 0 and #camera:GetChildren() == 0 and existing.Enabled)
+  services.Workspace, services.Lighting, services.RunService = nil, nil, previousRun
+  Vector3, CFrame = oldVector, oldFrame
+end
+cameraFallback()
+print("Camera fallback lifecycle and existing effects passed")
