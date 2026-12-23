@@ -4,19 +4,15 @@
   <p>UI Library · Ghost Inc.</p>
 </div>
 
-UI lib em Luau com componentes reutilizáveis, temas personalizáveis e animações. Suporta mouse, teclado, toque e gamepad.
+UI lib em Luau para executores, com componentes reutilizáveis, temas personalizáveis e animações. Suporta mouse, teclado, toque e gamepad.
 
 ## Instalação
 
-No Roblox Studio, copie o conteúdo de [`dist/main.luau`](dist/main.luau) para um ModuleScript chamado `ExodusUI` em `ReplicatedStorage`.
-
-Em um LocalScript:
-
 ```luau
-local ExodusUI = require(game:GetService("ReplicatedStorage"):WaitForChild("ExodusUI"))
-
-local window = ExodusUI:CreateWindow("Exodus")
-window:AddToggle("Exemplo", print)
+local UI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"))()
+local janela = UI:CreateWindow("Áudio")
+janela:AddToggle("Som", print)
+janela:AddSlider("Volume", { Min = 0, Max = 100, EnabledWhen = "Som" })
 ```
 
 ## Documentação
