@@ -1,19 +1,18 @@
+--!strict
 --!optimize 2
--- Overlay da ExodusUi: Notify (toast) + Dialog (modal).
--- Overlays compartilham o Gui da library; cada popup tem lifetime proprio.
+-- [[ overlay ]]
 
 local Pointer = require(script.Parent.Parent.core.pointer)
 local Theme = require(script.Parent.Parent.theme.theme)
 local Env = require(script.Parent.Parent.core.env)
 local Assets = require(script.Parent.Parent.theme.assets)
-
 local Lifetime = require(script.Parent.Parent.core.lifetime)
 local Spec = require(script.Parent.Parent.foundation.spec)
 local Motion = require(script.Parent.Parent.core.motion)
-
 local Overlay = {}
 local activeDialog
 
+-- own
 local function own(parent, root, font)
   local lifetime = parent and parent:child() or Lifetime.new()
   lifetime:connect(root.Destroying, function() lifetime:destroy() end)
@@ -24,51 +23,35 @@ local function own(parent, root, font)
   end)
   return lifetime
 end
-
 local overlayGui = nil
 
+-- get overlay gui
 local function getOverlayGui(lifetime)
-  if overlayGui and overlayGui.Parent then
-    return overlayGui
-  end
+  if overlayGui and overlayGui.Parent then return overlayGui end
   local parent = Env.parentGui()
-  if not parent then
-    return nil
-  end
+  if not parent then return nil end
   local gui = Instance.new("ScreenGui")
   gui.Name = "ExodusUiOverlay"
   gui.ResetOnSpawn = false
   gui.IgnoreGuiInset = true
   gui.DisplayOrder = 100
   gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-  if not pcall(function() gui.Parent = parent end) then
-    gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
-  end
+  if not pcall(function() gui.Parent = parent end) then gui.Parent = game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui") end
   overlayGui = gui
-  if lifetime then
-    lifetime:onDestroy(function()
-      if overlayGui == gui then
-        overlayGui = nil
-      end
-      pcall(function()
-        gui:Destroy()
-      end)
-    end)
-  end
+  if lifetime then lifetime:onDestroy(function()
+    if overlayGui == gui then overlayGui = nil end
+    pcall(function() gui:Destroy() end)
+  end) end
   return gui
 end
-
 local roots = {}
 
+-- get notify root
 local function getNotifyRoot(lifetime, channel)
   local notifyRoot = roots[channel]
   local gui = getOverlayGui(lifetime)
-  if not gui then
-    return nil
-  end
-  if notifyRoot and notifyRoot.Parent then
-    return notifyRoot
-  end
+  if not gui then return nil end
+  if notifyRoot and notifyRoot.Parent then return notifyRoot end
   local root = Instance.new("Frame")
   root.Name = "Notifications"
   root.BackgroundTransparency = 1
@@ -87,42 +70,41 @@ local function getNotifyRoot(lifetime, channel)
     local available = gui.AbsoluteSize.X
     if available > 0 then
       local max = channel == "banner" and Spec.PANEL_W or Spec.NOTIFY_W
-      root.Size = UDim2.fromOffset(math.max(1,math.min(max,available-2*Spec.NOTIFY_MARGIN)),0)
+      root.Size = UDim2.fromOffset(math.max(1, math.min(max, available - 2 * Spec.NOTIFY_MARGIN)), 0)
     end
   end
   resize()
-  lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"),resize)
+  lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"), resize)
   if channel == "bubble" then
     root.Name = "Bubbles"
-    root.AnchorPoint = Vector2.new(0.5,0.5)
-    root.Position = UDim2.fromScale(0.5,0.5)
+    root.AnchorPoint = Vector2.new(0.5, 0.5)
+    root.Position = UDim2.fromScale(0.5, 0.5)
     layout.VerticalAlignment = Enum.VerticalAlignment.Center
   elseif channel == "banner" then
     root.Name = "Banners"
-    root.AnchorPoint = Vector2.new(0.5,0)
-    root.Position = UDim2.new(0.5,0,0,Spec.NOTIFY_MARGIN)
+    root.AnchorPoint = Vector2.new(0.5, 0)
+    root.Position = UDim2.new(0.5, 0, 0, Spec.NOTIFY_MARGIN)
     layout.VerticalAlignment = Enum.VerticalAlignment.Top
   elseif channel == "left" then
     root.Name = "LeftNotifications"
-    root.AnchorPoint = Vector2.new(0,1)
-    root.Position = UDim2.new(0,Spec.NOTIFY_MARGIN,1,-Spec.NOTIFY_MARGIN)
+    root.AnchorPoint = Vector2.new(0, 1)
+    root.Position = UDim2.new(0, Spec.NOTIFY_MARGIN, 1, -Spec.NOTIFY_MARGIN)
   elseif channel == "toast" then
     root.Name = "Toasts"
-    root.AnchorPoint = Vector2.new(.5,1)
+    root.AnchorPoint = Vector2.new(0.5, 1)
     root.Position = UDim2.new(0.5, 0, 1, -Spec.NOTIFY_MARGIN)
   end
   roots[channel] = root
   return root
 end
 
+-- overlay / notify
 function Overlay.notify(lifetime, config, font)
   config = config or {}
   local channel = config.Channel or "corner"
-  if not table.find({"corner","toast","bubble","banner","left"},channel) then channel = "corner" end
-  local root = getNotifyRoot(lifetime,channel)
-  if not root then
-    return nil
-  end
+  if not table.find({ "corner", "toast", "bubble", "banner", "left" }, channel) then channel = "corner" end
+  local root = getNotifyRoot(lifetime, channel)
+  if not root then return nil end
   local theme = Theme.current
   local title = config.Title or "ExodusUi"
   local content = config.Content or ""
@@ -186,27 +168,28 @@ function Overlay.notify(lifetime, config, font)
     contentLabel.TextXAlignment = Enum.TextXAlignment.Center
     if content == "" then
       contentLabel.Visible = false
-      card.Size = UDim2.new(1,0,0,Spec.CARD_H)
-      titleLabel.Position = UDim2.fromOffset(titleLabel.Position.X.Offset,(Spec.CARD_H-Spec.CARD_TITLE_H)/2)
+      card.Size = UDim2.new(1, 0, 0, Spec.CARD_H)
+      titleLabel.Position = UDim2.fromOffset(titleLabel.Position.X.Offset, (Spec.CARD_H - Spec.CARD_TITLE_H) / 2)
     end
   end
   local destroyed = false
-  local motion = Motion.new(lifetime,config.Animations)
+  local motion = Motion.new(lifetime, config.Animations)
   card.Visible = false
   Motion.reveal(motion, card, true)
   local function close()
-    if destroyed then
-      return
-    end
+    if destroyed then return end
     destroyed = true
     Motion.reveal(motion, card, false, function() lifetime:destroy() end)
   end
-  Theme.blur(card,lifetime)
-  -- Os tipos continuam identificados pela cor do título, sem uma
-  -- segunda regra de contorno.
-  local tint = ({success=theme.Success, warning=theme.Warning, error=theme.Error, info=theme.Accent})[config.Type]
+  Theme.blur(card, lifetime)
+  local tint = ({ success = theme.Success, warning = theme.Warning, error = theme.Error, info = theme.Accent })[config.Type]
   if tint and not config.TitleColor and not config.TextColor then titleLabel.TextColor3 = tint end
-  titleLabel.Size = UDim2.new(1, config.Icon and -(Spec.INSET + Spec.ICON + Spec.CARD_GAP + Spec.NOTIFY_TITLE_RIGHT) or -(Spec.INSET + Spec.NOTIFY_TITLE_RIGHT), 0, Spec.CARD_TITLE_H)
+  titleLabel.Size = UDim2.new(
+    1,
+    config.Icon and -(Spec.INSET + Spec.ICON + Spec.CARD_GAP + Spec.NOTIFY_TITLE_RIGHT) or -(Spec.INSET + Spec.NOTIFY_TITLE_RIGHT),
+    0,
+    Spec.CARD_TITLE_H
+  )
   titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
   local dismiss = Instance.new("TextButton")
   dismiss.Name = "Dismiss"
@@ -216,9 +199,8 @@ function Overlay.notify(lifetime, config, font)
   dismiss.Size = UDim2.fromOffset(Spec.CONTROL_H, Spec.CONTROL_H)
   dismiss.Position = UDim2.new(1, -Spec.NOTIFY_DISMISS_X, 0, Spec.NOTIFY_DISMISS_Y)
   dismiss.Parent = card
-  -- Mantém o botão sem contorno.
   dismiss:SetAttribute("FeedbackSurface", "None")
-  Motion.feedback(dismiss,motion,theme)
+  Motion.feedback(dismiss, motion, theme)
   Pointer.activate(lifetime, dismiss, close)
   if duration and duration > 0 then
     local line = Instance.new("Frame")
@@ -229,12 +211,8 @@ function Overlay.notify(lifetime, config, font)
     line.Size = UDim2.new(1, -2 * Spec.INSET, 0, Spec.NOTIFY_LINE_H)
     line.Parent = card
     if motion.Enabled then motion:to(line, { Size = UDim2.fromOffset(0, Spec.NOTIFY_LINE_H) }, duration, nil, Motion.Curve.Linear) end
-    local ok = pcall(function()
-      lifetime:delay(duration, close)
-    end)
-    if not ok and lifetime then
-      lifetime:onDestroy(close)
-    end
+    local ok = pcall(function() lifetime:delay(duration, close) end)
+    if not ok and lifetime then lifetime:onDestroy(close) end
   end
   local notification = { Close = close, Instance = card }
   function notification:SetTextColor(color, role) Spec.setTextColor(card, color, role) end
@@ -244,7 +222,7 @@ function Overlay.notify(lifetime, config, font)
     action.Name = "Action"
     action.Text = ""
     action.BackgroundTransparency = 1
-    action.Size = UDim2.new(1,-Spec.NOTIFY_DISMISS_X,1,0)
+    action.Size = UDim2.new(1, -Spec.NOTIFY_DISMISS_X, 1, 0)
     action.Parent = card
     Pointer.activate(lifetime, action, function()
       if destroyed then return end
@@ -254,19 +232,18 @@ function Overlay.notify(lifetime, config, font)
   end
   function notification:SetText(text)
     contentLabel.Visible = true
-    card.Size = UDim2.new(1,0,0,Spec.NOTIFY_CARD_H)
-    titleLabel.Position = UDim2.fromOffset(titleLabel.Position.X.Offset,Spec.NOTIFY_TITLE_Y)
-    Motion.text(motion, contentLabel, text or "", theme.TransparencyTable.BodyText) end
+    card.Size = UDim2.new(1, 0, 0, Spec.NOTIFY_CARD_H)
+    titleLabel.Position = UDim2.fromOffset(titleLabel.Position.X.Offset, Spec.NOTIFY_TITLE_Y)
+    Motion.text(motion, contentLabel, text or "", theme.TransparencyTable.BodyText)
+  end
   return notification
 end
 
--- Dialog modal. Buttons = { { Title, Callback } }.
+-- overlay / dialog
 function Overlay.dialog(lifetime, config, owner, font, animations)
   config = config or {}
   local gui = getOverlayGui(owner or lifetime)
-  if not gui then
-    return nil
-  end
+  if not gui then return nil end
   local theme = Theme.current
   local windowOwner = lifetime
   local parentDialog = config._ParentDialog
@@ -274,7 +251,9 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     if parentDialog ~= activeDialog then return nil end
     parentDialog.Holder.Interactable = false
   else
-    while activeDialog do activeDialog:Close(true) end
+    while activeDialog do
+      activeDialog:Close(true)
+    end
   end
   local width = math.clamp(tonumber(config.Width) or Spec.DIALOG_DEFAULT_W, Spec.DIALOG_MIN_W, Spec.DIALOG_MAX_W)
   local height = math.clamp(tonumber(config.Height) or (config.Build and Spec.DIALOG_BUILD_H or Spec.DIALOG_DEFAULT_H), Spec.DIALOG_MIN_H, Spec.DIALOG_MAX_H)
@@ -292,7 +271,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   outside.Name = "Backdrop"
   outside.Text = ""
   outside.BackgroundTransparency = 1
-  outside.Size = UDim2.fromScale(1,1)
+  outside.Size = UDim2.fromScale(1, 1)
   outside.Selectable = false
   outside.Parent = holder
   local box = Instance.new("Frame")
@@ -324,7 +303,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     motion:to(scale, { Scale = goal }, Motion.Duration.Surface, nil, Motion.Curve.Enter)
   end
   fit()
-  lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"),fit)
+  lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"), fit)
   holder.BackgroundTransparency = 1
   motion:to(holder, { BackgroundTransparency = theme.TransparencyTable.DialogHolder }, Motion.Duration.Surface, nil, Motion.Curve.Enter)
   local corner = Instance.new("UICorner")
@@ -376,18 +355,20 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     end
   end)
   function dialog:Close(immediate)
-    if immediate then lifetime:destroy() return end
+    if immediate then
+      lifetime:destroy()
+      return
+    end
     if destroyed then return end
     destroyed = true
     closing = true
     box.Interactable = false
     motion:fade(box, false, Motion.Duration.Surface)
     motion:to(scale, { Scale = scale.Scale * Spec.ENTER_SCALE }, Motion.Duration.Surface, nil, Motion.Curve.Smooth)
-    motion:to(holder, { BackgroundTransparency = 1 }, Motion.Duration.Surface, function() lifetime:destroy() end,
-      Motion.Curve.Smooth)
+    motion:to(holder, { BackgroundTransparency = 1 }, Motion.Duration.Surface, function() lifetime:destroy() end, Motion.Curve.Smooth)
   end
   Pointer.activate(lifetime, outside, function() dialog:Close() end)
-  lifetime:connect(input.InputBegan,function(key)
+  lifetime:connect(input.InputBegan, function(key)
     if dialog == activeDialog and (key.KeyCode == Enum.KeyCode.Escape or key.KeyCode == Enum.KeyCode.ButtonB) then dialog:Close() end
   end)
   if config.Render then
@@ -422,7 +403,6 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     contentLabel.Visible = contentLabel.Text ~= ""
     dialog.Body = body
   end
-
   local actions = Instance.new("ScrollingFrame")
   actions.Name = "Actions"
   actions.BackgroundTransparency = 1
@@ -432,8 +412,6 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   actions.ScrollBarThickness = 0
   actions.ScrollBarImageColor3 = theme.Scrollbar
   actions.Parent = box
-  -- O viewport tem respiro além da borda dos botões; o canvas inclui
-  -- esse respiro até na última posição de rolagem.
   local edge = Spec.DIALOG_ACTIONS_EDGE
   local viewportWidth = width - 2 * (Spec.INSET - edge)
   local available = viewportWidth - 2 * edge
@@ -474,9 +452,6 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   function dialog:AddButton(buttonConfig)
     if destroyed or type(buttonConfig) ~= "table" then return nil end
     count += 1
-    -- Icon (opcional): nome de asset registrado. So icone fica
-    -- quadrado e pequeno; icone + texto fica com o icone ao lado do
-    -- texto; so texto fica exatamente como hoje.
     local hasIcon = type(buttonConfig.Icon) == "string" and buttonConfig.Icon ~= ""
     local hasText = type(buttonConfig.Title) == "string" and buttonConfig.Title ~= ""
     local iconOnly = hasIcon and not hasText
@@ -485,12 +460,11 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     local button = Instance.new("TextButton")
     button.Name = "Button"
     local style = buttonConfig.Style or (count == 1 and "primary" or "secondary")
-    button.BackgroundColor3 = style == "danger" and theme.CloseButton
-      or (style == "primary" and theme.DialogButtonPrimary or theme.DialogButton)
+    button.BackgroundColor3 = style == "danger" and theme.CloseButton or (style == "primary" and theme.DialogButtonPrimary or theme.DialogButton)
     button.BorderSizePixel = 0
     button.LayoutOrder = count
     button.Text = hasText and buttonConfig.Title or (hasIcon and "" or "OK")
-    button.TextColor3 = buttonConfig.TextColor or config.TextColor or ((style == "danger" or style == "primary") and Color3.new(1,1,1) or theme.Text)
+    button.TextColor3 = buttonConfig.TextColor or config.TextColor or ((style == "danger" or style == "primary") and Color3.new(1, 1, 1) or theme.Text)
     button.TextTruncate = Enum.TextTruncate.AtEnd
     button.Font = Enum.Font.GothamMedium
     button.TextSize = Spec.TEXT.control
@@ -531,19 +505,15 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     end)
     return button
   end
-  for _, buttonConfig in ipairs(buttons) do dialog:AddButton(buttonConfig) end
-  if lifetime then
-    lifetime:onDestroy(function()
-      dialog:Close()
-    end)
+  for _, buttonConfig in ipairs(buttons) do
+    dialog:AddButton(buttonConfig)
   end
-  motion:fade(box, true, Motion.Duration.Surface, {easing=Motion.Curve.Enter})
+  if lifetime then lifetime:onDestroy(function() dialog:Close() end) end
+  motion:fade(box, true, Motion.Duration.Surface, { easing = Motion.Curve.Enter })
   return dialog
 end
 
--- Confirm Box (6.13): um Dialog com Cancelar + Confirmar. Cancelar (ou
--- fechar pelo fundo / Escape) so fecha o modal e preserva a interface e
--- seu estado; Confirmar fecha o modal e roda OnConfirm. Devolve o dialog.
+-- overlay / confirm
 function Overlay.confirm(lifetime, config, owner, font, animations)
   config = config or {}
   local onConfirm = config.OnConfirm
@@ -571,7 +541,6 @@ function Overlay.confirm(lifetime, config, owner, font, animations)
     },
   }, owner, font, animations)
 end
-
 function Overlay.closeDialogs(owner)
   local dialog = activeDialog
   while dialog do
@@ -580,7 +549,6 @@ function Overlay.closeDialogs(owner)
     dialog = parent
   end
 end
-
 function Overlay.busy() return activeDialog ~= nil end
 function Overlay.canInteract(dialog) return activeDialog == dialog end
 

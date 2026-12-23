@@ -1,4 +1,7 @@
+--!strict
 --!optimize 2
+-- [[ mini ]]
+
 local Motion = require(script.Parent.Parent.core.motion)
 local Pointer = require(script.Parent.Parent.core.pointer)
 local Scope = require(script.Parent.Parent.core.scope)
@@ -9,9 +12,9 @@ local Theme = require(script.Parent.Parent.theme.theme)
 local Assets = require(script.Parent.Parent.theme.assets)
 local Controls = require(script.Parent.controls)
 local Overlay = require(script.Parent.overlay)
-
 local Mini = {}
 
+-- mini / create
 function Mini.create(ctx, id, config)
   if type(config) ~= "table" then config = {} end
   local theme = Theme.current
@@ -26,14 +29,9 @@ function Mini.create(ctx, id, config)
       end
     end
   end
-  if bound and ((choices and not choiceIndex(bound.Value)) or (not choices and type(bound.Value) ~= "boolean")) then
-    bound = nil
-  end
+  if bound and ((choices and not choiceIndex(bound.Value)) or (not choices and type(bound.Value) ~= "boolean")) then bound = nil end
   local action = config.Action == true
   local stateful = not action
-  -- Forma (6.1): quadrado por padrao, 48x48. Pilula so sob demanda
-  -- (Shape = "pill" ou SetShape("Pill")). Antes, mini com estado sem
-  -- Shape virava pilula (144x48); agora vira quadrado.
   local shape = config.Shape
   if shape ~= "pill" and shape ~= "circle" and shape ~= "panel" then shape = "square" end
   if config.Square == true and shape ~= "panel" then shape = "square" end
@@ -57,7 +55,6 @@ function Mini.create(ctx, id, config)
     value = choices[index].Value
   end
   if bound then value = bound.Value end
-
   local root = Instance.new("Frame")
   root.Name = "Mini_" .. tostring(id)
   root.BackgroundColor3 = theme.MiniPanel
@@ -73,11 +70,8 @@ function Mini.create(ctx, id, config)
   local life = scope.lifetime
   local motion = Motion.new(life, ctx.animations)
   if config.Acrylic ~= false and not invisible then Theme.blur(root, life) end
-
   local header, headerGradient
   if panel then
-    -- A faixa superior pertence ao próprio fundo arredondado. UICorner
-    -- não recorta os filhos, então o título não pode desenhar outro fundo.
     headerGradient = Instance.new("UIGradient")
     headerGradient.Rotation = 90
     headerGradient.Parent = root
@@ -93,7 +87,6 @@ function Mini.create(ctx, id, config)
     header.Active = true
     header.Parent = root
   end
-
   local button = Instance.new("TextButton")
   button.Name = "ActionButton"
   button.BorderSizePixel = 0
@@ -106,14 +99,11 @@ function Mini.create(ctx, id, config)
   if panel then
     Motion.outline(button)
   else
-    -- A raiz já cobre toda a superfície do botão.
     button:SetAttribute("FeedbackSurface", "Parent")
   end
   button.Parent = root
   if not panel then
-    life:connect(button:GetPropertyChangedSignal("BackgroundColor3"), function()
-      root:SetAttribute("ExodusOutlineSource", button.BackgroundColor3)
-    end)
+    life:connect(button:GetPropertyChangedSignal("BackgroundColor3"), function() root:SetAttribute("ExodusOutlineSource", button.BackgroundColor3) end)
   end
   local textSize = Instance.new("UITextSizeConstraint")
   textSize.MaxTextSize = panel and Spec.MINI_TEXT_MAX_PANEL or Spec.MINI_TEXT_MAX
@@ -129,7 +119,6 @@ function Mini.create(ctx, id, config)
     icon.Parent = button
     Assets.createIcon(icon, config.Icon)
   end
-
   local mini = { Id = id, Instance = root, Button = button, Header = header }
   local shown, held, moved = false, nil, false
   local cancelDrag
@@ -151,13 +140,9 @@ function Mini.create(ctx, id, config)
     if stateful then text = panel and stateText or (caption .. "\n" .. stateText) end
     local oldText = button.Text
     button.Text = icon and "" or text
-    if oldText ~= button.Text and motion.Enabled and not invisible then
-      button.TextTransparency = math.max(button.TextTransparency, Motion.TextPulse)
-    end
+    if oldText ~= button.Text and motion.Enabled and not invisible then button.TextTransparency = math.max(button.TextTransparency, Motion.TextPulse) end
     local tint = stateColors[value] or color or (selected and selected.Color)
-    if typeof(tint) ~= "Color3" then
-      tint = stateful and (value == true and theme.MiniButtonOn or theme.MiniButtonOff) or theme.HeaderButton
-    end
+    if typeof(tint) ~= "Color3" then tint = stateful and (value == true and theme.MiniButtonOn or theme.MiniButtonOff) or theme.HeaderButton end
     if header then
       headerGradient.Color = ColorSequence.new({
         ColorSequenceKeypoint.new(0, theme.MiniHeader),
@@ -170,9 +155,6 @@ function Mini.create(ctx, id, config)
     end
     root.BackgroundColor3 = panel and Color3.new(1, 1, 1) or theme.MiniPanel
     root.BackgroundTransparency = panel and (invisible and 1 or transparency) or 1
-    -- Invisivel: some visualmente, mas a hitbox continua — o botao
-    -- segue clicavel e arrastavel. O contorno some junto (o reveal
-    -- respeita NoOutline e nao o reexibe).
     root:SetAttribute("NoOutline", invisible)
     button:SetAttribute("NoOutline", invisible)
     local edgeTransparency = invisible and 1 or Spec.OUTLINE_TRANSPARENCY
@@ -196,7 +178,7 @@ function Mini.create(ctx, id, config)
       TextTransparency = invisible and 1 or (enabled and 0 or (theme.TransparencyTable.Disabled or 0.6)),
     }, (invisible or not root.Visible) and 0 or nil)
   end
-  function mini:Fit(w,h)
+  function mini:Fit(w, h)
     if config.AllowOffscreen == true or dragging then return end
     local viewport = ctx.gui.AbsoluteSize
     if viewport.X <= 0 or viewport.Y <= 0 then return end
@@ -210,23 +192,15 @@ function Mini.create(ctx, id, config)
     local newWidth = math.min(width * factor, math.max(Spec.MINI_MIN, viewport.X - Spec.MINI_EDGE_MARGIN))
     local newHeight = math.min(height * factor, math.max(Spec.MINI_MIN, viewport.Y - Spec.MINI_EDGE_MARGIN))
     motion:to(root, { Size = UDim2.fromOffset(newWidth, newHeight) })
-    mini:Fit(newWidth,newHeight)
+    mini:Fit(newWidth, newHeight)
   end
   life:connect(ctx.gui:GetPropertyChangedSignal("AbsoluteSize"), resize)
   local function appearance()
-    -- Raio explicito vence a forma; sem ele, a forma decide: quadrado
-    -- usa o raio da mini quadrada (12, mais arredondado que o quadrado
-    -- comum de 5), painel o raio do painel, resto e redondo (0.5 =
-    -- pilula/circulo).
     local radius = cornerRadius ~= nil and UDim.new(0, cornerRadius)
-      or (square and UDim.new(0, Spec.RADIUS.miniSquare)
-      or (panel and UDim.new(0, theme.RadiusTable.MiniPanel) or UDim.new(0.5, 0)))
+      or (square and UDim.new(0, Spec.RADIUS.miniSquare) or (panel and UDim.new(0, theme.RadiusTable.MiniPanel) or UDim.new(0.5, 0)))
     motion:to(corner, { CornerRadius = radius })
     motion:to(buttonCorner, { CornerRadius = panel and UDim.new(0, theme.RadiusTable.Control) or radius })
   end
-  -- Troca a forma em runtime (6.1): "square", "pill" ou "circle".
-  -- Painel nao muda por aqui (o header so existe na criacao). Recalcula
-  -- largura/altura da forma e o raio do canto.
   local function applyShape(newShape)
     if newShape ~= "square" and newShape ~= "pill" and newShape ~= "circle" then return false end
     if panel then return false end
@@ -244,18 +218,15 @@ function Mini.create(ctx, id, config)
     applyShape(newShape)
   end
   function mini:GetShape() return shape end
-
   function mini:SetTextColor(textColor, role)
     Spec.setTextColor(root, textColor, role)
     paint()
   end
-  -- Troca o titulo em runtime (a mini pill mostra titulo + estado).
   function mini:SetText(text)
     config.Title = text or ""
     if header then header.Text = config.Title end
     paint()
   end
-  -- Desabilita o botao: sem clique e com o texto apagado.
   function mini:SetEnabled(nextEnabled)
     enabled = nextEnabled ~= false
     paint()
@@ -288,7 +259,10 @@ function Mini.create(ctx, id, config)
     paint()
   end
   function mini:SetPosition(position)
-    if typeof(position) == "UDim2" then motion:to(root, {Position=position}, 0) mini:Fit() end
+    if typeof(position) == "UDim2" then
+      motion:to(root, { Position = position }, 0)
+      mini:Fit()
+    end
   end
   function mini:SetDimensions(newWidth, newHeight)
     width = State.clampNumber(newWidth, 28, 512, width)
@@ -316,8 +290,6 @@ function Mini.create(ctx, id, config)
   end
   function mini:SetSquare(enabled)
     if panel then
-      -- Painel nao muda de forma; SetSquare so muda o raio do canto
-      -- (comportamento antigo), agora para o raio da mini quadrada.
       square = enabled == true
       appearance()
     elseif enabled == true then
@@ -327,8 +299,6 @@ function Mini.create(ctx, id, config)
     end
     sync("Square", square)
   end
-  -- Raio do canto explicito, em px: vence a forma. Sem numero, volta
-  -- a ser a forma que decide.
   function mini:SetCornerRadius(radius)
     if typeof(radius) == "number" then
       cornerRadius = State.clampNumber(radius, 0, 999, cornerRadius)
@@ -338,29 +308,23 @@ function Mini.create(ctx, id, config)
     end
     appearance()
   end
-  -- Invisivel visualmente, clicavel: some tudo (fundo, texto, icone,
-  -- contorno) mas a hitbox continua — da pra clicar e arrastar.
   function mini:SetInvisible(nextInvisible)
     local nextValue = nextInvisible == true
     if invisible ~= nextValue then
-      -- Finaliza o fade corrente antes de trocar as opacidades base.
-      -- Assim nenhuma animação antiga restaura um fundo ou contorno.
       if root.Visible then Motion.reveal(motion, root, shown, nil, nil, 0) end
       invisible = nextValue
       local blur = root:FindFirstChild("ExodusBlur")
-      if invisible and blur then blur:Destroy()
-      elseif not invisible and config.Acrylic ~= false then Theme.blur(root, life) end
+      if invisible and blur then
+        blur:Destroy()
+      elseif not invisible and config.Acrylic ~= false then
+        Theme.blur(root, life)
+      end
       paint()
     end
     sync("Invisible", invisible)
   end
   function mini:IsInvisible() return invisible end
-
-  -- Pressao da mini (6.2): so a escala (0.96), sem transparencia — a
-  -- mini permanece opaca no clique. A entrada/saida com fade e escala
-  -- vem do Motion.reveal em Show()/Hide().
   local miniPress, miniRelease = Motion.pressScale(motion, root, Spec.PRESS_SCALE)
-
   local function release()
     if not held then return end
     held = nil
@@ -394,23 +358,27 @@ function Mini.create(ctx, id, config)
     if root.Visible then Motion.reveal(motion, root, false, nil, nil, invisible and 0 or Motion.Duration.MiniReveal) end
   end
   function mini:SetVisible(visible)
-    if visible then self:Show() else self:Hide() end
+    if visible then
+      self:Show()
+    else
+      self:Hide()
+    end
   end
   function mini:Toggle()
-    if shown then mini:Hide() else mini:Show() end
+    if shown then
+      mini:Hide()
+    else
+      mini:Show()
+    end
   end
-
   local input = game:GetService("UserInputService")
   local dragStart, initial
-  local function canInteract()
-    return shown and not Overlay.busy() and not life._destroyed
-  end
-  -- O arraste permite cruzar a borda. Fit aplica o retorno ao soltar.
+  local function canInteract() return shown and not Overlay.busy() and not life._destroyed end
   cancelDrag = Controls.drag(life, header or button, function(event)
     moved = false
     if locked or config.Movable == false or not canInteract() then return false end
     dragStart, initial = event.Position, root.Position
-    motion:to(root, {Position=initial}, 0)
+    motion:to(root, { Position = initial }, 0)
   end, function(event)
     if not canInteract() then return end
     local dx, dy = event.Position.X - dragStart.X, event.Position.Y - dragStart.Y
@@ -421,12 +389,10 @@ function Mini.create(ctx, id, config)
     local position = initial + UDim2.fromOffset(dx, dy)
     if config.AllowOffscreen ~= true then
       local viewport = ctx.gui.AbsoluteSize
-      position = UDim2.fromOffset(position.X.Scale * viewport.X + position.X.Offset,
-        position.Y.Scale * viewport.Y + position.Y.Offset)
-      position = Layout.bounds(position, viewport, root.Size.X.Offset, root.Size.Y.Offset, nil,
-        Spec.MINI_DRAG_VISIBLE) or position
+      position = UDim2.fromOffset(position.X.Scale * viewport.X + position.X.Offset, position.Y.Scale * viewport.Y + position.Y.Offset)
+      position = Layout.bounds(position, viewport, root.Size.X.Offset, root.Size.Y.Offset, nil, Spec.MINI_DRAG_VISIBLE) or position
     end
-    motion:to(root, {Position=position}, 0)
+    motion:to(root, { Position = position }, 0)
   end, function()
     local wasDragging = dragging
     dragging = false
@@ -440,7 +406,6 @@ function Mini.create(ctx, id, config)
     sync("Locked", locked)
   end
   function mini:IsLocked() return locked end
-
   local function press(event)
     moved = false
     if not enabled or not canInteract() or held then return end
@@ -452,10 +417,15 @@ function Mini.create(ctx, id, config)
   life:connect(button.InputBegan, function(event)
     if event.KeyCode == Enum.KeyCode.ButtonA then press(event) end
   end)
-  life:connect(input.InputEnded, function(event) if event == held then release() end end)
+  life:connect(input.InputEnded, function(event)
+    if event == held then release() end
+  end)
   life:connect(input.WindowFocusReleased, release)
   Pointer.activate(life, button, function()
-    if not enabled or not canInteract() or moved then moved = false return end
+    if not enabled or not canInteract() or moved then
+      moved = false
+      return
+    end
     if stateful then
       if choices then
         mini:SetState(choices[(choiceIndex(value) or 0) % #choices + 1].Value)
@@ -465,7 +435,6 @@ function Mini.create(ctx, id, config)
     end
     if type(config.Callback) == "function" then pcall(config.Callback, value) end
   end)
-
   function mini:AddSettings(container, prefix)
     if settings then return settings end
     prefix = prefix or ("Mini." .. tostring(id))
@@ -489,37 +458,62 @@ function Mini.create(ctx, id, config)
       end
     end
     add("AddToggle", "Square", { Title = "Cantos quadrados", Default = square }, mini.SetSquare)
-    add("AddSlider", "Scale", { Title = "Tamanho", Default = math.round(factor * 100), Min = 50, Max = 200, Suffix = "%" },
-      function(self, percent) self:SetScale(percent / 100) end)
-    add("AddSlider", "Transparency", { Title = "Transparência", Default = math.round(transparency * 100), Min = 0, Max = 100, Suffix = "%" },
-      function(self, percent) self:SetTransparency(percent / 100) end)
+    add(
+      "AddSlider",
+      "Scale",
+      { Title = "Tamanho", Default = math.round(factor * 100), Min = 50, Max = 200, Suffix = "%" },
+      function(self, percent) self:SetScale(percent / 100) end
+    )
+    add(
+      "AddSlider",
+      "Transparency",
+      { Title = "Transparência", Default = math.round(transparency * 100), Min = 0, Max = 100, Suffix = "%" },
+      function(self, percent) self:SetTransparency(percent / 100) end
+    )
     add("AddColorpicker", "Color", { Title = "Cor", Default = color or theme.HeaderButton }, mini.SetColor)
     add("AddToggle", "Locked", { Title = "Travar posição", Default = locked }, mini.SetLocked)
     add("AddToggle", "Invisible", { Title = "Invisível (segue clicável)", Default = invisible }, mini.SetInvisible)
-    local shapeRadiusPx = square and Spec.RADIUS.miniSquare
-      or (panel and theme.RadiusTable.MiniPanel or math.floor(math.min(width, height) / 2))
-    add("AddSlider", "CornerRadius", { Title = "Raio do canto", Default = cornerRadius ~= nil and math.round(cornerRadius) or shapeRadiusPx, Min = 0, Max = Spec.MINI_CORNER_MAX, Suffix = "px" },
-      function(self, radius) self:SetCornerRadius(radius) end)
-    add("AddSlider", "Width", { Title = "Largura", Default = math.round(width), Min = Spec.MINI_MIN, Max = Spec.MINI_MAX_W, Suffix = "px" },
-      function(self, newWidth) self:SetDimensions(newWidth, height) end)
-    add("AddSlider", "Height", { Title = "Altura", Default = math.round(height), Min = Spec.MINI_MIN, Max = Spec.MINI_MAX_H, Suffix = "px" },
-      function(self, newHeight) self:SetDimensions(width, newHeight) end)
+    local shapeRadiusPx = square and Spec.RADIUS.miniSquare or (panel and theme.RadiusTable.MiniPanel or math.floor(math.min(width, height) / 2))
+    add("AddSlider", "CornerRadius", {
+      Title = "Raio do canto",
+      Default = cornerRadius ~= nil and math.round(cornerRadius) or shapeRadiusPx,
+      Min = 0,
+      Max = Spec.MINI_CORNER_MAX,
+      Suffix = "px",
+    }, function(self, radius) self:SetCornerRadius(radius) end)
+    add(
+      "AddSlider",
+      "Width",
+      { Title = "Largura", Default = math.round(width), Min = Spec.MINI_MIN, Max = Spec.MINI_MAX_W, Suffix = "px" },
+      function(self, newWidth) self:SetDimensions(newWidth, height) end
+    )
+    add(
+      "AddSlider",
+      "Height",
+      { Title = "Altura", Default = math.round(height), Min = Spec.MINI_MIN, Max = Spec.MINI_MAX_H, Suffix = "px" },
+      function(self, newHeight) self:SetDimensions(width, newHeight) end
+    )
     return settings
   end
-
   mini.Title = config.Title or tostring(id)
   function mini:AttachConfig(container)
     if self.ConfigToggle then return self.ConfigToggle end
-    local toggle = container:AddToggle("Mini."..id..".Visible", {
-      Title = self.Title, Default = shown, Callback = function(show)
-        if show then self:Show() else self:Hide() end
+    local toggle = container:AddToggle("Mini." .. id .. ".Visible", {
+      Title = self.Title,
+      Default = shown,
+      Callback = function(show)
+        if show then
+          self:Show()
+        else
+          self:Hide()
+        end
       end,
     })
     if not toggle then return nil end
     self.ConfigToggle = toggle
     self:SetVisible(toggle.Value)
     if config.ConfigSettings ~= false or type(config.BuildSettings) == "function" then
-      self.ConfigChildren = toggle:AddChildren({AlwaysVisible = config.AlwaysVisible == true})
+      self.ConfigChildren = toggle:AddChildren({ AlwaysVisible = config.AlwaysVisible == true })
       if config.ConfigSettings ~= false then self:AddSettings(self.ConfigChildren) end
       if type(config.BuildSettings) == "function" then config.BuildSettings(self.ConfigChildren, self) end
     end
@@ -530,14 +524,24 @@ function Mini.create(ctx, id, config)
   life:onDestroy(function() ctx.window.Minis[id] = nil end)
   if bound then
     life:add(bound:Subscribe(function(nextValue)
-      if not choices or choiceIndex(nextValue) then value = nextValue paint() end
+      if not choices or choiceIndex(nextValue) then
+        value = nextValue
+        paint()
+      end
     end))
   end
-  scope.paints[1] = function() paint() appearance() end
+  scope.paints[1] = function()
+    paint()
+    appearance()
+  end
   life:onDestroy(release)
   life:onDestroy(function() root:Destroy() end)
   function mini:Destroy() life:destroy() end
-  if config.TextColor then mini:SetTextColor(config.TextColor) else paint() end
+  if config.TextColor then
+    mini:SetTextColor(config.TextColor)
+  else
+    paint()
+  end
   if config.TitleColor then mini:SetTextColor(config.TitleColor, "DragHeader") end
   appearance()
   resize()

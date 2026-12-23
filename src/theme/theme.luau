@@ -1,23 +1,12 @@
+--!strict
 --!optimize 2
--- Tema da ExodusUi (B9). V1 envia so o tema Exodus.
--- Tokens semanticos (secao 2 da spec): Background, Surface, Accent,
--- AccentLight, Text, TextMuted, Outline, Success, Warning, Error,
--- Radius, Transparency. Os demais campos sao a paleta completa da base,
--- para manter o visual de hoje. Tema muda so o visual; estrutura,
--- tamanho, fonte e logica nao mudam com o tema.
+-- [[ theme ]]
 
 local Theme = {}
-
-local function rgb(r, g, b)
-  return Color3.fromRGB(r, g, b)
-end
-
--- Azul-claro quase branco: so tinge asset branco com Recolorable = true.
+local function rgb(r, g, b) return Color3.fromRGB(r, g, b) end
 local ACCENT_LIGHT = Color3.fromRGB(214, 228, 255)
-
 local Exodus = {
   Name = "Exodus",
-  -- tokens semanticos
   Background = rgb(17, 12, 28),
   Surface = rgb(29, 22, 44),
   Accent = rgb(143, 113, 247),
@@ -30,7 +19,6 @@ local Exodus = {
   Error = rgb(245, 87, 87),
   Radius = 10,
   Transparency = 0.03,
-  -- paleta completa da base (visual de hoje)
   AccentPink = rgb(242, 91, 166),
   Icon = rgb(224, 232, 255),
   Panel = rgb(17, 12, 28),
@@ -163,16 +151,13 @@ local Exodus = {
     Notification = 14,
   },
 }
-
 Theme.themes = { Exodus = Exodus }
 Theme.defaultName = "Exodus"
 Theme.current = {}
 Theme.currentName = nil
+local function isPlainTable(value) return typeof(value) == "table" and getmetatable(value) == nil end
 
-local function isPlainTable(value)
-  return typeof(value) == "table" and getmetatable(value) == nil
-end
-
+-- resolve
 local function resolve(defaults, overrides)
   local out = {}
   for key, value in pairs(defaults) do
@@ -184,8 +169,6 @@ local function resolve(defaults, overrides)
       out[key] = value
     end
   end
-  -- Chave desconhecida e ignorada (spec, secao 2).
-  -- Uma so cor de superficie: nav, header e cards usam o mesmo token.
   if out.Surface then
     out.TitleBar = out.Surface
     out.Element = out.Surface
@@ -197,7 +180,7 @@ local function resolve(defaults, overrides)
   return out
 end
 
--- Registra um tema (nao aplica). Tokens desconhecidos sao ignorados.
+-- theme / create theme
 function Theme.createTheme(name, tokens)
   if type(name) ~= "string" or name == "" then
     warn("[ExodusUi] CreateTheme precisa de um nome.")
@@ -209,7 +192,9 @@ function Theme.createTheme(name, tokens)
   end
   tokens = table.clone(tokens)
   local aliases = {
-    Text = { "PageTitle", "TextMuted" }, Background = { "Panel" }, Surface = { "Element", "TitleBar", "DropdownHolder" },
+    Text = { "PageTitle", "TextMuted" },
+    Background = { "Panel" },
+    Surface = { "Element", "TitleBar", "DropdownHolder" },
     Accent = { "HeaderButtonActive", "ToggleToggled", "SliderFill", "Scrollbar" },
   }
   for key, targets in pairs(aliases) do
@@ -231,30 +216,63 @@ function Theme.createTheme(name, tokens)
   return resolved
 end
 
+-- neutral
 local function neutral(name, light)
-  local bg = light and rgb(237,240,246) or rgb(16,18,23)
-  local surface = light and rgb(255,255,255) or rgb(29,32,40)
-  local raised = light and rgb(225,230,240) or rgb(44,48,60)
-  local text = light and rgb(28,33,46) or rgb(239,242,250)
-  local muted = light and rgb(57,66,88) or rgb(194,202,221)
-  local edge = light and rgb(137,149,171) or rgb(91,100,123)
-  local accent = light and rgb(99,75,207) or rgb(151,133,251)
-  local tokens = { Background = bg, Surface = surface, Text = text, TextMuted = muted,
-    Outline = edge, Divider = edge, TitleBarLine = edge, Accent = accent, Icon = text,
-    AccentLight = light and accent or text, Checkmark = rgb(255,255,255),
-    DropdownSelected = light and rgb(213,206,255) or rgb(70,57,127),
-    InputPlaceholder = muted, SectionAccent = accent, SelectionThumb = accent,
-    ActiveIndicator = accent, ProgressFill = accent, MiniText = text,
-    TransparencyTable = { SecondaryText = 0.12, BodyText = 0.08, Panel = 0.02 } }
-  for _, key in ipairs({"InputText","NotificationText","NotificationTitle","DropdownOptionText"}) do tokens[key] = text end
-  for _, key in ipairs({"MiniPanel","MiniHeader","Dialog","Notification","FloatingButton","Readout","Hover","ElementHover","Pressed"}) do tokens[key] = surface end
-  for _, key in ipairs({"Input","InputFocused","DropdownSearch","Keybind","SelectionTrack","SliderRail","ToggleSlider","CheckboxOff","DialogButton","HeaderButton","PageButton"}) do tokens[key] = raised end
+  local bg = light and rgb(237, 240, 246) or rgb(16, 18, 23)
+  local surface = light and rgb(255, 255, 255) or rgb(29, 32, 40)
+  local raised = light and rgb(225, 230, 240) or rgb(44, 48, 60)
+  local text = light and rgb(28, 33, 46) or rgb(239, 242, 250)
+  local muted = light and rgb(57, 66, 88) or rgb(194, 202, 221)
+  local edge = light and rgb(137, 149, 171) or rgb(91, 100, 123)
+  local accent = light and rgb(99, 75, 207) or rgb(151, 133, 251)
+  local tokens = {
+    Background = bg,
+    Surface = surface,
+    Text = text,
+    TextMuted = muted,
+    Outline = edge,
+    Divider = edge,
+    TitleBarLine = edge,
+    Accent = accent,
+    Icon = text,
+    AccentLight = light and accent or text,
+    Checkmark = rgb(255, 255, 255),
+    DropdownSelected = light and rgb(213, 206, 255) or rgb(70, 57, 127),
+    InputPlaceholder = muted,
+    SectionAccent = accent,
+    SelectionThumb = accent,
+    ActiveIndicator = accent,
+    ProgressFill = accent,
+    MiniText = text,
+    TransparencyTable = { SecondaryText = 0.12, BodyText = 0.08, Panel = 0.02 },
+  }
+  for _, key in ipairs({ "InputText", "NotificationText", "NotificationTitle", "DropdownOptionText" }) do
+    tokens[key] = text
+  end
+  for _, key in ipairs({ "MiniPanel", "MiniHeader", "Dialog", "Notification", "FloatingButton", "Readout", "Hover", "ElementHover", "Pressed" }) do
+    tokens[key] = surface
+  end
+  for _, key in ipairs({
+    "Input",
+    "InputFocused",
+    "DropdownSearch",
+    "Keybind",
+    "SelectionTrack",
+    "SliderRail",
+    "ToggleSlider",
+    "CheckboxOff",
+    "DialogButton",
+    "HeaderButton",
+    "PageButton",
+  }) do
+    tokens[key] = raised
+  end
   Theme.createTheme(name, tokens)
 end
 neutral("Dark", false)
 neutral("Light", true)
 
--- Aplica o tema a todas as janelas abertas (via Library) e devolve o tema.
+-- theme / set theme
 function Theme.setTheme(name)
   local definition = Theme.themes[name]
   if not definition then
@@ -270,13 +288,9 @@ function Theme.setTheme(name)
   Theme.currentName = name
   return Theme.current
 end
+function Theme.getTheme() return Theme.current end
 
-function Theme.getTheme()
-  return Theme.current
-end
-
--- Nomes dos temas registrados, em ordem alfabética ("Exodus" + os
--- criados com CreateTheme). Só nomes: o tema em si vem de GetTheme().
+-- theme / list themes
 function Theme.listThemes()
   local names = {}
   for name in pairs(Theme.themes) do
@@ -286,15 +300,10 @@ function Theme.listThemes()
   return names
 end
 
--- Contorno único: inverte a direção da luminância perceptual e limita
--- a variação de cada canal a 30%. Não aumenta a saturação do matiz.
+-- theme / border color
 function Theme.borderColor(background)
-  local function linear(channel)
-    return channel <= 0.04045 and channel / 12.92 or ((channel + 0.055) / 1.055)^2.4
-  end
+  local function linear(channel) return channel <= 0.04045 and channel / 12.92 or ((channel + 0.055) / 1.055) ^ 2.4 end
   local light = 0.2126 * linear(background.R) + 0.7152 * linear(background.G) + 0.0722 * linear(background.B)
-  -- Transição contínua perto do ponto de inversão, para que uma cor
-  -- animada de escura a clara não provoque um salto no contorno.
   local blend = math.clamp((light - 0.14) / 0.08, 0, 1)
   local target = 1 - blend * blend * (3 - 2 * blend)
   local amount = 0.30
@@ -304,23 +313,16 @@ function Theme.borderColor(background)
     background.B + (target - background.B) * amount
   )
 end
-
 local blurUnsupported = false
 
--- Blur (acrylic) num GuiObject. Sem suporte, nao faz nada.
+-- theme / blur
 function Theme.blur(surface, lifetime)
-  if not surface or not surface:IsA("GuiObject") then
-    return nil
-  end
+  if not surface or not surface:IsA("GuiObject") then return nil end
   local current = Theme.current
-  if current.Blur and current.Blur.Enabled == false then
-    return nil
-  end
+  if current.Blur and current.Blur.Enabled == false then return nil end
   if blurUnsupported then return nil end
   local existing = surface:FindFirstChild("ExodusBlur")
-  if existing then
-    return existing
-  end
+  if existing then return existing end
   local ok, modifier = pcall(Instance.new, "UIBlur")
   if not ok or not modifier then
     blurUnsupported = true
@@ -331,14 +333,11 @@ function Theme.blur(surface, lifetime)
     modifier.Parent = surface
   end)
   if not applied then
-    pcall(function()
-      modifier:Destroy()
-    end)
+    pcall(function() modifier:Destroy() end)
     return nil
   end
   return modifier
 end
-
 Theme.setTheme("Exodus")
 
 return Theme

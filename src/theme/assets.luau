@@ -1,10 +1,11 @@
+--!strict
 --!optimize 2
+-- [[ assets ]]
+
 local Theme = require(script.Parent.theme)
 local Icons = require(script.Parent.icons)
-
 local Assets = {}
-local instances = setmetatable({}, {__mode = "k"})
-
+local instances = setmetatable({}, { __mode = "k" })
 local function refresh(name, image)
   for label, key in pairs(instances) do
     if key == name and label.Parent then
@@ -13,7 +14,6 @@ local function refresh(name, image)
     end
   end
 end
-
 local registry = {
   ["exodus.logo"] = { Image = "ghost-logo.png", Recolorable = false, Builtin = true },
   ["exodus.close"] = { Image = "x.png", Recolorable = true, Builtin = true },
@@ -34,7 +34,6 @@ local registry = {
   ["exodus.rating-fill"] = { Image = "rating-star-fill.png", Recolorable = true, Builtin = true, Local = true },
   ["exodus.resize"] = { Image = "move-diagonal-2.png", Recolorable = true, Builtin = true },
 }
-
 local CATALOG = {
   { Id = "exodus.catalog.alert", File = "alert.png", Category = "status", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.announcement", File = "announcement.png", Category = "comunicacao", Recolorable = true, AssetId = "" },
@@ -51,30 +50,30 @@ local CATALOG = {
   { Id = "exodus.catalog.bulb", File = "bulb.png", Category = "midia", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.calendar", File = "calendar.png", Category = "status", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.card", File = "card.png", Category = "comercio", Recolorable = true, AssetId = "" },
-  { Id = "exodus.catalog.box", File = "cardbox.png", Category = "comercio", Recolorable = true, AssetId = "" }, -- era exodus.catalog.cardbox
+  { Id = "exodus.catalog.box", File = "cardbox.png", Category = "comercio", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.cart", File = "cart.png", Category = "comercio", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.cast", File = "cast.png", Category = "comunicacao", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.chart", File = "chart.png", Category = "arquivos", Recolorable = true, AssetId = "" },
-  { Id = "exodus.catalog.code", File = "chevron.png", Category = "acoes", Recolorable = true, AssetId = "" }, -- era exodus.catalog.chevron
-  { Id = "exodus.catalog.chevron", File = "chevron_arrow.png", Category = "navegacao", Recolorable = true, AssetId = "" }, -- era exodus.catalog.chevron_arrow
+  { Id = "exodus.catalog.code", File = "chevron.png", Category = "acoes", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.chevron", File = "chevron_arrow.png", Category = "navegacao", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.clock", File = "clock.png", Category = "status", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.cloud", File = "cloud.png", Category = "sistema", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.coin", File = "coin.png", Category = "comercio", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.colors", File = "colors.png", Category = "sistema", Recolorable = true, AssetId = "" },
-  { Id = "exodus.catalog.apps", File = "commands.png", Category = "sistema", Recolorable = true, AssetId = "" }, -- era exodus.catalog.commands
-  { Id = "exodus.catalog.wrench", File = "config.png", Category = "acoes", Recolorable = true, AssetId = "" }, -- era exodus.catalog.config
+  { Id = "exodus.catalog.apps", File = "commands.png", Category = "sistema", Recolorable = true, AssetId = "" },
+  { Id = "exodus.catalog.wrench", File = "config.png", Category = "acoes", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.controller", File = "controller.png", Category = "midia", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.correct", File = "correct.png", Category = "status", Recolorable = false, AssetId = "" },
   { Id = "exodus.catalog.coupon", File = "coupon.png", Category = "comercio", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.delete", File = "delete.png", Category = "acoes", Recolorable = true, AssetId = "" },
-  { Id = "exodus.catalog.dislike", File = "deslike.png", Category = "status", Recolorable = true, AssetId = "" }, -- era exodus.catalog.deslike
+  { Id = "exodus.catalog.dislike", File = "deslike.png", Category = "status", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.diamond", File = "diamond.png", Category = "midia", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.dir", File = "dir.png", Category = "arquivos", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.dollar", File = "dollar.png", Category = "comercio", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.donation", File = "donation.png", Category = "comercio", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.donation2", File = "donation2.png", Category = "comercio", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.double_check", File = "double_check.png", Category = "acoes", Recolorable = true, AssetId = "" },
-  { Id = "exodus.catalog.double_speech", File = "double_speech.png", Category = "comunicacao", Recolorable = true, AssetId = "" }, -- DUPLICATA de message.png (mesmo desenho); remover = 148 entradas
+  { Id = "exodus.catalog.double_speech", File = "double_speech.png", Category = "comunicacao", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.early_developer", File = "early_developer.png", Category = "status", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.edit", File = "edit.png", Category = "acoes", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.embed", File = "embed.png", Category = "arquivos", Recolorable = true, AssetId = "" },
@@ -89,13 +88,13 @@ local CATALOG = {
   { Id = "exodus.catalog.github", File = "github.png", Category = "marcas", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.giveaway", File = "giveaway.png", Category = "midia", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.group", File = "group.png", Category = "pessoas", Recolorable = true, AssetId = "" },
-  { Id = "exodus.catalog.tools", File = "hammer.png", Category = "acoes", Recolorable = true, AssetId = "" }, -- era exodus.catalog.hammer
+  { Id = "exodus.catalog.tools", File = "hammer.png", Category = "acoes", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.headset", File = "headset.png", Category = "comunicacao", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.headset_muted", File = "headset_muted.png", Category = "comunicacao", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.heart", File = "heart.png", Category = "status", Recolorable = true, AssetId = "" },
-  { Id = "exodus.catalog.heart_chat", File = "heart2.png", Category = "comunicacao", Recolorable = true, AssetId = "" }, -- era exodus.catalog.heart2
+  { Id = "exodus.catalog.heart_chat", File = "heart2.png", Category = "comunicacao", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.home", File = "home.png", Category = "navegacao", Recolorable = true, AssetId = "" },
-  { Id = "exodus.catalog.wrench2", File = "hrench2.png", Category = "acoes", Recolorable = true, AssetId = "" }, -- era exodus.catalog.hrench2
+  { Id = "exodus.catalog.wrench2", File = "hrench2.png", Category = "acoes", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.image", File = "image.png", Category = "arquivos", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.infinity", File = "infinity.png", Category = "midia", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.information", File = "information.png", Category = "status", Recolorable = true, AssetId = "" },
@@ -110,7 +109,7 @@ local CATALOG = {
   { Id = "exodus.catalog.listening_music", File = "listening_music.png", Category = "comunicacao", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.location", File = "location.png", Category = "navegacao", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.lock", File = "lock.png", Category = "status", Recolorable = true, AssetId = "" },
-  { Id = "exodus.catalog.mail", File = "mail2.png", Category = "comunicacao", Recolorable = true, AssetId = "" }, -- era exodus.catalog.mail2
+  { Id = "exodus.catalog.mail", File = "mail2.png", Category = "comunicacao", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.member", File = "member.png", Category = "pessoas", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.members", File = "members.png", Category = "pessoas", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.message", File = "message.png", Category = "comunicacao", Recolorable = true, AssetId = "" },
@@ -141,7 +140,7 @@ local CATALOG = {
   { Id = "exodus.catalog.reload", File = "reload.png", Category = "acoes", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.robot", File = "robot.png", Category = "midia", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.rocket", File = "rocket.png", Category = "midia", Recolorable = true, AssetId = "" },
-  { Id = "exodus.catalog.mention", File = "role.png", Category = "comunicacao", Recolorable = true, AssetId = "" }, -- era exodus.catalog.role
+  { Id = "exodus.catalog.mention", File = "role.png", Category = "comunicacao", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.route", File = "route.png", Category = "navegacao", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.save", File = "save.png", Category = "acoes", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.science", File = "science.png", Category = "midia", Recolorable = true, AssetId = "" },
@@ -163,7 +162,7 @@ local CATALOG = {
   { Id = "exodus.catalog.sword", File = "sword.png", Category = "midia", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.swords", File = "swords.png", Category = "midia", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.telegram", File = "telegram.png", Category = "marcas", Recolorable = true, AssetId = "" },
-  { Id = "exodus.catalog.hashtag", File = "textc.png", Category = "acoes", Recolorable = true, AssetId = "" }, -- era exodus.catalog.textc
+  { Id = "exodus.catalog.hashtag", File = "textc.png", Category = "acoes", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.thunder", File = "thunder.png", Category = "status", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.ticket", File = "ticket.png", Category = "comercio", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.time", File = "time.png", Category = "status", Recolorable = true, AssetId = "" },
@@ -178,12 +177,12 @@ local CATALOG = {
   { Id = "exodus.catalog.vscode", File = "vscode.png", Category = "marcas", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.wallet", File = "wallet.png", Category = "comercio", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.wand", File = "wand.png", Category = "acoes", Recolorable = true, AssetId = "" },
-  { Id = "exodus.catalog.bell", File = "warn.png", Category = "status", Recolorable = true, AssetId = "" }, -- era exodus.catalog.warn
+  { Id = "exodus.catalog.bell", File = "warn.png", Category = "status", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.web", File = "web.png", Category = "sistema", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.website", File = "website.png", Category = "sistema", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.whatsapp", File = "whatsapp.png", Category = "marcas", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.wifi", File = "wifi.png", Category = "sistema", Recolorable = true, AssetId = "" },
-  { Id = "exodus.catalog.wifi_alert", File = "wifi2.png", Category = "sistema", Recolorable = true, AssetId = "" }, -- era exodus.catalog.wifi2
+  { Id = "exodus.catalog.wifi_alert", File = "wifi2.png", Category = "sistema", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.wrong", File = "wrong.png", Category = "status", Recolorable = false, AssetId = "" },
   { Id = "exodus.catalog.x", File = "x.png", Category = "interface", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.check", File = "check.png", Category = "interface", Recolorable = true, AssetId = "" },
@@ -218,14 +217,12 @@ local CATALOG = {
   { Id = "exodus.catalog.funnel", File = "funnel.png", Category = "interface", Recolorable = true, AssetId = "" },
   { Id = "exodus.catalog.bookmark", File = "bookmark.png", Category = "interface", Recolorable = true, AssetId = "" },
 }
-
--- Índice do catálogo por Id, para o resolveImage e o applyRecolor.
 local CATALOG_BY_ID = {}
 for _, entry in ipairs(CATALOG) do
   CATALOG_BY_ID[entry.Id] = entry
 end
 
-
+-- assets / register
 function Assets.register(name, image, opts)
   if type(name) ~= "string" or name == "" then
     warn("[ExodusUi] RegisterAsset precisa de um nome.")
@@ -245,11 +242,10 @@ function Assets.register(name, image, opts)
   return registry[name]
 end
 
+-- assets / set
 function Assets.set(name, image, opts)
   local entry = registry[name]
-  if not entry and CATALOG_BY_ID[name] then
-    return Assets.register(name, image, opts)
-  end
+  if not entry and CATALOG_BY_ID[name] then return Assets.register(name, image, opts) end
   if not entry then
     warn("[ExodusUi] SetAsset: asset desconhecido '" .. tostring(name) .. "'.")
     return nil
@@ -259,24 +255,19 @@ function Assets.set(name, image, opts)
     entry.Builtin = false
     entry.Recolorable = false
   end
-  if type(opts) == "table" and opts.Recolorable ~= nil then
-    entry.Recolorable = opts.Recolorable == true
-  end
+  if type(opts) == "table" and opts.Recolorable ~= nil then entry.Recolorable = opts.Recolorable == true end
   if not entry.Builtin then refresh(name, entry.Image) end
   return entry
 end
 
+-- assets / get
 function Assets.get(name)
   local entry = registry[name]
-  if not entry then
-    return nil
-  end
+  if not entry then return nil end
   return { Image = entry.Image, Recolorable = entry.Recolorable }
 end
 
--- Devolve uma cópia do catálogo (tabela CATALOG). Só leitura: não
--- registra nada nem carrega nenhuma imagem. O desenvolvedor registra
--- as entradas que quiser com RegisterAsset(id, "rbxassetid://...").
+-- assets / catalog
 function Assets.catalog()
   local out = {}
   for i, entry in ipairs(CATALOG) do
@@ -291,15 +282,10 @@ function Assets.catalog()
   return out
 end
 
--- Resolve um Icon para a string de imagem do Roblox.
--- Retorna nil quando o nome nao e registrado nem rbxassetid.
+-- assets / resolve image
 function Assets.resolveImage(icon)
-  if type(icon) ~= "string" or icon == "" then
-    return nil
-  end
-  if string.sub(icon, 1, 13) == "rbxassetid://" or string.sub(icon, 1, 11) == "rbxasset://" then
-    return icon
-  end
+  if type(icon) ~= "string" or icon == "" then return nil end
+  if string.sub(icon, 1, 13) == "rbxassetid://" or string.sub(icon, 1, 11) == "rbxasset://" then return icon end
   local entry = registry[icon]
   if entry then
     if not entry.Builtin then return entry.Image end
@@ -312,22 +298,18 @@ function Assets.resolveImage(icon)
   return nil
 end
 
--- Aplica a cor do tema num ImageLabel, so se o asset for Recolorable.
--- Asset colorido ou sem a flag mantem a cor original. Entrada do
--- catálogo sem registro usa o Recolorable da tabela CATALOG.
+-- assets / apply recolor
 function Assets.applyRecolor(imageLabel, icon)
-  if not imageLabel or type(icon) ~= "string" then
-    return
-  end
+  if not imageLabel or type(icon) ~= "string" then return end
   local entry = registry[icon] or CATALOG_BY_ID[icon]
   if entry and entry.Recolorable then
     imageLabel.ImageColor3 = entry.Builtin and Theme.current.Icon or Theme.current.AccentLight
   else
-    imageLabel.ImageColor3 = Color3.new(1,1,1)
+    imageLabel.ImageColor3 = Color3.new(1, 1, 1)
   end
 end
 
--- Cria um icone dentro de `parent`, respeitando o Recolorable.
+-- assets / create icon
 function Assets.createIcon(parent, icon, properties)
   local image = Assets.resolveImage(icon)
   if not image then return nil end
@@ -343,9 +325,7 @@ function Assets.createIcon(parent, icon, properties)
   label.Size = UDim2.fromOffset(18, 18)
   label.ZIndex = parent.ZIndex + 1
   for key, value in pairs(properties) do
-    pcall(function()
-      label[key] = value
-    end)
+    pcall(function() label[key] = value end)
   end
   Assets.applyRecolor(label, icon)
   label:SetAttribute("ExodusAsset", icon)
@@ -354,7 +334,7 @@ function Assets.createIcon(parent, icon, properties)
   return label
 end
 
--- O lote é explícito. Nunca baixa o catálogo inteiro na abertura.
+-- assets / preload
 function Assets.preload(names, done)
   local results = {}
   local function load()
@@ -363,7 +343,11 @@ function Assets.preload(names, done)
     end
     if done then done(results) end
   end
-  if done and task.spawn then task.spawn(load) else load() end
+  if done and task.spawn then
+    task.spawn(load)
+  else
+    load()
+  end
   return results
 end
 

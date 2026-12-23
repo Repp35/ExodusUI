@@ -1,12 +1,13 @@
+--!strict
 --!optimize 2
+-- [[ profiles ]]
+
 local Env = require(script.Parent.env)
 local Config = require(script.Parent.config)
 local Profiles = {}
+local function valid(name) return type(name) == "string" and #name <= 96 and name:match("^[%w_%-][%w_%. %-]*$") and not name:find("..", 1, true) end
 
-local function valid(name)
-  return type(name) == "string" and #name <= 96 and name:match("^[%w_%-][%w_%. %-]*$") and not name:find("..", 1, true)
-end
-
+-- profiles / attach
 function Profiles.attach(lib)
   function lib:ListConfigs()
     local list, result = Env.get("listfiles"), {}
@@ -56,12 +57,8 @@ function Profiles.attach(lib)
     if not self:DeleteConfig(name) then return false end
     return not auto or self:SetAutoloadConfig(target)
   end
-  function lib:ExportConfig()
-    return Config.encode(Config.snapshot(self.Options))
-  end
-  function lib:ImportConfig(text)
-    return Config.apply(self.Options, Config.decode(text))
-  end
+  function lib:ExportConfig() return Config.encode(Config.snapshot(self.Options)) end
+  function lib:ImportConfig(text) return Config.apply(self.Options, Config.decode(text)) end
   function lib:ResetConfig()
     for _, handle in pairs(self.Options) do
       if not handle.IgnoreConfig and handle.Reset then handle:Reset() end
@@ -69,29 +66,34 @@ function Profiles.attach(lib)
   end
 end
 
+-- profiles / build
 function Profiles.build(lib, section, prefix)
-  local input = section:AddInput(prefix..".ProfileName", { Title = "Nome do perfil", IgnoreConfig = true })
-  local list = section:AddDropdown(prefix..".Profiles", {
-    Title = "Perfis", Searchable = true, Values = lib:ListConfigs(), IgnoreConfig = true,
+  local input = section:AddInput(prefix .. ".ProfileName", { Title = "Nome do perfil", IgnoreConfig = true })
+  local list = section:AddDropdown(prefix .. ".Profiles", {
+    Title = "Perfis",
+    Searchable = true,
+    Values = lib:ListConfigs(),
+    IgnoreConfig = true,
   })
   if not input or not list then return end
   local function action(title, callback)
-    section:AddButton({ Title = title, Callback = function()
-      local ok = callback(list.Value, input.Value)
-      list:SetValues(lib:ListConfigs())
-      lib:Notify({ Channel = "bubble", Title = ok and "Concluído" or "Confira o perfil e as permissões", Duration = 2 })
-    end })
+    section:AddButton({
+      Title = title,
+      Callback = function()
+        local ok = callback(list.Value, input.Value)
+        list:SetValues(lib:ListConfigs())
+        lib:Notify({ Channel = "bubble", Title = ok and "Concluído" or "Confira o perfil e as permissões", Duration = 2 })
+      end,
+    })
   end
-  action("Criar perfil", function(_, name)
-    return valid(name) and not Env.readFile(lib._configFolder .. "/" .. name .. ".json") and lib:SaveConfig(name)
-  end)
+  action("Criar perfil", function(_, name) return valid(name) and not Env.readFile(lib._configFolder .. "/" .. name .. ".json") and lib:SaveConfig(name) end)
   action("Atualizar selecionado", function(name) return name and lib:SaveConfig(name) end)
   action("Aplicar perfil", function(name) return name and lib:LoadConfig(name) > 0 end)
-  action("Renomear", function(name, dest) return lib:RenameConfig(name,dest) end)
-  action("Duplicar", function(name, dest) return lib:DuplicateConfig(name,dest) end)
+  action("Renomear", function(name, dest) return lib:RenameConfig(name, dest) end)
+  action("Duplicar", function(name, dest) return lib:DuplicateConfig(name, dest) end)
   action("Usar ao abrir", function(name) return name and lib:SetAutoloadConfig(name) end)
   action("Desativar carregamento automático", function() return lib:SetAutoloadConfig(nil) end)
 end
-
 Profiles.valid = valid
+
 return Profiles

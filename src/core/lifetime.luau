@@ -1,21 +1,17 @@
+--!strict
 --!optimize 2
--- Lifetime interno da ExodusUi (B1).
--- Substitui o lifetime do hub: registra conexoes, tasks e
--- threads criadas pela UI e desconecta/destroi tudo em Destroy().
--- Nenhum modulo da UI importa nada do hub.
+-- [[ lifetime ]]
 
 local Lifetime = {}
 Lifetime.__index = Lifetime
 
+-- lifetime / new
 function Lifetime.new()
   local self = setmetatable({}, Lifetime)
   self._items = {}
   self._destroyed = false
   return self
 end
-
--- Registra uma conexao (RBXScriptConnection), uma funcao de limpeza ou
--- qualquer valor com metodo Disconnect/Destroy. Devolve o proprio item.
 local function cleanup(item)
   if type(item) == "function" then
     item()
@@ -24,15 +20,14 @@ local function cleanup(item)
   elseif typeof(item) == "Instance" then
     item:Destroy()
   elseif type(item) == "thread" then
-    if coroutine.status(item) ~= "dead" then
-      pcall(task.cancel, item)
-    end
+    if coroutine.status(item) ~= "dead" then pcall(task.cancel, item) end
   elseif type(item) == "table" then
     local method = item.Disconnect or item.Destroy or item.cancel
     if method then method(item) end
   end
 end
 
+-- lifetime / add
 function Lifetime:add(item)
   if item == nil then return nil end
   if self._destroyed then
@@ -42,12 +37,12 @@ function Lifetime:add(item)
   end
   return item
 end
-
 function Lifetime:remove(item)
   if item == nil then return end
   self._items[item] = nil
 end
 
+-- lifetime / delay
 function Lifetime:delay(seconds, fn)
   if self._destroyed then return nil end
   local thread
@@ -58,40 +53,28 @@ function Lifetime:delay(seconds, fn)
   return self:add(thread)
 end
 
--- Atalho: conecta um sinal e registra a conexao no lifetime.
+-- lifetime / connect
 function Lifetime:connect(signal, fn)
-  if not signal or type(signal.Connect) ~= "function" then
-    return nil
-  end
-  local ok, connection = pcall(function()
-    return signal:Connect(fn)
-  end)
-  if not ok then
-    return nil
-  end
+  if not signal or type(signal.Connect) ~= "function" then return nil end
+  local ok, connection = pcall(function() return signal:Connect(fn) end)
+  if not ok then return nil end
   return self:add(connection)
 end
-
--- Registra uma funcao de limpeza a rodar no Destroy().
 function Lifetime:onDestroy(fn)
-  if type(fn) == "function" then
-    self:add(fn)
-  end
+  if type(fn) == "function" then self:add(fn) end
 end
 
+-- lifetime / child
 function Lifetime:child()
   local child = Lifetime.new()
   self:add(child)
-  child:onDestroy(function()
-    self._items[child] = nil
-  end)
+  child:onDestroy(function() self._items[child] = nil end)
   return child
 end
 
+-- lifetime / destroy
 function Lifetime:destroy()
-  if self._destroyed then
-    return
-  end
+  if self._destroyed then return end
   self._destroyed = true
   local items = self._items
   self._items = {}
@@ -99,7 +82,6 @@ function Lifetime:destroy()
     pcall(cleanup, item)
   end
 end
-
 Lifetime.Destroy = Lifetime.destroy
 
 return Lifetime

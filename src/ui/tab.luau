@@ -1,6 +1,6 @@
+--!strict
 --!optimize 2
--- Tab, Section, Group e Row da ExodusUi.
--- Tab cria o botao da nav + a pagina. Section/Group/Row agrupam elementos.
+-- [[ tab ]]
 
 local Layout = require(script.Parent.Parent.foundation.layout)
 local Theme = require(script.Parent.Parent.theme.theme)
@@ -8,26 +8,21 @@ local Assets = require(script.Parent.Parent.theme.assets)
 local Spec = require(script.Parent.Parent.foundation.spec)
 local Navigation = require(script.Parent.navigation)
 local Elements = require(script.Parent.elements)
-
 local Scope = require(script.Parent.Parent.core.scope)
-
 local Motion = require(script.Parent.Parent.core.motion)
 local Expand = require(script.Parent.Parent.foundation.expand)
 local Tab = {}
 
+-- corner
 local function corner(parent, radius)
   local c = Instance.new("UICorner")
   c.CornerRadius = UDim.new(0, radius or Spec.RADIUS.control)
   c.Parent = parent
   return c
 end
+local function stroke(parent) return Motion.outline(parent) end
 
-local function stroke(parent)
-  return Motion.outline(parent)
-end
-
--- O espaço entre blocos faz parte da altura animada. Todos os tipos
--- de filho recebem o mesmo recuo, inclusive quando há vários no cartão.
+-- make container
 local function makeContainer(ctx, parent, inset)
   local clip = Instance.new("Frame")
   clip.Name = "Container"
@@ -46,20 +41,49 @@ local function makeContainer(ctx, parent, inset)
   Layout.stack(body, nil, inset or Spec.LINE_H)
   return clip, body
 end
-
--- Uma lista de componentes para janela, aba, seção, grupo, linha e filhos.
 local components = {
-  "Toggle", "Checkbox", "Stepper", "Slider", "Input", "Number", "Dropdown",
-  "Segmented", "RateSelector", "Rate", "Colorpicker", "Keybind", "Readout",
-  "ProgressBar", "Custom", "Chart", "Video", "Viewport", "Radio", "Passthrough",
-  "Button", "Label", "Paragraph", "Display", "Alert", "Divider", "Image", "Spacer",
-  "Row", "Pair",
+  "Toggle",
+  "Checkbox",
+  "Stepper",
+  "Slider",
+  "Input",
+  "Number",
+  "Dropdown",
+  "Segmented",
+  "RateSelector",
+  "Rate",
+  "Colorpicker",
+  "Keybind",
+  "Readout",
+  "ProgressBar",
+  "Custom",
+  "Chart",
+  "Video",
+  "Viewport",
+  "Radio",
+  "Passthrough",
+  "Button",
+  "Label",
+  "Paragraph",
+  "Display",
+  "Alert",
+  "Divider",
+  "Image",
+  "Spacer",
+  "Row",
+  "Pair",
 }
 local standalone = {
-  AddButton=true, AddLabel=true, AddParagraph=true, AddDisplay=true,
-  AddAlert=true, AddDivider=true, AddImage=true, AddSpacer=true, AddPair=true,
+  AddButton = true,
+  AddLabel = true,
+  AddParagraph = true,
+  AddDisplay = true,
+  AddAlert = true,
+  AddDivider = true,
+  AddImage = true,
+  AddSpacer = true,
+  AddPair = true,
 }
-
 function Tab.shortcuts(target, resolve)
   for _, kind in ipairs(components) do
     local name = "Add" .. kind
@@ -70,13 +94,14 @@ function Tab.shortcuts(target, resolve)
   end
 end
 
+-- arguments
 local function arguments(name, first, second)
   if standalone[name] then
     if type(first) == "string" then
-      if name == "AddLabel" then return {Text=first} end
-      if name == "AddButton" then return {Title=first, Callback=second} end
-      if name == "AddImage" then return {Image=first} end
-      return {Title=first, Content=second}
+      if name == "AddLabel" then return { Text = first } end
+      if name == "AddButton" then return { Title = first, Callback = second } end
+      if name == "AddImage" then return { Image = first } end
+      return { Title = first, Content = second }
     end
     return first
   end
@@ -84,7 +109,7 @@ local function arguments(name, first, second)
   if type(first) == "table" then
     id, options = first.Id or first.Title, first
   end
-  if type(options) == "function" then options = {Callback=options} end
+  if type(options) == "function" then options = { Callback = options } end
   if type(options) ~= "table" then options = {} end
   if not options.Title and not options.Text and type(id) == "string" then
     options = table.clone(options)
@@ -93,6 +118,7 @@ local function arguments(name, first, second)
   return id, options
 end
 
+-- make adder
 local function makeAdder(ctx, parent)
   local adder = {}
   local order = 0
@@ -100,22 +126,20 @@ local function makeAdder(ctx, parent)
   for _, kind in ipairs(components) do
     local create = Elements["add" .. kind]
     if create then
-      adder["Add" .. kind] = function(_, ...)
-        return create(ctx, parent, ...)
-      end
+      adder["Add" .. kind] = function(_, ...) return create(ctx, parent, ...) end
     elseif kind ~= "Row" and kind ~= "Pair" then
-      adder["Add"..kind] = function(_,id,config)
+      adder["Add" .. kind] = function(_, id, config)
         local options = table.clone(config)
         options.Type = kind
         if kind == "Radio" then
           options.Values = options.Values or {}
-          options.Height = Layout.span(#options.Values,Spec.CONTROL_H,Spec.CARD_GAP,0)
+          options.Height = Layout.span(#options.Values, Spec.CONTROL_H, Spec.CARD_GAP, 0)
           if options.Default == nil then options.Default = options.Values[1] end
         else
           options.IgnoreConfig = true
           if kind == "Chart" then options.Default = options.Default or {} end
         end
-        return Elements.addCustom(ctx,parent,id,options)
+        return Elements.addCustom(ctx, parent, id, options)
       end
     end
   end
@@ -138,13 +162,6 @@ local function makeAdder(ctx, parent)
     row.Instance.LayoutOrder = order
     return row
   end
-  -- Dois componentes no mesmo cartao, em slots esquerdo/direito.
-  -- A largura disponível define se os dois controles cabem na mesma linha. Os
-  -- componentes de dentro nao tem contorno proprio (mesma regra do
-  -- AddInline/filhos). Uso:
-  --   local pair = section:AddPair()
-  --   pair.Left:AddRate("Rating", {...})
-  --   pair.Right:AddToggle("Active", {...})
   function adder:AddPair()
     local pair = Instance.new("Frame")
     pair.Name = "Pair"
@@ -169,15 +186,12 @@ local function makeAdder(ctx, parent)
       frame.Parent = pair
       return frame
     end
-    -- Dentro do par, os componentes nao tem contorno proprio.
     local slotCtx = table.clone(ctx)
     slotCtx.noCardOutline = true
     local left = makeAdder(slotCtx, slot(0, 0))
     local right = makeAdder(slotCtx, slot(0.5, Spec.CARD_GAP / 2))
     local pairScope = Scope.attach(ctx, pair)
-    pairScope.paints[1] = function()
-      pair.BackgroundColor3 = Theme.current.Element
-    end
+    pairScope.paints[1] = function() pair.BackgroundColor3 = Theme.current.Element end
     local pairLayout = Instance.new("UIListLayout")
     pairLayout.Padding = UDim.new(0, Spec.CARD_GAP)
     pairLayout.Parent = pair
@@ -187,19 +201,20 @@ local function makeAdder(ctx, parent)
       pairLayout.FillDirection = stackPair and Enum.FillDirection.Vertical or Enum.FillDirection.Horizontal
       local scale, offset = Layout.column(stackPair and 1 or 2)
       for _, child in ipairs(pair:GetChildren()) do
-        if child.Name == "Slot" then child.Size = UDim2.new(scale,offset,0,0) end
+        if child.Name == "Slot" then child.Size = UDim2.new(scale, offset, 0, 0) end
       end
     end
     pairScope.lifetime:connect(pair:GetPropertyChangedSignal("AbsoluteSize"), arrange)
     arrange()
     local handle = { Instance = pair, Left = left, Right = right }
-    function handle:Destroy() pcall(function() pair:Destroy() end) end
+    function handle:Destroy()
+      pcall(function() pair:Destroy() end)
+    end
     return handle
   end
-  -- Attach the same lazy children API to every element, including nested rows.
   for name, create in pairs(table.clone(adder)) do
-    if name:sub(1,3) ~= "Add" or name == "AddRow" then continue end
-    adder[name] = function(self,...)
+    if name:sub(1, 3) ~= "Add" or name == "AddRow" then continue end
+    adder[name] = function(self, ...)
       if ctx.lifetime._destroyed then return nil end
       local first, second = arguments(name, ...)
       local handle = ctx.window:_construct(create, self, first, second)
@@ -235,7 +250,9 @@ local function makeAdder(ctx, parent)
         card.Parent = wrapper
         branch = Scope.attach(ctx, wrapper)
         motion = Motion.new(branch.lifetime, ctx.animations)
-        branch.lifetime:connect(card.Destroying, function() if wrapper.Parent then wrapper:Destroy() end end)
+        branch.lifetime:connect(card.Destroying, function()
+          if wrapper.Parent then wrapper:Destroy() end
+        end)
         local destroy = handle.Destroy
         function handle:Destroy()
           branch.lifetime:destroy()
@@ -249,15 +266,8 @@ local function makeAdder(ctx, parent)
         body.Name = alwaysVisible and "InlineChildren" or "Children"
         clip.LayoutOrder = alwaysVisible and 4 or 3
         clip.Visible = alwaysVisible
-        -- Filhos de verdade (os de dentro, abertos pelo `^`): quando o
-        -- pai e trancado, eles trancam junto. Os sempre-visiveis podem
-        -- pertencer a mais de um pai e ficam como estao.
         local containerHandles = {}
         local childCtx = table.clone(branch)
-        -- Experimento (Spec.CHILD_OUTLINE): os filhos tem contorno
-        -- proprio, igual a um componente solto. Sem ele, o contorno
-        -- do pai (o bloco combinado) ja cobre. Vale para o dobravel
-        -- e o sempre visivel.
         if not Spec.CHILD_OUTLINE then childCtx.noCardOutline = true end
         if not alwaysVisible then
           childCtx.registerCallback = function(childHandle)
@@ -275,18 +285,13 @@ local function makeAdder(ctx, parent)
         local owners = { handle }
         function children:GetParents() return table.clone(owners) end
         function children:AddParent(owner)
-          if type(owner) == "table" and owner.Instance and not table.find(owners, owner) then
-            owners[#owners + 1] = owner
-          end
+          if type(owner) == "table" and owner.Instance and not table.find(owners, owner) then owners[#owners + 1] = owner end
         end
-        for _, owner in ipairs(parents or {}) do children:AddParent(owner) end
+        for _, owner in ipairs(parents or {}) do
+          children:AddParent(owner)
+        end
         return children
       end
-      -- Bloco combinado: o wrapper vira o cartao visual (fundo +
-      -- contorno) e o filho renderiza DENTRO dele, com o pai crescendo
-      -- pra baixo igual dropdown. Vale para os dois tipos de filho,
-      -- sempre, sem variacao solta: o dobravel abre/fecha dentro do
-      -- pai; o sempre visivel fica sempre aberto dentro do pai.
       local combinedStyled = false
       local function ensureCombined()
         if not combinedStyled then
@@ -294,18 +299,13 @@ local function makeAdder(ctx, parent)
           wrapper.BackgroundColor3 = Theme.current.Element
           wrapper.BackgroundTransparency = Theme.current.TransparencyTable.Element
           corner(wrapper, Theme.current.RadiusTable.Card)
-          -- Dentro de um par (ou outro container sem contorno), o
-          -- contorno do cartao combinado ja cobre: o wrapper nao ganha
-          -- contorno proprio.
           local edge
           if not ctx.noCardOutline then edge = stroke(wrapper) end
           branch.paints[1] = function()
             local locked = card:GetAttribute("Locked") == true
             wrapper.BackgroundColor3 = Theme.current.Element
             wrapper.BackgroundTransparency = Theme.current.TransparencyTable.Element
-            if edge then
-              edge.Transparency = locked and Spec.OUTLINE_TRANSPARENCY_LOCKED or Spec.OUTLINE_TRANSPARENCY
-            end
+            if edge then edge.Transparency = locked and Spec.OUTLINE_TRANSPARENCY_LOCKED or Spec.OUTLINE_TRANSPARENCY end
             card.BackgroundTransparency = 1
             local cardEdge = card:FindFirstChildOfClass("UIStroke")
             if cardEdge then cardEdge.Transparency = 1 end
@@ -332,10 +332,6 @@ local function makeAdder(ctx, parent)
         options = options or {}
         ensureWrapper()
         if options.AlwaysVisible then
-          -- Sempre visivel renderiza DENTRO do cartao do pai, igual o
-          -- dobravel: o pai cresce pra baixo, sem variacao solta. So
-          -- muda a renderizacao; continua sempre visivel e podendo
-          -- pertencer a mais de uma opcao.
           ensureCombined()
           inline = inline or childContainer(true, options.Parents)
           inline.Instance.Name = "InlineChildren"
@@ -363,14 +359,16 @@ local function makeAdder(ctx, parent)
             card.BackgroundTransparency = 1
           end
         end
-        -- Sem contorno na seta: ela e so o chevron, o contorno ficaria
-        -- uma caixa em volta dele. O giro do chevron ja mostra o estado.
         folded = childContainer(false)
         expandController = Expand.createController({
-          lifetime = life, motion = motion, container = folded._clip,
-          parent = card, anchor = Vector2.new(0, 0),
+          lifetime = life,
+          motion = motion,
+          container = folded._clip,
+          parent = card,
+          anchor = Vector2.new(0, 0),
           position = UDim2.fromOffset(arrowX, (Spec.CARD_H - Spec.EXPAND_HITBOX) / 2),
-          name = "Expand", open = options.Expanded == true,
+          name = "Expand",
+          open = options.Expanded == true,
         })
         expandController.button.ZIndex = Spec.LAYER.ExpandArrow
         if reserveArrow then reserveArrow() end
@@ -379,12 +377,10 @@ local function makeAdder(ctx, parent)
         function handle:SetExpanded(show) expandController:SetExpanded(show) end
         return folded
       end
-      function handle:AddChildren(options)
-        return ctx.window:_construct(addChildren, options)
-      end
+      function handle:AddChildren(options) return ctx.window:_construct(addChildren, options) end
       if type(config) == "table" then
-        ctx.lib:_localize(title,config.TitleKey,config.Title)
-        ctx.lib:_localize(card:FindFirstChild("Description"),config.DescriptionKey,config.Description)
+        ctx.lib:_localize(title, config.TitleKey, config.Title)
+        ctx.lib:_localize(card:FindFirstChild("Description"), config.DescriptionKey, config.Description)
       end
       Navigation.track(ctx, handle, config)
       return handle
@@ -393,6 +389,7 @@ local function makeAdder(ctx, parent)
   return adder
 end
 
+-- tab / create row
 function Tab.createRow(ctx, parent)
   local row = Instance.new("Frame")
   row.Name = "Row"
@@ -413,10 +410,10 @@ function Tab.createRow(ctx, parent)
       if child:IsA("GuiObject") and child.Visible then table.insert(cards, child) end
     end
     if #cards == 0 then return end
-    local columns = math.clamp(math.floor((Layout.width(row) + Spec.CARD_GAP)/(Layout.MinColumn + Spec.CARD_GAP)), 1, #cards)
+    local columns = math.clamp(math.floor((Layout.width(row) + Spec.CARD_GAP) / (Layout.MinColumn + Spec.CARD_GAP)), 1, #cards)
     local fraction, offset = Layout.column(columns)
     for _, child in ipairs(cards) do
-      child.Size = UDim2.new(fraction,offset,child.Size.Y.Scale,child.Size.Y.Offset)
+      child.Size = UDim2.new(fraction, offset, child.Size.Y.Scale, child.Size.Y.Offset)
     end
   end
   layout.Wraps = true
@@ -428,15 +425,14 @@ function Tab.createRow(ctx, parent)
   rowHandle.Kind = "Row"
   function rowHandle:Destroy()
     ctx.lifetime:destroy()
-    pcall(function()
-      row:Destroy()
-    end)
+    pcall(function() row:Destroy() end)
   end
   return rowHandle
 end
 
+-- tab / create group
 function Tab.createGroup(ctx, parent, config)
-  if type(config) == "string" then config = {Title=config} end
+  if type(config) == "string" then config = { Title = config } end
   config = type(config) == "table" and config or {}
   local theme = Theme.current
   local group = Instance.new("Frame")
@@ -451,13 +447,7 @@ function Tab.createGroup(ctx, parent, config)
   Layout.stack(group, 0, Spec.GAP, Spec.GAP)
   corner(group, theme.RadiusTable.Card or 10)
   stroke(group)
-  ctx.paints[1] = function()
-    group.BackgroundColor3 = Theme.current.Surface
-  end
-  -- Titulo do Group colapsavel: fica num Header de EXPAND_HITBOX (40)
-  -- de altura, com o chevron no mesmo controlador do filho
-  -- (Expand.createController) — mesma hitbox (40x40), mesma animacao,
-  -- mesmo giro. Sem colapsar, o titulo continua direto no Group (18px).
+  ctx.paints[1] = function() group.BackgroundColor3 = Theme.current.Surface end
   local title
   if config.Title then
     local titleParent = group
@@ -483,8 +473,6 @@ function Tab.createGroup(ctx, parent, config)
     title.Font = Enum.Font.GothamMedium
     title.TextSize = Spec.TEXT.body
     title.TextXAlignment = Enum.TextXAlignment.Left
-    -- Titulo do grupo quebra pra linha de baixo e o grupo cresce
-    -- (AutomaticSize Y); nunca sai da tela.
     title.TextWrapped = true
     title.AutomaticSize = Enum.AutomaticSize.Y
     title.AnchorPoint = titleAnchor
@@ -493,9 +481,6 @@ function Tab.createGroup(ctx, parent, config)
     title.Parent = titleParent
   end
   local container, body = makeContainer(ctx, group)
-  -- Dentro de Group colapsavel, os componentes nao tem contorno
-  -- proprio: o contorno do Group ja cobre. Experimento
-  -- (Spec.CHILD_OUTLINE): com ele, eles tem contorno proprio.
   local adderCtx = ctx
   if config.Collapsible and not Spec.CHILD_OUTLINE then
     adderCtx = table.clone(ctx)
@@ -505,11 +490,7 @@ function Tab.createGroup(ctx, parent, config)
   ctx.window._containers[group] = groupHandle
   groupHandle.Instance = group
   groupHandle.Kind = "Group"
-  local groupMotion = Motion.new(ctx.lifetime,ctx.animations)
-  -- Controlador compartilhado com o filho (Expand.createController):
-  -- o MESMO botão do chevron (40x40), a MESMA animação
-  -- (Expand.setExpanded) e o MESMO estado. O cabeçalho do Group é um
-  -- Header de 40px; o botão fica ancorado à direita dele.
+  local groupMotion = Motion.new(ctx.lifetime, ctx.animations)
   local expandController
   local collapsed = config.Collapsed == true
   function groupHandle:SetCollapsed(value)
@@ -526,28 +507,29 @@ function Tab.createGroup(ctx, parent, config)
   end
   if config.Collapsible and title then
     expandController = Expand.createController({
-      lifetime = ctx.lifetime, motion = groupMotion, container = container,
-      parent = title.Parent, anchor = Vector2.new(1, 0.5),
+      lifetime = ctx.lifetime,
+      motion = groupMotion,
+      container = container,
+      parent = title.Parent,
+      anchor = Vector2.new(1, 0.5),
       position = UDim2.new(1, 0, 0.5, 0),
-      name = "Collapse", open = not collapsed,
+      name = "Collapse",
+      open = not collapsed,
     })
   end
   function groupHandle:SetTextColor(color, role) Spec.setTextColor(group, color, role) end
   if config.TextColor then groupHandle:SetTextColor(config.TextColor) end
   function groupHandle:SetTitle(text)
-    if title then
-      title.Text = text or ""
-    end
+    if title then title.Text = text or "" end
   end
   function groupHandle:Destroy()
     ctx.lifetime:destroy()
-    pcall(function()
-      group:Destroy()
-    end)
+    pcall(function() group:Destroy() end)
   end
   return groupHandle
 end
 
+-- tab / create section
 function Tab.createSection(ctx, parent, titleText)
   local theme = Theme.current
   local section = Instance.new("Frame")
@@ -568,8 +550,6 @@ function Tab.createSection(ctx, parent, titleText)
   heading.Font = Enum.Font.GothamBold
   heading.TextSize = Spec.SECTION_TEXT_SIZE
   heading.TextXAlignment = Enum.TextXAlignment.Left
-  -- Titulo da secao quebra pra linha de baixo e a secao cresce
-  -- (AutomaticSize Y); nunca sai da tela.
   heading.TextWrapped = true
   heading.AutomaticSize = Enum.AutomaticSize.Y
   heading.Size = UDim2.new(1, 0, 0, Spec.SECTION_HEADING_H)
@@ -577,7 +557,6 @@ function Tab.createSection(ctx, parent, titleText)
   local inset = Instance.new("UIPadding")
   inset.PaddingLeft = UDim.new(0, Spec.INSET)
   inset.Parent = heading
-  -- Sem barrinha ao lado do titulo: o titulo fica so com o texto.
   ctx.paints[1] = function()
     heading.TextColor3 = Spec.textColor(heading, Theme.current.TextMuted)
     heading.TextTransparency = Theme.current.TransparencyTable.SectionText
@@ -587,11 +566,10 @@ function Tab.createSection(ctx, parent, titleText)
   ctx.window._containers[section] = sectionHandle
   sectionHandle.Instance = section
   sectionHandle.Kind = "Section"
-  local sectionMotion = Motion.new(ctx.lifetime,ctx.animations)
+  local sectionMotion = Motion.new(ctx.lifetime, ctx.animations)
   local collapsed = false
   function sectionHandle:SetCollapsed(value)
     collapsed = value == true
-    -- Mesma expansao do filho: altura + fade.
     Expand.setExpanded(sectionMotion, container, not collapsed)
   end
   function sectionHandle:IsCollapsed() return collapsed end
@@ -602,15 +580,12 @@ function Tab.createSection(ctx, parent, titleText)
   end
   function sectionHandle:Destroy()
     ctx.lifetime:destroy()
-    pcall(function()
-      section:Destroy()
-    end)
+    pcall(function() section:Destroy() end)
   end
   return sectionHandle
 end
 
--- A aba e suas páginas internas compartilham o mesmo cabeçalho e API.
--- Apenas a aba raiz tem navegação e rolagem próprias.
+-- tab / create
 function Tab.create(ctx, pageParent, navButton, config, parentTab)
   config = config or {}
   local theme = Theme.current
@@ -634,12 +609,9 @@ function Tab.create(ctx, pageParent, navButton, config, parentTab)
   end
   page.Parent = pageParent
   ctx = Scope.attach(ctx, page)
-  if not embedded then
-    ctx.paints[1] = function() page.ScrollBarImageColor3 = Theme.current.Scrollbar end
-  end
+  if not embedded then ctx.paints[1] = function() page.ScrollBarImageColor3 = Theme.current.Scrollbar end end
   local pad = embedded and 0 or Spec.PAD
   Layout.stack(page, Spec.BLOCK_GAP, pad, pad)
-
   local header = Instance.new("Frame")
   header.Name = "PageHeader"
   header.LayoutOrder = -2
@@ -648,8 +620,7 @@ function Tab.create(ctx, pageParent, navButton, config, parentTab)
   header.Size = UDim2.new(1, 0, 0, 0)
   Layout.stack(header, Spec.PAGE_HEADING_GAP, 0, 0)
   header.Parent = page
-
-  local function heading(name,text,order,size,font)
+  local function heading(name, text, order, size, font)
     local label = Instance.new("TextLabel")
     label.Name = name
     label.LayoutOrder = order
@@ -659,7 +630,7 @@ function Tab.create(ctx, pageParent, navButton, config, parentTab)
     label.TextSize = size
     local token = name == "PageTitle" and "PageTitle" or "TextMuted"
     label.TextColor3 = Spec.textColor(label, theme[token])
-    label.Size = UDim2.new(1,0,0,size+Spec.PAGE_HEADING_PAD)
+    label.Size = UDim2.new(1, 0, 0, size + Spec.PAGE_HEADING_PAD)
     label.TextWrapped = true
     label.AutomaticSize = Enum.AutomaticSize.Y
     label.Parent = header
@@ -672,19 +643,19 @@ function Tab.create(ctx, pageParent, navButton, config, parentTab)
     return label
   end
   local defaultTitle = embedded and "Page" or "Tab"
-  local pageTitle = heading("PageTitle",config.Title or defaultTitle,-2,Spec.TEXT.pageTitle,Enum.Font.GothamBold)
+  local pageTitle = heading("PageTitle", config.Title or defaultTitle, -2, Spec.TEXT.pageTitle, Enum.Font.GothamBold)
   local pageDescription
   local function setDescription(text)
     if not pageDescription and (text == nil or text == "") then return end
     if not pageDescription then
-      pageDescription = heading("PageDescription",text,-1,Spec.TEXT.body,Enum.Font.Gotham)
+      pageDescription = heading("PageDescription", text, -1, Spec.TEXT.body, Enum.Font.Gotham)
     else
       pageDescription.Text = text or ""
     end
     pageDescription.Visible = pageDescription.Text ~= ""
   end
   setDescription(config.Description)
-  local tab = {Instance = page, Kind = embedded and "Page" or "Tab", ParentPage = parentTab}
+  local tab = { Instance = page, Kind = embedded and "Page" or "Tab", ParentPage = parentTab }
   tab.RootTab = embedded and parentTab.RootTab or tab
   function tab:SetTextColor(color, role)
     Spec.setTextColor(page, color, role)
@@ -696,9 +667,9 @@ function Tab.create(ctx, pageParent, navButton, config, parentTab)
   tab.NavButton = navButton
   tab.Title = config.Title or defaultTitle
   tab.Description = config.Description
-  ctx.lib:_localize(pageTitle,config.TitleKey,tab.Title)
-  ctx.lib:_localize(pageDescription,config.DescriptionKey,tab.Description)
-  if navButton then ctx.lib:_localize(navButton:FindFirstChild("Title"),config.TitleKey,tab.Title) end
+  ctx.lib:_localize(pageTitle, config.TitleKey, tab.Title)
+  ctx.lib:_localize(pageDescription, config.DescriptionKey, tab.Description)
+  if navButton then ctx.lib:_localize(navButton:FindFirstChild("Title"), config.TitleKey, tab.Title) end
   local destroyed = false
   if embedded then ctx.window._containers[page] = tab end
   local before, after = {}, {}
@@ -712,15 +683,18 @@ function Tab.create(ctx, pageParent, navButton, config, parentTab)
     end
   end
   function tab:_removePage(child)
-    for _, list in ipairs({before, after}) do
+    for _, list in ipairs({ before, after }) do
       local index = table.find(list, child)
-      if index then table.remove(list, index) break end
+      if index then
+        table.remove(list, index)
+        break
+      end
     end
     arrangePages()
   end
   function tab:AddPage(properties)
     if destroyed then return end
-    if type(properties) == "string" then properties = {Title = properties} end
+    if type(properties) == "string" then properties = { Title = properties } end
     properties = type(properties) == "table" and properties or {}
     local child = Tab.create(ctx, page, nil, properties, tab)
     function child:SetPosition(position)
@@ -737,7 +711,9 @@ function Tab.create(ctx, pageParent, navButton, config, parentTab)
   end
   function tab:GetPages()
     local result = table.clone(before)
-    for _, child in ipairs(after) do table.insert(result, child) end
+    for _, child in ipairs(after) do
+      table.insert(result, child)
+    end
     return result
   end
   ctx.lifetime:onDestroy(function()
@@ -756,12 +732,14 @@ function Tab.create(ctx, pageParent, navButton, config, parentTab)
       window._selectedTab = nil
       if not window._destroyed then
         for _, other in ipairs(window._tabs) do
-          if other.NavButton.Visible then window:SelectTab(other) break end
+          if other.NavButton.Visible then
+            window:SelectTab(other)
+            break
+          end
         end
       end
     end
   end)
-
   local quick
   Tab.shortcuts(tab, function()
     if destroyed then return end
@@ -796,9 +774,7 @@ function Tab.create(ctx, pageParent, navButton, config, parentTab)
     pageTitle.Text = tab.Title
     if navButton then
       local label = navButton:FindFirstChild("Title")
-      if label then
-        label.Text = tab.Title
-      end
+      if label then label.Text = tab.Title end
     end
   end
   function tab:SetDescription(text)
@@ -810,7 +786,6 @@ function Tab.create(ctx, pageParent, navButton, config, parentTab)
     if destroyed or not navButton then return end
     local previous = navButton:FindFirstChild("IconHolder")
     if previous then previous:Destroy() end
-
     local hasIcon = false
     if icon then
       local holder = Instance.new("Frame")
@@ -820,9 +795,12 @@ function Tab.create(ctx, pageParent, navButton, config, parentTab)
       holder.Position = UDim2.new(0, Spec.NAV_ICON_X, 0.5, 0)
       holder.Size = UDim2.fromOffset(Spec.ICON, Spec.ICON)
       hasIcon = Assets.createIcon(holder, icon) ~= nil
-      if hasIcon then holder.Parent = navButton else holder:Destroy() end
+      if hasIcon then
+        holder.Parent = navButton
+      else
+        holder:Destroy()
+      end
     end
-
     local label = navButton:FindFirstChild("Title")
     if label then
       local inset = hasIcon and (Spec.NAV_ICON_X + Spec.ICON + Spec.CARD_GAP) or Spec.NAV_ICON_X
@@ -846,25 +824,22 @@ function Tab.create(ctx, pageParent, navButton, config, parentTab)
       if ctx.window._selectedTab == tab then
         ctx.window._selectedTab = nil
         for _, other in ipairs(ctx.window._tabs) do
-          if other.NavButton.Visible then other:Select() break end
+          if other.NavButton.Visible then
+            other:Select()
+            break
+          end
         end
       end
-    elseif not ctx.window._selectedTab then tab:Select() end
+    elseif not ctx.window._selectedTab then
+      tab:Select()
+    end
   end
   function tab:Destroy()
-    if destroyed then
-      return
-    end
+    if destroyed then return end
     destroyed = true
     ctx.lifetime:destroy()
-    pcall(function()
-      page:Destroy()
-    end)
-    if navButton then
-      pcall(function()
-        navButton:Destroy()
-      end)
-    end
+    pcall(function() page:Destroy() end)
+    if navButton then pcall(function() navButton:Destroy() end) end
   end
   return tab
 end

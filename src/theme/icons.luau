@@ -1,12 +1,14 @@
+--!strict
 --!optimize 2
--- Apenas PNGs do repositório. O cache local evita uma nova requisição.
-local Env = require(script.Parent.Parent.core.env)
+-- [[ icons ]]
 
+local Env = require(script.Parent.Parent.core.env)
 local Icons = {}
 local BASE = "https://raw.githubusercontent.com/Repp35/ExodusUi/main/assets/"
 local cache, retries = {}, {}
 local SIGNATURE = "\137PNG\r\n\26\n"
 
+-- load png
 local function loadPng(source, file)
   if cache[file] then return cache[file] end
   if retries[file] and os.clock() < retries[file] then return nil end
@@ -34,17 +36,8 @@ local function loadPng(source, file)
   cache[file] = image
   return image
 end
-
-function Icons.resolveLogo()
-  return loadPng("ghost-logo.png", "ui_logo_ghost_2.png")
-end
-
-function Icons.resolveBuiltin(file)
-  return loadPng(file, "ui_builtin_1_" .. file)
-end
-
-function Icons.resolveCatalog(file)
-  return loadPng("catalog/" .. file, "ui_catalog_1_" .. file)
-end
+function Icons.resolveLogo() return loadPng("ghost-logo.png", "ui_logo_ghost_2.png") end
+function Icons.resolveBuiltin(file) return loadPng(file, "ui_builtin_1_" .. file) end
+function Icons.resolveCatalog(file) return loadPng("catalog/" .. file, "ui_catalog_1_" .. file) end
 
 return Icons
