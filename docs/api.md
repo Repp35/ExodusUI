@@ -1,11 +1,11 @@
 # Exodus UI — API
 
-`ExodusUi` é a instância retornada por `init.luau` ou `dist/main.luau`. Use IDs únicos para os controles com estado, inclusive em janelas diferentes.
+`ExodusUi` é a instância da biblioteca distribuída em `dist/main.luau`. Nos exemplos, `UI` também representa essa instância. Os IDs dos controles com estado são únicos por instância, inclusive entre janelas.
 
 ## Biblioteca (`ExodusUi`)
 
 ```lua
-ExodusUi.Version                  -- "1.5.1"
+ExodusUi.Version                  -- versão da biblioteca
 ExodusUi.Options                  -- { [Id] = elementHandle }
 
 ExodusUi:CreateWindow(config)     -- -> Window
@@ -46,7 +46,7 @@ ExodusUi:Destroy()                -- fecha tudo, desconecta tudo, limpa Options
 
 Use `IgnoreConfig = true` para excluir um controle da persistência. Em `AddConfigTab`, use `Profiles = false` para ocultar a gestão de perfis ou `Minis = true` para incluir os ajustes globais das minis.
 
-## Window
+## Janela (`Window`)
 
 ```luau
 local janela = ExodusUi:CreateWindow("Preferências")
@@ -122,7 +122,7 @@ O painel inicia recolhido por padrão. O launcher e as minis marcadas como visí
 - `window:BindAction(id, tecla, callback, modo)` vincula uma ação sem criar um cartão. Os modos são `Press`, `Hold` e `Toggle`. Remova com `window:UnbindAction(id)`. Aceita `Enum.KeyCode` e `Enum.UserInputType.MouseButton1`, `MouseButton2` ou `MouseButton3`.
 - `tab:AddSubTab({Title = "Avançado"})` cria uma página vinculada à aba pai na barra lateral.
 
-### FooterButtons
+### Botões do rodapé
 
 O cabeçalho oferece pesquisa, minimizar e fechar. As abas com `Header = "Config"` ou `Header = "Info"` recebem atalhos. O rodapé aceita botões do script.
 
@@ -139,7 +139,7 @@ Window:AddFooterButton({
 
 Apenas `minimize` possui callback padrão. Outros botões precisam de um `Callback`.
 
-Reiniciar não é nativo: o dev cria o próprio botão no rodapé, mostra o Dialog dele e chama `Window:Restart()`. `Restart()` destrói a UI e chama `OnRestart` (o script/hub inteiro, não só a interface); sem `OnRestart`, só destrói. Um botão nativo brigaria com o hub e executaria a UI 2 vezes em vez de 1. Receita:
+`Window:Restart()` fecha a janela e chama `OnRestart`, caso definido. O botão de reiniciar é opcional e pode ser adicionado ao rodapé:
 
 ```lua
 Window:AddFooterButton({
@@ -147,7 +147,7 @@ Window:AddFooterButton({
     Callback = function()
         Window:Dialog({
             Title = "Reiniciar",
-            Content = "Reiniciar o script? Ele será destruído e carregado de novo.",
+            Content = "Reiniciar a interface?",
             Buttons = {
                 { Title = "Cancelar", Style = "secondary" },
                 { Title = "Reiniciar", Style = "primary", Callback = function() Window:Restart() end },
@@ -165,8 +165,8 @@ Os handles de FooterButton oferecem `SetTitle(t)`, `SetIcon(icon)`, `SetVisible(
 
 ```lua
 local Info = Window:AddInfoTab({
-    Name = "MeuHub", Version = "1.0.0",
-    About = "Hub de scripts para Roblox.",
+    Name = "MeuProjeto", Version = "1.0.0",
+    About = "Painel de preferências.",
     Extra = function(tab) tab:AddSection("Links"):AddButton({ Title = "Discord", Callback = function() end }) end,
 })
 Info:SetInfoVersion("1.1.0")     -- atualiza o Display de versão em tempo real

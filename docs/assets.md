@@ -4,7 +4,7 @@ A Exodus UI usa PNGs para os ícones. Filhos, grupos e menus compartilham o PNG 
 
 ## Assets padrão
 
-O logo fica em `assets/`. Os demais arquivos ficam em `assets/catalog/`.
+A logo fica em `assets/`. Os demais arquivos ficam em `assets/catalog/`.
 
 | Nome | PNG |
 |---|---|
@@ -51,7 +51,7 @@ for id, assetId in pairs(MEUS_ASSETS) do
 end
 
 -- Uso: qualquer lugar que aceita Icon.
-Tab:AddSection("Principal")
+local Section = Tab:AddSection("Principal")
 Section:AddButton({ Title = "Início", Icon = "exodus.catalog.home" })
 ```
 
@@ -279,35 +279,35 @@ Marca Exodus — fantasma
 
 | Id | Arquivo | Recolorable |
 |---|---|---|
-| `exodus.catalog.x` | `x.png` | true |
-| `exodus.catalog.check` | `check.png` | true |
-| `exodus.catalog.chevron-down` | `chevron-down.png` | true |
-| `exodus.catalog.file-text` | `file-text.png` | true |
-| `exodus.catalog.sliders-horizontal` | `sliders-horizontal.png` | true |
-| `exodus.catalog.ellipsis` | `ellipsis.png` | true |
-| `exodus.catalog.move-diagonal-2` | `move-diagonal-2.png` | true |
-| `exodus.catalog.star-outline` | `star-outline.png` | true |
-| `exodus.catalog.crosshair` | `crosshair.png` | true |
-| `exodus.catalog.target` | `target.png` | true |
-| `exodus.catalog.gauge` | `gauge.png` | true |
-| `exodus.catalog.activity` | `activity.png` | true |
-| `exodus.catalog.keyboard` | `keyboard.png` | true |
-| `exodus.catalog.mouse` | `mouse.png` | true |
-| `exodus.catalog.monitor` | `monitor.png` | true |
-| `exodus.catalog.eye` | `eye.png` | true |
-| `exodus.catalog.eye-off` | `eye-off.png` | true |
-| `exodus.catalog.camera` | `camera.png` | true |
-| `exodus.catalog.bell-outline` | `bell.png` | true |
-| `exodus.catalog.bell-off` | `bell-off.png` | true |
-| `exodus.catalog.clipboard` | `clipboard.png` | true |
-| `exodus.catalog.copy` | `copy.png` | true |
-| `exodus.catalog.download` | `download.png` | true |
-| `exodus.catalog.upload` | `upload.png` | true |
-| `exodus.catalog.refresh-cw` | `refresh-cw.png` | true |
-| `exodus.catalog.layers` | `layers.png` | true |
-| `exodus.catalog.map` | `map.png` | true |
-| `exodus.catalog.compass` | `compass.png` | true |
-| `exodus.catalog.cpu` | `cpu.png` | true |
-| `exodus.catalog.terminal` | `terminal.png` | true |
-| `exodus.catalog.funnel` | `funnel.png` | true |
-| `exodus.catalog.bookmark` | `bookmark.png` | true |
+| `exodus.catalog.x` | `x.png` | sim |
+| `exodus.catalog.check` | `check.png` | sim |
+| `exodus.catalog.chevron-down` | `chevron-down.png` | sim |
+| `exodus.catalog.file-text` | `file-text.png` | sim |
+| `exodus.catalog.sliders-horizontal` | `sliders-horizontal.png` | sim |
+| `exodus.catalog.ellipsis` | `ellipsis.png` | sim |
+| `exodus.catalog.move-diagonal-2` | `move-diagonal-2.png` | sim |
+| `exodus.catalog.star-outline` | `star-outline.png` | sim |
+| `exodus.catalog.crosshair` | `crosshair.png` | sim |
+| `exodus.catalog.target` | `target.png` | sim |
+| `exodus.catalog.gauge` | `gauge.png` | sim |
+| `exodus.catalog.activity` | `activity.png` | sim |
+| `exodus.catalog.keyboard` | `keyboard.png` | sim |
+| `exodus.catalog.mouse` | `mouse.png` | sim |
+| `exodus.catalog.monitor` | `monitor.png` | sim |
+| `exodus.catalog.eye` | `eye.png` | sim |
+| `exodus.catalog.eye-off` | `eye-off.png` | sim |
+| `exodus.catalog.camera` | `camera.png` | sim |
+| `exodus.catalog.bell-outline` | `bell.png` | sim |
+| `exodus.catalog.bell-off` | `bell-off.png` | sim |
+| `exodus.catalog.clipboard` | `clipboard.png` | sim |
+| `exodus.catalog.copy` | `copy.png` | sim |
+| `exodus.catalog.download` | `download.png` | sim |
+| `exodus.catalog.upload` | `upload.png` | sim |
+| `exodus.catalog.refresh-cw` | `refresh-cw.png` | sim |
+| `exodus.catalog.layers` | `layers.png` | sim |
+| `exodus.catalog.map` | `map.png` | sim |
+| `exodus.catalog.compass` | `compass.png` | sim |
+| `exodus.catalog.cpu` | `cpu.png` | sim |
+| `exodus.catalog.terminal` | `terminal.png` | sim |
+| `exodus.catalog.funnel` | `funnel.png` | sim |
+| `exodus.catalog.bookmark` | `bookmark.png` | sim |

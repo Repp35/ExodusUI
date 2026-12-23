@@ -7,9 +7,9 @@
 | `src/foundation` | Medidas, distribuição dos controles, estado e expansão |
 | `src/theme` | Paletas, registro de imagens e cache |
 | `src/ui` | Janela, navegação, controles, minis e diálogos |
-| `src/addons` | Integrações opcionais |
+| `src/addons` | Módulos opcionais fora do bundle |
 | `examples` | Exemplos executáveis |
-| `dist/main.luau` | Pacote gerado pelo build |
+| `dist/main.luau` | Pacote distribuído, gerado pelo build |
 
 ## Como alterar um controle
 
@@ -26,7 +26,7 @@ python3 tools/build-dist.py
 LUAU=/caminho/para/luau python3 tools/test.py
 ```
 
-Os testes executam o pacote minificado com um modelo de eventos do Roblox. A suíte simula a entrada quadro a quadro, medem as bordas em listas verticais e invertem uma expansão em andamento. Também verificam o catálogo, o exemplo completo e a correspondência do pacote com o código-fonte.
+Os testes executam o pacote minificado com um modelo de eventos do Roblox. A suíte simula a entrada quadro a quadro, mede as bordas em listas verticais e inverte uma expansão em andamento. Também verifica o catálogo, o exemplo completo e a correspondência do pacote com o código-fonte.
 
 ## Validação visual
 

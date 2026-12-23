@@ -2,7 +2,7 @@
 
 [Exemplo básico](../examples/basic.luau) · [Showcase](../examples/showcase.luau) · [Demonstração completa](../examples/test-all.luau)
 
-## Window, Tabs e elementos
+## Janela, abas e elementos
 
 ```lua
 local ExodusUi = loadstring(game:HttpGet("https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"))()
@@ -24,7 +24,7 @@ Controls:AddDropdown("Quality", { Title = "Qualidade", Values = { "Baixa", "Méd
 
 `Animations = false` aplica os estados sem transições. `AutoScale` ajusta a escala da janela ao viewport.
 
-## Options
+## Estado dos componentes (`Options`)
 
 ```lua
 local enabled = ExodusUi.Options.Enabled:GetValue()
@@ -88,7 +88,7 @@ shortcut:OnChanged(function(key) print("Tecla:", key.Name) end)
 
 `Mode = "Hold"` acompanha pressionar e soltar; `"Toggle"` alterna o estado ao pressionar.
 
-## FooterButtons
+## Botões do rodapé
 
 A janela já inclui pesquisa, minimizar e fechar. O exemplo adiciona ações ao rodapé. `Restart()` chama `OnRestart` depois da saída.
 
@@ -142,7 +142,7 @@ ExodusUi:SetFont("BuilderSans") -- padrão das janelas novas
 
 Tema controla o visual; fonte e layout são configurados separadamente. Para usar uma imagem branca, registre seu ID válido com `RegisterAsset(nome, imagem, { Recolorable = true })`. Imagens coloridas usam `Recolorable = false`, o padrão.
 
-## Config salva
+## Perfis de configuração
 
 ```lua
 ExodusUi:SetConfigFolder("MeuProjeto")
@@ -156,8 +156,8 @@ A config reúne os valores de `Options`, incluindo cores e teclas. O ambiente pr
 
 ```lua
 local Info = Window:AddInfoTab({
-    Name = "MeuHub", Version = "1.0.0",
-    About = "Hub de scripts para Roblox.",
+    Name = "MeuProjeto", Version = "1.0.0",
+    About = "Painel de preferências.",
 })
 -- Info:SetInfoVersion("1.1.0")
 
@@ -175,7 +175,7 @@ local Config = Window:AddConfigTab({
 
 `AddInfoTab` já traz nome, versão e texto; `AddConfigTab` já traz salvar/carregar e a cor dos textos. `Extra(tab)` adiciona seções, e `SaveButton = false`, `LoadButton = false` ou `Appearance = false` desliga cada padrão da Config.
 
-## Notify e Dialog
+## Notificações e diálogos
 
 ```lua
 local notification = ExodusUi:Notify({
@@ -208,17 +208,3 @@ Window:Dialog({
     end,
 })
 ```
-
-## Addon opcional (native)
-
-```lua
-local Native = require(script.Parent.src.addons.native)
-local ability = Native.createAbilityButton(parent, {
-    Title = "Ação",
-    State = "off",
-    Callback = function(on) print(on) end,
-})
-local lock = Native.createMouseLock({ Key = Enum.KeyCode.F })
-```
-
-O addon é carregado como ModuleScript e não faz parte de `dist/main.luau`.
