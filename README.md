@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/ghost-logo.png" width="100" alt="Exodus">
+  <img src="https://raw.githubusercontent.com/Repp35/random-/main/images/Ghost_logo.png" width="100" alt="Exodus">
   <h1>Exodus UI</h1>
   <p>UI Library · Ghost Inc.</p>
 </div>
