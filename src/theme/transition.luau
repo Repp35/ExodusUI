@@ -1,12 +1,12 @@
 --!strict
 --!optimize 2
--- [[ theme transition ]]
+-- [[ transition ]]
 
 local Assets = require(script.Parent.assets)
 local Motion = require(script.Parent.Parent.core.motion)
 local Transition = {}
 
--- Store triples in one buffer instead of allocating a table per property.
+-- remember
 local function remember(buffer, object, key)
   local color = object[key]
   if typeof(color) ~= "Color3" then return end
@@ -14,6 +14,7 @@ local function remember(buffer, object, key)
   buffer[i + 1], buffer[i + 2], buffer[i + 3] = object, key, color
 end
 
+-- transition / prepare
 function Transition.prepare(objects, animate)
   local buffer = if animate then {} else nil
   for _, object in ipairs(objects) do
@@ -30,7 +31,6 @@ function Transition.prepare(objects, animate)
   end
   return buffer
 end
-
 function Transition.play(buffer, motion)
   if not buffer then return end
   for i = 1, #buffer, 3 do
