@@ -1,40 +1,38 @@
-name: Build dist
-
-# Regenera dist/main.luau (minificado) a partir de src/ + init.luau
-# sempre que o codigo-fonte muda, e commita de volta na main.
-# O commit gerado usa [skip ci] e so toca dist/, entao nao dispara
-# este workflow de novo (o filtro de paths tambem ignora dist/).
-
+name: Format and build dist
 on:
   push:
-    branches: [main]
-    paths:
-      - "src/**"
-      - "init.luau"
-      - "tools/build-dist.py"
+    branches: ["**"]
   workflow_dispatch:
 
 permissions:
   contents: write
 
+concurrency:
+  group: exodus-ui-format-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build-dist:
+  format-and-build:
+    if: github.ref_type == 'branch'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Build dist
-        run: python3 tools/build-dist.py
-
-      - name: Commit dist if changed
+      - uses: actions/checkout@v5
+      - name: Retirar bundle gerado da varredura
         run: |
-          if git diff --quiet -- dist/main.luau; then
-            echo "dist/main.luau ja estava atualizado."
-            exit 0
+          if [[ -f dist/main.luau ]]; then
+            mv -- dist/main.luau "$RUNNER_TEMP/exodus-ui-main.luau"
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add dist/main.luau
-          git commit -m "chore: rebuild dist [skip ci]"
-          git push
+      - uses: Repp35/Exodus-formatter@v1.1.0
+        with:
+          mode: write
+      - name: Gerar dist
+        run: python3 tools/build-dist.py
+      - name: Publicar formatação e dist
+        run: |
+          git add -u -- '*.lua' '*.luau'
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Formatar Lua e gerar dist'
+          git push origin "HEAD:refs/heads/$GITHUB_REF_NAME"

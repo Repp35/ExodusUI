@@ -1517,7 +1517,8 @@ assert(dlTint.R == dlAccent.R and dlTint.G == dlAccent.G and dlTint.B == dlAccen
 -- O logo também usa o PNG baixado (o teste do rbxasset:// não pode
 -- engolir o caminho do getcustomasset — ver assets.luau).
 local dlLogo = find(dlWin.Instance, "LogoHolder"):FindFirstChildOfClass("ImageLabel")
-assert(dlLogo and dlLogo.Image == "rbxasset://ExodusUi/ui_logo_ghost_1.png", "logo uses the downloaded ghost PNG")
+assert(dlLogo and dlLogo.Image:match("^rbxasset://ExodusUi/ui_logo_ghost_%d+%.png$"), "logo uses the downloaded ghost PNG")
+assert(table.find(downloadedUrls, "https://raw.githubusercontent.com/Repp35/ExodusUi/main/assets/ghost-logo.png"), "ghost logo downloads from assets")
 -- rbxassetid registrado continua tendo precedência sobre o download.
 api:RegisterAsset("exodus.catalog.back", "rbxassetid://123456789")
 local dlWin2 = api:CreateWindow({ Title = "Precedence", Animations = false })
