@@ -36,6 +36,7 @@ bundle, _, _ = build.build()
 assert bundle == (ROOT / "dist/main.luau").read_text(), "Rebuild dist"
 runner = os.environ.get("LUAU") or shutil.which("luau")
 assert runner, "Set LUAU to the Luau CLI path"
+subprocess.run([runner, str(ROOT / "tests/fade.luau")], check=True, cwd=ROOT)
 template = (ROOT / "tests/runtime.luau").read_text()
 template += "\n" + (ROOT / "tests/professional.luau").read_text()
 # Workspace-owned temporary directory.

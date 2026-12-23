@@ -188,7 +188,9 @@ end
 function methods:GetChildren() return table.clone(self._children) end
 
 -- methods / get descendants
+local watchedRoot, scans
 function methods:GetDescendants()
+  if self == watchedRoot then scans += 1 end
   local out = {}
   for _, child in ipairs(self._children) do
     table.insert(out, child)
@@ -1246,6 +1248,17 @@ demoUi:Destroy()
 assert(input.InputBegan:Count() == 0 and input.InputChanged:Count() == 0 and input.InputEnded:Count() == 0)
 local r4 = loadLibrary()
 local r4win = r4:CreateWindow({ Title = "R4", Animations = true, LauncherShape = "square", LauncherContent = "letter" })
+do
+  watchedRoot, scans = r4win.Gui, 0
+  r4:CreateTheme("ScanTest", { Accent = Color3.new(1, 0, 0) })
+  r4:SetTheme("ScanTest")
+  assert(scans == 1, "animated theme change should query descendants once")
+  scans = 0
+  r4win:SetFont("SourceSans")
+  assert(scans == 1, "font refresh should reuse its descendant list")
+  watchedRoot = nil
+  r4:SetTheme("Exodus")
+end
 local r4launcher = r4win.Gui:FindFirstChild("Launcher")
 assert(r4launcher and r4launcher.Visible, "launcher starts visible")
 local r4reopen = r4launcher:FindFirstChild("Reopen")

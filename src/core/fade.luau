@@ -10,9 +10,11 @@ local function render(channel)
   local node, key = channel.node, channel.key
   local value = node[key]
   if math.abs(value - channel.last) > 1e-6 then channel.base = value end
-  local opacity = 1
-  for layer in pairs(channel.layers) do
-    opacity *= layer.alpha
+  local opacity = if channel.primary then channel.primary.alpha else 1
+  if channel.extra then
+    for layer in pairs(channel.extra) do
+      opacity *= layer.alpha
+    end
   end
   local nextValue = opacity == 1 and channel.base or 1 - (1 - channel.base) * opacity
   if value ~= nextValue then node[key] = nextValue end
@@ -28,11 +30,16 @@ local function attach(layer, node, key)
     if not value or value >= 1 then return end
     properties = properties or {}
     channels[node] = properties
-    channel = { node = node, key = key, base = value, last = value, layers = {} }
+    channel = { node = node, key = key, base = value, last = value, primary = layer }
     properties[key] = channel
+  else
+    -- Only overlapping fades need a set of additional layers.
+    if channel.primary == layer then return end
+    local extra = channel.extra or {}
+    if extra[layer] then return end
+    extra[layer] = true
+    channel.extra = extra
   end
-  if channel.layers[layer] then return end
-  channel.layers[layer] = true
   table.insert(layer.items, channel)
   render(channel)
 end
@@ -72,9 +79,17 @@ function Fade.new(root, alpha)
   function layer:release()
     added:Disconnect()
     for _, channel in ipairs(self.items) do
-      channel.layers[self] = nil
+      local extra = channel.extra
+      if channel.primary == self then
+        local replacement = if extra then next(extra) else nil
+        channel.primary = replacement
+        if replacement then extra[replacement] = nil end
+      elseif extra then
+        extra[self] = nil
+      end
+      if extra and not next(extra) then channel.extra = nil end
       if self.alpha ~= 1 then render(channel) end
-      if not next(channel.layers) then
+      if not channel.primary then
         local properties = channels[channel.node]
         properties[channel.key] = nil
         if not next(properties) then channels[channel.node] = nil end

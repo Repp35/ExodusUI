@@ -111,11 +111,10 @@ function ExodusUi:CreateTheme(name, tokens) return Theme.createTheme(name, token
 
 -- exodus ui / set theme
 function ExodusUi:SetTheme(name)
-  local previous = table.clone(Theme.current)
   local applied = Theme.setTheme(name)
   if not applied then return nil end
   for _, window in ipairs(ExodusUi._windows) do
-    if window._applyTheme then window._applyTheme(previous) end
+    if window._applyTheme then window._applyTheme(true) end
   end
   return applied
 end

@@ -7,6 +7,7 @@ local Shortcuts = require(script.Parent.Parent.core.shortcuts)
 local Navigation = require(script.Parent.navigation)
 local Profiles = require(script.Parent.Parent.core.profiles)
 local Layout = require(script.Parent.Parent.foundation.layout)
+local Transition = require(script.Parent.Parent.theme.transition)
 local Theme = require(script.Parent.Parent.theme.theme)
 local Assets = require(script.Parent.Parent.theme.assets)
 local Spec = require(script.Parent.Parent.foundation.spec)
@@ -393,20 +394,9 @@ function WindowModule.create(lib, config)
   end
 
   -- theme updates
-  local function applyTheme(previous)
+  local function applyTheme(animate, objects)
     cancelBarAction()
-    local changes = {}
-    if previous and config.Animations ~= false then
-      for _, obj in ipairs(gui:GetDescendants()) do
-        local function capture(key)
-          local color = obj[key]
-          if typeof(color) == "Color3" then table.insert(changes, { obj, key, color }) end
-        end
-        if obj:IsA("GuiObject") then capture("BackgroundColor3") end
-        if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then capture("TextColor3") end
-        if obj:IsA("ImageLabel") or obj:IsA("ImageButton") then capture("ImageColor3") end
-      end
-    end
+    local changes = Transition.prepare(objects or gui:GetDescendants(), animate and motion.Enabled)
     local t = Theme.current
     panel.BackgroundColor3 = t.Panel
     panel.BackgroundTransparency = t.TransparencyTable.Panel
@@ -419,10 +409,6 @@ function WindowModule.create(lib, config)
     panel:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, t.RadiusTable.Panel)
     titleBar:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, t.RadiusTable.TitleBar)
     reopen.BackgroundTransparency = t.TransparencyTable.FloatingButton
-    for _, object in ipairs(gui:GetDescendants()) do
-      local asset = object:GetAttribute("ExodusAsset")
-      if asset then Assets.applyRecolor(object, asset) end
-    end
     titleBar.BackgroundColor3 = t.TitleBar
     titleLabel.TextColor3 = Spec.textColor(titleLabel, t.Text)
     if subtitleLabel then
@@ -435,14 +421,7 @@ function WindowModule.create(lib, config)
     for _, paint in pairs(window._paints) do
       pcall(paint)
     end
-    for _, item in ipairs(changes) do
-      local obj, key, old = item[1], item[2], item[3]
-      local goal = obj[key]
-      if obj.Parent and goal ~= old then
-        obj[key] = old
-        motion:to(obj, { [key] = goal }, Motion.Duration.Control)
-      end
-    end
+    Transition.play(changes, motion)
   end
   window._applyTheme = applyTheme
   function window:SetTextColor(color, role) Spec.setTextColor(gui, color, role) end
@@ -1339,14 +1318,15 @@ function WindowModule.create(lib, config)
   end
   function window:SetFont(newFont)
     selectedFont = newFont
-    for _, object in ipairs(gui:GetDescendants()) do
+    local objects = gui:GetDescendants()
+    for _, object in ipairs(objects) do
       applyFont(object)
     end
     font = Spec.resolveFont(newFont)
     ctx.font = font
     Spec.applyFont(titleLabel, font, "strong")
     if subtitleLabel then Spec.applyFont(subtitleLabel, font, "body") end
-    applyTheme()
+    applyTheme(nil, objects)
   end
 
   -- mini creation
