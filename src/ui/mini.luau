@@ -188,11 +188,15 @@ function Mini.create(ctx, id, config)
   end
 
   -- position and size constraints
+  local function offscreen()
+    if config.AllowOffscreen ~= nil then return config.AllowOffscreen end
+    return ctx.window:GetAllowOffscreen()
+  end
   function mini:Fit(w, h)
-    if config.AllowOffscreen == true or dragging then return end
+    if offscreen() == true or dragging then return end
     local viewport = ctx.gui.AbsoluteSize
     if viewport.X <= 0 or viewport.Y <= 0 then return end
-    local visible = config.AllowOffscreen == "partial" and Spec.MINI_DRAG_VISIBLE or nil
+    local visible = offscreen() == "partial" and Spec.MINI_DRAG_VISIBLE or nil
     local position = Layout.bounds(root.Position, viewport, w or root.Size.X.Offset, h or root.Size.Y.Offset, nil, visible)
     if position then Motion.returnToBounds(motion, root, position) end
     return position
@@ -409,9 +413,9 @@ function Mini.create(ctx, id, config)
     dragging = true
     if not panel then release() end
     local position = initial + UDim2.fromOffset(dx, dy)
-    if config.AllowOffscreen ~= true then
-      local viewport = ctx.gui.AbsoluteSize
-      position = UDim2.fromOffset(position.X.Scale * viewport.X + position.X.Offset, position.Y.Scale * viewport.Y + position.Y.Offset)
+    local viewport = ctx.gui.AbsoluteSize
+    position = UDim2.fromOffset(position.X.Scale * viewport.X + position.X.Offset, position.Y.Scale * viewport.Y + position.Y.Offset)
+    if offscreen() ~= true then
       position = Layout.bounds(position, viewport, root.Size.X.Offset, root.Size.Y.Offset, nil, Spec.MINI_DRAG_VISIBLE) or position
     end
     motion:to(root, { Position = position }, 0)

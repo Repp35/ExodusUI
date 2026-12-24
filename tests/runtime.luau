@@ -1217,7 +1217,7 @@ do
   footer:Destroy()
 end
 do
-  local dragWindow = demoUi:CreateWindow({ Title = "Retorno", AllowOffscreen = false, Size = UDim2.fromOffset(400, 300), Visible = true })
+  local dragWindow = demoUi:CreateWindow({ Title = "Retorno", Size = UDim2.fromOffset(400, 300), Visible = true })
   local reported
   local mini = dragWindow:AddMini("Return", { Position = UDim2.fromOffset(10, 10), OnDragEnd = function(position) reported = position end })
   mini:Show()
@@ -1243,6 +1243,19 @@ do
     finishTweens()
     assert(target.Position.X.Offset == 0, "the same return tween brings the UI back")
   end
+  for target, surface in pairs({ [mini.Instance] = mini.Button, [launcher] = reopen }) do
+    local origin = target.Position.X.Offset
+    local finger = { UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(10, 10) }
+    beginPointer(surface, finger)
+    finger.Position = Vector2.new(-200, 10)
+    input.InputChanged:Fire(finger)
+    input.InputEnded:Fire(finger)
+    finishTweens()
+    assert(target.Position.X.Offset == origin - 210, "free drag stays offscreen after release")
+  end
+  dragWindow:SetAllowOffscreen(false)
+  finishTweens()
+  assert(launcher.Position.X.Offset == 0 and mini.Instance.Position.X.Offset == 0)
   deferTweens = true
   dragPastLeft(mini.Instance, mini.Button)
   assert(reported.X.Offset == 0, "OnDragEnd can save the settled position")

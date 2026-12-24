@@ -42,7 +42,6 @@ function WindowModule.create(lib, config)
     return nil
   end
   config = table.clone(config or {})
-  local miniOffscreen = config.AllowOffscreen == true
   if config.AllowOffscreen == nil then config.AllowOffscreen = true end
   if type(config.Title) ~= "string" or config.Title == "" then config.Title = "Exodus" end
   if config.OnRestart ~= nil and type(config.OnRestart) ~= "function" then
@@ -919,7 +918,15 @@ function WindowModule.create(lib, config)
       motion:to(panel, { Position = goal }, 0)
     end
   end
+  function window:GetAllowOffscreen() return config.AllowOffscreen end
+  local function fitLauncher()
+    if config.AllowOffscreen == true then return end
+    local visible = config.AllowOffscreen == "partial" and Spec.MINI_DRAG_VISIBLE or nil
+    local position = Layout.bounds(launcher.Position, gui.AbsoluteSize, launcherW, launcherH, launcher.AnchorPoint, visible)
+    if position then Motion.returnToBounds(motion, launcher, position) end
+  end
   function window:Fit()
+    fitLauncher()
     fit()
     clampPanelPosition(true)
     for _, mini in pairs(window.Minis) do
@@ -969,12 +976,12 @@ function WindowModule.create(lib, config)
     window:Fit()
   end
   function window:SetAllowOffscreen(value)
-    miniOffscreen = value == true
     config.AllowOffscreen = value
     window:Fit()
   end
   lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"), function()
     Pointer.cancelInside(panel)
+    fitLauncher()
     fit()
     clampPanelPosition(true)
   end)
@@ -1105,12 +1112,11 @@ function WindowModule.create(lib, config)
     if not launcherDragged and dx * dx + dy * dy < Spec.DRAG_START_SQ then return end
     launcherDragged = true
     local position = launcherPosition + UDim2.fromOffset(dx, dy)
-    position = Layout.bounds(position, gui.AbsoluteSize, launcherW, launcherH, launcher.AnchorPoint, Spec.MINI_DRAG_VISIBLE) or position
+    if config.AllowOffscreen ~= true then
+      position = Layout.bounds(position, gui.AbsoluteSize, launcherW, launcherH, launcher.AnchorPoint, Spec.MINI_DRAG_VISIBLE) or position
+    end
     motion:to(launcher, { Position = position }, 0)
-  end, function()
-    local position = Layout.bounds(launcher.Position, gui.AbsoluteSize, launcherW, launcherH, launcher.AnchorPoint)
-    if position then Motion.returnToBounds(motion, launcher, position) end
-  end)
+  end, fitLauncher)
   Pointer.activate(lifetime, reopen, function()
     if not launcherDragged and not Overlay.busy() then window:Toggle() end
     launcherDragged = false
@@ -1522,7 +1528,6 @@ function WindowModule.create(lib, config)
       merged[key] = value
     end
     if merged.Config == nil then merged.Config = true end
-    if merged.AllowOffscreen == nil then merged.AllowOffscreen = miniOffscreen end
     miniConfig = merged
     local mini = MiniModule.create(ctx, id, miniConfig)
     window.Minis[id] = mini
@@ -1672,7 +1677,7 @@ function WindowModule.create(lib, config)
     if cfg.Appearance ~= false then
       local appearance = tab:AddSection(cfg.AppearanceTitle or "Aparência")
       appearance:AddToggle(prefix .. ".KeepOnScreen", {
-        Title = "Manter janela na tela",
+        Title = "Manter interfaces na tela",
         Default = config.AllowOffscreen == false,
         Callback = function(value) window:SetAllowOffscreen(not value) end,
       })
