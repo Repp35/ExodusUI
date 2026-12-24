@@ -155,9 +155,7 @@ local function bubble(parent, root, config, font)
     local maxWidth = math.max(1, math.min(280, root.Size.X.Offset))
     local limit = math.max(1, maxWidth - 20 - inset)
     local face = label.Font == Enum.Font.Unknown and Enum.Font.GothamMedium or label.Font
-    local function measure(width)
-      return service and service:GetTextSize(label.Text, label.TextSize, face, Vector2.new(width, 100000)) or Vector2.new(width, 12)
-    end
+    local function measure(width) return service and service:GetTextSize(label.Text, label.TextSize, face, Vector2.new(width, 100000)) or Vector2.new(width, 12) end
     local width = math.min(maxWidth, math.max(80, math.ceil(measure(limit).X) + 22 + inset))
     local bounds = measure(math.max(1, width - 20 - inset))
     local height = math.max(26, math.ceil(bounds.Y) + 14)
