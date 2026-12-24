@@ -22,7 +22,6 @@ function Controls.field(box)
   box.BackgroundColor3 = theme.Input
   box.BackgroundTransparency = theme.TransparencyTable.Input or 0.26
   if game:GetService("UserInputService").TouchEnabled then
-    -- Let the list receive swipes without opening the software keyboard.
     local guard = Instance.new("TextButton")
     guard.Name = "TapToEdit"
     guard.BackgroundTransparency = 1

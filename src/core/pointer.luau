@@ -50,14 +50,10 @@ local function topmost(area, pos)
   end
   return true
 end
-
--- A touch is provisional until release. Only a horizontal slider drag
--- may take scrolling away from its own list.
 local function displaced(current, pos)
   local dx, dy = pos.X - current.x, pos.Y - current.y
   return dx * dx + dy * dy >= SLOP_SQ, dx, dy
 end
-
 local function release(cancelled)
   local old = session
   if not old then return end
@@ -66,9 +62,10 @@ local function release(cancelled)
   if not entry then return end
   if old.lock then old.lock.ScrollingEnabled = old.saved end
   local event = old.event
-  local tap = not cancelled and not old.moved and available(entry.area)
-    and (not old.touch or (os.clock() - old.time <= TAP_SECONDS
-      and not displaced(old, event.Position) and pointInside(entry.area, event.Position)))
+  local tap = not cancelled
+    and not old.moved
+    and available(entry.area)
+    and (not old.touch or (os.clock() - old.time <= TAP_SECONDS and not displaced(old, event.Position) and pointInside(entry.area, event.Position)))
   if old.drag and entry.finish then entry.finish(tap) end
   for _, observer in ipairs(entry.observers or {}) do
     if observer.finish then observer.finish() end
@@ -77,7 +74,9 @@ local function release(cancelled)
   if old.touch and entry.horizontal then entry.changed(event) end
   if entry.click then
     accepted[event] = { owner = entry }
-    for _, run in ipairs(old.queued or {}) do run() end
+    for _, run in ipairs(old.queued or {}) do
+      run()
+    end
   end
 end
 
@@ -154,7 +153,9 @@ local function ensure()
     end
     if firstMove and current.touch and entry.horizontal and math.abs(dx) > math.abs(dy) * 1.25 then
       local parent = entry.area.Parent
-      while parent and not parent:IsA("ScrollingFrame") do parent = parent.Parent end
+      while parent and not parent:IsA("ScrollingFrame") do
+        parent = parent.Parent
+      end
       if parent then
         current.lock, current.saved = parent, parent.ScrollingEnabled
         parent.ScrollingEnabled = false
@@ -265,7 +266,6 @@ function Pointer.activate(life, button, fn)
   local last
   local function activate(event, ...)
     if primary(event) then
-      -- Roblox may signal Activated before or after UserInputService.InputEnded.
       if session and session.event == event and session.owner == entries[button] then
         local args = table.pack(...)
         session.queued = session.queued or {}

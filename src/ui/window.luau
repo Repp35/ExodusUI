@@ -262,7 +262,6 @@ function WindowModule.create(lib, config)
   footerPadding.Parent = footer
   Layout.scrollList(lifetime, footer, footerLayout, 2 * Spec.INSET, true)
 
-
   -- window launcher
   local launcherShape = config.LauncherShape
   if launcherShape ~= "square" and launcherShape ~= "pill" and launcherShape ~= "circle" then launcherShape = "square" end
@@ -1157,7 +1156,6 @@ function WindowModule.create(lib, config)
       end, function(event)
         local dx = (event.Position.X - startCursor.X) / startWidth
         local dy = (event.Position.Y - startCursor.Y) / startHeight
-        -- Follow the dominant axis exactly, preserving every component's ratio.
         local factor = 1 + (dx * dy < 0 and dx + dy or (math.abs(dx) >= math.abs(dy) and dx or dy))
         local nextZoom = math.clamp(startZoom * factor, minZoom, maxZoom)
         if nextZoom == zoom then return end

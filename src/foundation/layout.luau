@@ -21,8 +21,6 @@ function Layout.scale(object)
   return scale
 end
 function Layout.width(object) return object.AbsoluteSize.X / Layout.scale(object) end
-
--- Measure in screen pixels, then convert once to canvas offsets.
 function Layout.scrollList(life, frame, list, padding, horizontal)
   frame.AutomaticCanvasSize = Enum.AutomaticSize.None
   frame.ElasticBehavior = Enum.ElasticBehavior.Never
