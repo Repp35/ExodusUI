@@ -141,6 +141,8 @@ function Mini.create(ctx, id, config)
 
   -- appearance updates
   local function paint()
+    motion:opacity(root, 1)
+    local alpha = invisible and 0 or 1 - transparency
     local selected = choices and choices[choiceIndex(value)]
     local caption = config.Title or tostring(id)
     local stateText = selected and (selected.Text or tostring(selected.Value)) or (value and "ON" or "OFF")
@@ -159,25 +161,20 @@ function Mini.create(ctx, id, config)
         ColorSequenceKeypoint.new(1, theme.MiniPanel),
       })
       header.TextColor3 = Spec.textColor(header, theme.TextMuted)
-      header.TextTransparency = invisible and 1 or theme.TransparencyTable.SecondaryText
+      header.TextTransparency = theme.TransparencyTable.SecondaryText
     end
     root.BackgroundColor3 = panel and Color3.new(1, 1, 1) or theme.MiniPanel
-    root.BackgroundTransparency = panel and (invisible and 1 or transparency) or 1
-    root:SetAttribute("NoOutline", invisible)
-    button:SetAttribute("NoOutline", invisible)
-    local edgeTransparency = invisible and 1 or Spec.OUTLINE_TRANSPARENCY
-    local rootEdge = root:FindFirstChildOfClass("UIStroke")
+    root.BackgroundTransparency = panel and 0 or 1
     if panel then root:SetAttribute("ExodusOutlineSource", theme.MiniPanel) end
-    if rootEdge then
-      rootEdge.Enabled = not invisible
-      rootEdge.Transparency = invisible and 1 or Spec.OUTLINE_TRANSPARENCY
+    for _, surface in ipairs({root, button}) do
+      surface:SetAttribute("NoOutline", alpha < 1)
+      local edge = surface:FindFirstChildOfClass("UIStroke")
+      if edge then
+        edge.Enabled = alpha > 0
+        motion:to(edge, { Transparency = Spec.OUTLINE_TRANSPARENCY }, 0)
+      end
     end
-    local buttonEdge = button:FindFirstChildOfClass("UIStroke")
-    if buttonEdge then
-      buttonEdge.Enabled = not invisible
-      buttonEdge.Transparency = edgeTransparency
-    end
-    local ink = Spec.textColor(button, Theme.foreground(tint, transparency, theme.MiniPanel))
+    local ink = Spec.textColor(button, Theme.foreground(tint))
     if icon then
       icon.Visible = not invisible
       Assets.foreground(image, ink, stateful and enabled and (value == true or selected ~= nil))
@@ -185,10 +182,11 @@ function Mini.create(ctx, id, config)
     button.Interactable = enabled and shown
     motion:to(button, {
       BackgroundColor3 = tint,
-      BackgroundTransparency = invisible and 1 or transparency,
+      BackgroundTransparency = 0,
       TextColor3 = ink,
-      TextTransparency = invisible and 1 or (enabled and 0 or (theme.TransparencyTable.Disabled or 0.6)),
-    }, (invisible or not root.Visible) and 0 or nil)
+      TextTransparency = enabled and 0 or (theme.TransparencyTable.Disabled or 0.6),
+    }, (alpha < 1 or not root.Visible) and 0 or nil)
+    motion:opacity(root, alpha)
   end
 
   -- position and size constraints
@@ -308,6 +306,7 @@ function Mini.create(ctx, id, config)
     sync("Scale", math.round(factor * 100))
   end
   function mini:SetTransparency(amount)
+    if root.Visible then Motion.reveal(motion, root, shown, nil, nil, 0) end
     transparency = State.clampNumber(amount, 0, 1, transparency)
     paint()
     sync("Transparency", math.round(transparency * 100))

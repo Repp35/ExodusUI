@@ -180,7 +180,7 @@ function Picker.open(ctx, handle, title)
       refresh()
     end
     sv.Active = true
-    Pointer.drag(life, sv, update, update)
+    Pointer.drag(life, sv, update, update, nil, { stopOutside = true })
     hue:OnChanged(function(value)
       h = value
       draft = Color3.fromHSV(h, s, v)

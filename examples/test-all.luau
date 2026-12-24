@@ -504,32 +504,7 @@ local function mount()
       item:Hide()
     end
   end)
-  ExodusUi:CreateTheme("Papel", { Base = Color3.fromRGB(246, 244, 238) })
-  ExodusUi:CreateTheme("Roxo", {
-    Base = Color3.fromRGB(25, 17, 38),
-    Variation = Color3.fromRGB(180, 120, 255),
-    Contrast = Color3.fromRGB(246, 239, 255),
-  })
   local ConfigTab = Window:AddConfigTab({ FileName = "teste", Minis = true, SectionTitle = "Salvar e restaurar" })
-  local themes = ConfigTab:AddSection("Temas personalizados")
-  local themePicker = ExodusUi:GetOption("Config.Theme")
-  local function selectTheme(name)
-    themePicker:SetValue(name)
-    ExodusUi:Notify({ Channel = "toast", Content = "Tema " .. name })
-  end
-  themes:AddButton({
-    Title = "Aplicar Papel",
-    Description = "Só a cor de fundo foi definida. A biblioteca escolhe o destaque e o contraste.",
-    Callback = function() selectTheme("Papel") end,
-  })
-  themes:AddButton({
-    Title = "Aplicar Roxo",
-    Description = "Usa fundo escuro, destaque lilás e contraste personalizado.",
-    Callback = function() selectTheme("Roxo") end,
-  })
-  themes:AddButton("Voltar ao tema Ghost Inc", function() selectTheme("Ghost Inc") end)
-
-  -- window actions
   local sizing = ConfigTab:AddSection("Janela")
   sizing:AddButton({
     Title = "Janela pequena",

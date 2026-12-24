@@ -145,6 +145,16 @@ function Motion.new(lifetime, enabled)
 
   -- fade layers
   local fades = {}
+  -- Persistent opacity composes with the transient show/hide layer.
+  local opacityLayers = {}
+  function motion:opacity(root, alpha)
+    local layer = opacityLayers[root]
+    if layer then
+      layer:release()
+      opacityLayers[root] = nil
+    end
+    if alpha < 1 then opacityLayers[root] = Fade.new(root, alpha) end
+  end
   local function release(root, layer)
     fades[root] = nil
     if layer.stop then layer.stop() end
@@ -215,6 +225,7 @@ function Motion.new(lifetime, enabled)
     for object in pairs(active) do
       cancel(object)
     end
+    for _, layer in pairs(opacityLayers) do layer:release() end
     for root, layer in pairs(fades) do
       release(root, layer)
     end
@@ -271,10 +282,10 @@ function Motion.reveal(motion, container, show, onComplete, easing, duration, op
     step = function(alpha)
       if startAlpha == nil then startAlpha = alpha end
       local progress = startAlpha == target and 1 or math.clamp((alpha - startAlpha) / (target - startAlpha), 0, 1)
-      scale.Scale = from + (goal - from) * progress
+      scale.Scale = from + (goal - from) * progress + (show and 0.045 or 0) * math.sin(math.pi * progress)
     end
   else
-    motion:to(scale, { Scale = goal }, duration, nil, style, direction)
+    motion:to(scale, { Scale = goal }, duration, nil, show and Motion.Curve.Spring or style, direction)
   end
   motion:fade(container, show, duration, {
     done = onComplete,

@@ -136,7 +136,7 @@ Minis começam ocultas. `Window:Hide()` e `minimize` exibem o botão de reabertu
 ```lua
 ExodusUi:SetTheme({ Base = Color3.fromRGB(246, 244, 238) })
 ExodusUi:SetTheme({
-    Name = "Roxo",
+    Name = "MeuTema",
     Base = Color3.fromRGB(25, 17, 38),
     Variation = Color3.fromRGB(180, 120, 255),
     Contrast = Color3.fromRGB(246, 239, 255),
@@ -145,7 +145,7 @@ Window:SetFont("SourceSans")
 ExodusUi:SetFont("BuilderSans") -- padrão das janelas novas
 ```
 
-Na demonstração completa, abra **Config → Temas personalizados** para comparar Papel e Roxo. Para incluir temas no seletor de configuração, registre cada um com `CreateTheme(nome, cores)` antes de chamar `AddConfigTab`. Fonte e layout são configurados separadamente. Para usar uma imagem branca, registre seu ID válido com `RegisterAsset(nome, imagem, { Recolorable = true })`. Imagens coloridas usam `Recolorable = false`, o padrão.
+Para incluir temas no seletor de configuração, registre cada um com `CreateTheme(nome, cores)` antes de chamar `AddConfigTab`. Fonte e layout são configurados separadamente. Para usar uma imagem branca, registre seu ID válido com `RegisterAsset(nome, imagem, { Recolorable = true })`. Imagens coloridas usam `Recolorable = false`, o padrão.
 
 ## Perfis de configuração
 

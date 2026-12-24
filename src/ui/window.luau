@@ -871,6 +871,10 @@ function WindowModule.create(lib, config)
       if not mini.Instance.Visible then mini:_present(startup) end
     end
   end
+  local function panelStep(alpha)
+    local lift = (1 - alpha) * 14 - 3 * math.sin(math.pi * alpha)
+    panel.AnchorPoint = Vector2.new(0.5, 0.5 - lift / math.max(1, panel.AbsoluteSize.Y))
+  end
   local openedOnce = false
   local function showPanel()
     if window._destroyed or window._closing or window._intro then return end
@@ -887,6 +891,7 @@ function WindowModule.create(lib, config)
     local launcherPrepared = launcher.Visible
     if launcherPrepared then presentLauncher(true) end
     motion:fade(panel, true, duration, {
+      step = panelStep,
       frame = true,
       easing = initial and Motion.Curve.Smooth or Motion.Curve.Enter,
       done = function()
@@ -918,7 +923,7 @@ function WindowModule.create(lib, config)
     window._minimized = true
     Pointer.cancelInside(panel)
     panel.Interactable = false
-    if panel.Visible then motion:fade(panel, false, Motion.Duration.PanelExit, { frame = true }) end
+    if panel.Visible then motion:fade(panel, false, Motion.Duration.PanelExit, { frame = true, step = panelStep, done = function() panelStep(1) end }) end
     presentFloating(false, nil, startup)
   end
   function window:Close()
@@ -940,7 +945,7 @@ function WindowModule.create(lib, config)
     Overlay.closeDialogs(lifetime)
     if panel.Visible and launcher.Visible then Motion.reveal(motion, launcher, false, nil, nil, Motion.Duration.MiniReveal, nil, nil, true) end
     if panel.Visible then
-      motion:fade(panel, false, duration, { frame = true, done = destroyNow })
+      motion:fade(panel, false, duration, { frame = true, step = panelStep, done = destroyNow })
     elseif launcher.Visible then
       Motion.reveal(motion, launcher, false, destroyNow, nil, duration, nil, nil, true)
     else

@@ -107,6 +107,7 @@ local function claim(entry, event)
   then
     return
   end
+  lastPosition, lastTime = event.Position, os.clock()
   session.owner = entry
   if entry.start and not (session.touch and entry.horizontal) then session.drag = entry.start(event) ~= false end
   if not session or session.owner ~= entry then return end
@@ -142,11 +143,13 @@ local function ensure()
       return
     end
     if not primary(event) or not event.Position then return end
-    lastPosition, lastTime = event.Position, os.clock()
     local candidate = pending[event]
     pending[event] = nil
     accepted[event] = nil
-    if session then return end
+    if session and session.owner then
+      if not session.suspended then return end
+      release(true)
+    end
     session = { touch = event.UserInputType == Enum.UserInputType.Touch, time = os.clock(), event = event, x = event.Position.X, y = event.Position.Y }
     if not processed then
       for area, close in pairs(dismissals) do
@@ -176,7 +179,26 @@ local function ensure()
       release(true)
       return
     end
-    if firstMove and current.touch and entry.horizontal and math.abs(dx) > math.abs(dy) * 1.25 then
+    if current.touch and entry.stopOutside then
+      if not pointInside(entry.area, event.Position) then
+        if current.lock then
+          current.lock.ScrollingEnabled = current.saved
+          current.lock = nil
+        end
+        current.suspended = true
+        current.moved = true
+        return
+      end
+      if current.suspended then
+        current.suspended = false
+        if not current.drag then
+          release(true)
+          return
+        end
+        firstMove = entry.horizontal
+      end
+    end
+    if firstMove and current.touch and entry.horizontal and (current.drag or math.abs(dx) > math.abs(dy) * 1.25) then
       local parent = entry.area.Parent
       while parent and not parent:IsA("ScrollingFrame") do
         parent = parent.Parent
@@ -198,7 +220,7 @@ local function ensure()
         entry.changed(event)
       end
     elseif not pointInside(entry.area, event.Position) then
-      current.moved = true
+      release(true)
     end
   end)
   connect(input.InputEnded, function(event)
@@ -228,7 +250,7 @@ local function register(area)
   entries[area] = entry
   entry.began = area.InputBegan:Connect(function(event)
     if not primary(event) or not event.Position then return end
-    if session then
+    if session and session.event == event then
       claim(entry, event)
     else
       local old = pending[event]

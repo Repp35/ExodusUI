@@ -103,7 +103,7 @@ function Controls.slider(parent, life, motion, spec)
   Pointer.drag(life, hit, function(event)
     if not update(event) then return false end
     dragging = true
-  end, update, function() dragging = false end, { horizontal = true })
+  end, update, function() dragging = false end, { horizontal = true, stopOutside = true })
   life:connect(hit.InputBegan, function(event)
     if spec.Enabled and not spec.Enabled() then return end
     local key = event.KeyCode
