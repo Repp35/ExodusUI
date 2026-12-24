@@ -301,6 +301,7 @@ local function entranceAndComponents()
   assert(text.TextTransparency == 0 and star.ImageTransparency == 0, "native text and PNG opacity restored")
   assert(panel.DescendantAdded:Count() == 0, "fade releases its listener")
   for _, node in ipairs(window.Gui:GetDescendants()) do
+    if node:IsA("UIStroke") then assert(not node:FindFirstChildOfClass("UIGradient"), "outline must be uniform") end
     assert(not node:IsA("CanvasGroup"), "native rendering for " .. node.Name)
   end
   local image = star.Image

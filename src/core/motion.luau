@@ -315,7 +315,7 @@ function Motion.outline(surface, exterior)
     edge = Instance.new("UIStroke")
     edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
     edge.Parent = surface
-    Depth.edge(surface, edge, exterior)
+    Depth.edge(surface, exterior)
     local function refresh()
       if edge.Parent ~= surface then return end
       local background = surface:GetAttribute("ExodusOutlineSource") or surface.BackgroundColor3 or Theme.current.Surface

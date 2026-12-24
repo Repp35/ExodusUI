@@ -30,12 +30,7 @@ function Depth.shadow(surface, radius, offset, transparency)
 end
 
 -- depth / edge
-function Depth.edge(surface, edge, outer)
-  local gradient = Instance.new("UIGradient")
-  gradient.Name = "EdgeLight"
-  gradient.Rotation = 64
-  gradient.Transparency = NumberSequence.new(0, 0.55)
-  gradient.Parent = edge
+function Depth.edge(surface, outer)
   local card = surface.Name == "Card" or surface.Name == "Branch" or surface.Name == "Pair" or surface.Name == "Group"
   if card or surface.Name == "TitleBar" or surface.Name == "NavButton" or surface.Name == "Track" then
     local wash = Instance.new("UIGradient")
