@@ -271,13 +271,8 @@ function Theme.setTheme(name)
     resolved.AccentInk = Theme.ink(accent)
     resolved.Checkmark = resolved.AccentInk
   end
-  -- A translucent child sits over another card instead of the panel.
   local base, ink, opacity = resolved.Background, resolved.Element, 1 - resolved.TransparencyTable.Element
-  resolved.NestedElement = Color3.new(
-    base.R + (ink.R - base.R) * opacity,
-    base.G + (ink.G - base.G) * opacity,
-    base.B + (ink.B - base.B) * opacity
-  )
+  resolved.NestedElement = Color3.new(base.R + (ink.R - base.R) * opacity, base.G + (ink.G - base.G) * opacity, base.B + (ink.B - base.B) * opacity)
   table.clear(Theme.current)
   for key, value in pairs(resolved) do
     Theme.current[key] = value
