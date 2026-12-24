@@ -9,6 +9,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 THEMES = {"ghost": "Exodus", "kawaii": "Kawaii", "claro": "Claro", "escuro": "Escuro"}
 WIDTH, HEIGHT = 840, 520
+PAD = 56
 
 # Resolve the same local asset names as the live library without network access.
 STORY = """return function(target)
@@ -30,11 +31,9 @@ local w = ExodusUi._windows[1]
 w:Mount()
 w:Show()
 ExodusUi:SetTheme("%s")
--- Fill the PNG with the panel itself. Keep its rounded corners clear.
+-- Center the original panel in a transparent viewport with room for its shadow.
 w:SetSize(UDim2.fromOffset(%d, %d))
 w:Center()
-local shadow = w.Instance:FindFirstChild("ExodusShadow")
-if shadow then shadow:Destroy() end
 w.Instance.Parent = target
 end
 """
@@ -70,7 +69,7 @@ def capture(work):
         out = work / name
         subprocess.run(
             ["r-interface", "render", "--offline", "--background", "transparent", "--scale", "1", "--project", str(project),
-             "--story", str(story), "--dir", str(out), "--viewport", f"{WIDTH}x{HEIGHT}", "--time", "2"],
+             "--story", str(story), "--dir", str(out), "--viewport", f"{WIDTH + 2 * PAD}x{HEIGHT + 2 * PAD}", "--time", "2"],
             env={**os.environ, "R_INTERFACE_ROBLOX_CONTENT": str(content)},
             check=True, timeout=120, stdout=subprocess.DEVNULL,
         )
@@ -79,8 +78,10 @@ def capture(work):
         panel = next((n for n in scene["nodes"] if n["name"] == "Panel"), None)
         if not scene["fonts"] or not panel:
             raise RuntimeError(f"Missing fonts or window in {name}")
-        if panel["rect"] != [0, 0, WIDTH, HEIGHT]:
-            raise RuntimeError(f"Panel does not fill the PNG for {name}")
+        if panel["rect"] != [PAD, PAD, WIDTH, HEIGHT]:
+            raise RuntimeError(f"Incorrect panel bounds for {name}")
+        if not panel.get("shadows"):
+            raise RuntimeError(f"Missing outer shadow for {name}")
         if png[:8] != b"\x89PNG\r\n\x1a\n" or len(png) < 10000:
             raise RuntimeError(f"Invalid PNG for {name}")
     if len({(work / key / "render.png").read_bytes() for key in THEMES}) != len(THEMES):
