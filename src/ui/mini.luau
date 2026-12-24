@@ -113,7 +113,7 @@ function Mini.create(ctx, id, config)
   textSize.MaxTextSize = panel and Spec.MINI_TEXT_MAX_PANEL or Spec.MINI_TEXT_MAX
   textSize.MinTextSize = Spec.MINI_TEXT_MIN
   textSize.Parent = button
-  local icon
+  local icon, image
   if config.Icon and not panel then
     icon = Instance.new("Frame")
     icon.BackgroundTransparency = 1
@@ -121,7 +121,7 @@ function Mini.create(ctx, id, config)
     icon.Position = UDim2.fromScale(0.5, 0.5)
     icon.Size = UDim2.fromOffset(Spec.ICON_LG, Spec.ICON_LG)
     icon.Parent = button
-    Assets.createIcon(icon, config.Icon)
+    image = Assets.createIcon(icon, config.Icon)
   end
 
   -- mini state
@@ -177,12 +177,16 @@ function Mini.create(ctx, id, config)
       buttonEdge.Enabled = not invisible
       buttonEdge.Transparency = edgeTransparency
     end
-    if icon then icon.Visible = not invisible end
+    local ink = Spec.textColor(button, Theme.foreground(tint, transparency, theme.MiniPanel))
+    if icon then
+      icon.Visible = not invisible
+      Assets.foreground(image, ink)
+    end
     button.Interactable = enabled and shown
     motion:to(button, {
       BackgroundColor3 = tint,
       BackgroundTransparency = invisible and 1 or transparency,
-      TextColor3 = Spec.textColor(button, theme.MiniText),
+      TextColor3 = ink,
       TextTransparency = invisible and 1 or (enabled and 0 or (theme.TransparencyTable.Disabled or 0.6)),
     }, (invisible or not root.Visible) and 0 or nil)
   end
@@ -408,7 +412,6 @@ function Mini.create(ctx, id, config)
   end, function(event)
     if not canInteract() then return end
     local dx, dy = event.Position.X - dragStart.X, event.Position.Y - dragStart.Y
-    if not moved and dx * dx + dy * dy < Spec.DRAG_START_SQ then return end
     moved = true
     dragging = true
     if not panel then release() end

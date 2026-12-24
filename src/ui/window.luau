@@ -3,11 +3,11 @@
 -- [[ window ]]
 
 local Backdrop = require(script.Parent.Parent.theme.backdrop)
-local Geometry = require(script.Parent.Parent.foundation.geometry)
+local Viewport = require(script.Parent.viewport)
 local Pointer = require(script.Parent.Parent.core.pointer)
 local Shortcuts = require(script.Parent.Parent.core.shortcuts)
 local Navigation = require(script.Parent.navigation)
-local Profiles = require(script.Parent.Parent.core.profiles)
+local Pages = require(script.Parent.pages)
 local Layout = require(script.Parent.Parent.foundation.layout)
 local Transition = require(script.Parent.Parent.theme.transition)
 local Theme = require(script.Parent.Parent.theme.theme)
@@ -25,14 +25,8 @@ local Motion = require(script.Parent.Parent.core.motion)
 local Controls = require(script.Parent.controls)
 local WindowModule = {}
 
--- corner
-local function corner(parent, radius)
-  local c = Instance.new("UICorner")
-  c.CornerRadius = UDim.new(0, radius or 8)
-  c.Parent = parent
-  return c
-end
-local function stroke(parent) return Motion.outline(parent) end
+local corner = Controls.corner
+local stroke = Motion.outline
 
 -- window module / create
 function WindowModule.create(lib, config)
@@ -51,10 +45,7 @@ function WindowModule.create(lib, config)
 
   -- window defaults
   local theme = Theme.current
-  if type(config.Theme) == "string" and config.Theme ~= "" and lib.SetTheme then
-    pcall(lib.SetTheme, lib, config.Theme)
-    theme = Theme.current
-  end
+  if config.Theme and config.Theme ~= "" then lib:SetTheme(config.Theme) end
   local parentGui = Env.parentGui()
   if not parentGui then
     warn("[ExodusUi] Nao foi possivel encontrar um Gui pai (CoreGui/PlayerGui).")
@@ -447,12 +438,13 @@ function WindowModule.create(lib, config)
     cancelBarAction()
     if finishTransition then finishTransition() end
     local animated = animate and motion.Enabled and panel.Visible and not window._intro and not window._minimized and not window._closing
-    local changes = Transition.prepare(objects or gui:GetDescendants(), animated, panel, motion)
+    objects = objects or gui:GetDescendants()
+    local changes = Transition.prepare(objects, animated, panel, motion)
     updateArtwork(animated)
     local t = Theme.current
     panel.BackgroundColor3 = t.Panel
     panel.BackgroundTransparency = t.TransparencyTable.Panel
-    sheen.Enabled = config.Acrylic ~= false and t.Palette ~= "Claro" and t.Palette ~= "Escuro"
+    sheen.Enabled = config.Acrylic ~= false and not t.Style.Flat
     reflection.Visible = sheen.Enabled
     reflection.BackgroundColor3 = t.Text
     reflectionCorner.CornerRadius = UDim.new(0, t.RadiusTable.Panel)
@@ -469,7 +461,7 @@ function WindowModule.create(lib, config)
     titleBar:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, t.RadiusTable.TitleBar)
     reopen.BackgroundTransparency = t.TransparencyTable.FloatingButton
     titleBar.BackgroundColor3 = t.TitleBar
-    heart.Visible = t.Palette == "Kawaii"
+    heart.Visible = t.Style.Heart == true
     if heart.Visible and not heart:FindFirstChild("Icon") then Assets.createIcon(heart, "exodus.catalog.heart", { Size = UDim2.fromOffset(11, 11) }) end
     if window._headers then window:_headers() end
     alignHeart()
@@ -484,7 +476,7 @@ function WindowModule.create(lib, config)
     for _, paint in pairs(window._paints) do
       pcall(paint, true)
     end
-    finishTransition = Transition.play(changes, lifetime, panel)
+    finishTransition = Transition.play(changes, lifetime, panel, objects)
   end
   window._applyTheme = applyTheme
   function window:SetTextColor(color, role) Spec.setTextColor(gui, color, role) end
@@ -842,165 +834,27 @@ function WindowModule.create(lib, config)
     end
     Motion.reveal(motion, overflowMenu, true)
   end)
-  local scale = Instance.new("UIScale")
-  scale.Parent = panel
-  local targetScale, manualFit = 1, nil
-  local touchLayout = inputService.TouchEnabled and (not inputService.MouseEnabled or inputService.PreferredInput == Enum.PreferredInput.Touch)
-  local mobileFactor = touchLayout and Spec.MOBILE_CONTENT_SCALE or 1
-  local manualSize, restore, mode = nil, nil, "Window"
-  local logicalWidth, logicalHeight
-
-  -- window sizing and positioning
-  local function fit(duration, position)
-    if window._closing then return end
-    local viewport = gui.AbsoluteSize
-    if viewport.X <= 0 or viewport.Y <= 0 then return end
-    local base, forcedScale = manualSize or size, nil
-    if mode ~= "Window" then
-      base, forcedScale = Geometry.fill(viewport, mode == "Full" and 0 or metrics.WINDOW_EDGE_MARGIN, restore.scale / mobileFactor)
-      position = UDim2.fromScale(0.5, 0.5)
-    end
-    local width = math.max(1, base.X.Scale * viewport.X + base.X.Offset)
-    local height = math.max(1, base.Y.Scale * viewport.Y + base.Y.Offset)
-    logicalWidth, logicalHeight = width / mobileFactor, height / mobileFactor
-    local fittedSize = UDim2.new(base.X.Scale / mobileFactor, base.X.Offset / mobileFactor, base.Y.Scale / mobileFactor, base.Y.Offset / mobileFactor)
-    local maxWidth = Spec.CONTENT_MAX_W + 2 * Spec.PAD
-    local restoring = position and mode == "Window" and duration and duration > 0
-    if not restoring then pageLimit.MaxSize = Vector2.new(restore and restore.pageWidth or maxWidth, math.huge) end
-    local function releaseWidth() pageLimit.MaxSize = Vector2.new(maxWidth, math.huge) end
-    motion:to(panel, { Size = fittedSize }, duration or 0, restoring and releaseWidth or nil, Motion.Curve.Smooth)
-    if position then motion:to(panel, { Position = position }, duration or 0, nil, Motion.Curve.Smooth) end
-    local widthForNav = math.max(Spec.TAB_WIDTH_MIN, math.min(restore and restore.navWidth or tabWidth, math.floor(logicalWidth * 0.34)))
-    nav.Size = UDim2.new(0, widthForNav, 1, -contentTop - Spec.FOOTER_H)
-    rail.Size = UDim2.new(0, widthForNav - 2 * Spec.RAIL_INSET, 1, -contentTop - Spec.FOOTER_H - 2 * Spec.RAIL_INSET)
-    pages.Position = UDim2.new(0.5, widthForNav / 2, 0, contentTop)
-    pages.Size = UDim2.new(1, -widthForNav, 1, -contentTop - Spec.FOOTER_H)
-    local margin = manualSize and 0 or metrics.WINDOW_EDGE_MARGIN
-    local limit = math.max(0.1, math.min((viewport.X - margin) / width, (viewport.Y - margin) / height))
-    local baseFit = forcedScale or (config.AutoScale == false and 1 or math.min(manualFit or 1, limit))
-    if mobileFactor > 1 and not forcedScale and not manualSize and not config.Size and config.AutoScale ~= false then
-      baseFit = math.min(baseFit, Spec.MOBILE_VIEWPORT_FRACTION * math.min(viewport.X / width, viewport.Y / height))
-    end
-    targetScale = baseFit * mobileFactor
-    motion:to(scale, { Scale = targetScale }, 0)
-  end
-  fit()
-  local function clampPanelPosition(settle)
-    if mode ~= "Window" or config.AllowOffscreen == true or window._closing then return end
-    local viewport = gui.AbsoluteSize
-    if viewport.X <= 0 or viewport.Y <= 0 then return end
-    local w, h = panel.AbsoluteSize.X, panel.AbsoluteSize.Y
-    if settle and config.AllowOffscreen ~= "partial" then
-      w = (panel.Size.X.Scale * viewport.X + panel.Size.X.Offset) * targetScale
-      h = (panel.Size.Y.Scale * viewport.Y + panel.Size.Y.Offset) * targetScale
-    end
-    if w <= 0 or h <= 0 then return end
-    local centerX = panel.Position.X.Scale * viewport.X + panel.Position.X.Offset
-    local centerY = panel.Position.Y.Scale * viewport.Y + panel.Position.Y.Offset
-    if settle and config.AllowOffscreen ~= "partial" then
-      if w <= viewport.X and h <= viewport.Y then
-        local bounded = Layout.bounds(panel.Position, viewport, w, h, panel.AnchorPoint) or panel.Position
-        centerX = bounded.X.Scale * viewport.X + bounded.X.Offset
-        centerY = bounded.Y.Scale * viewport.Y + bounded.Y.Offset
-      else
-        local halfW, halfH = math.min(w, viewport.X) / 2, math.min(h, viewport.Y) / 2
-        centerX = math.clamp(centerX, halfW, viewport.X - halfW)
-        centerY = math.clamp(centerY, halfH, viewport.Y - halfH)
-      end
-    else
-      local minCenterX = math.min(Spec.DRAG_MIN_VISIBLE_X, w, viewport.X) - w / 2
-      centerX = math.clamp(centerX, math.min(minCenterX, viewport.X / 2), math.max(viewport.X - minCenterX, viewport.X / 2))
-      centerY = math.clamp(centerY, h / 2, math.max(h / 2, viewport.Y - math.min(Spec.DRAG_MIN_VISIBLE_Y, h) + h / 2))
-    end
-    local goal = UDim2.new(0.5, centerX - viewport.X * 0.5, 0.5, centerY - viewport.Y * 0.5)
-    if settle then
-      Motion.returnToBounds(motion, panel, goal)
-    else
-      motion:to(panel, { Position = goal }, 0)
-    end
-  end
-  function window:GetAllowOffscreen() return config.AllowOffscreen end
-  local function fitLauncher()
-    if config.AllowOffscreen == true then return end
-    local visible = config.AllowOffscreen == "partial" and Spec.MINI_DRAG_VISIBLE or nil
-    local position = Layout.bounds(launcher.Position, gui.AbsoluteSize, launcherW, launcherH, launcher.AnchorPoint, visible)
-    if position then Motion.returnToBounds(motion, launcher, position) end
-  end
-  function window:Fit()
-    fitLauncher()
-    fit()
-    clampPanelPosition(true)
-    for _, mini in pairs(window.Minis) do
-      mini:Fit()
-    end
-  end
-  local function setMode(nextMode)
-    if window._closing or nextMode == mode then return end
-    Pointer.cancelInside(panel)
-    if finishTransition then finishTransition() end
-    if mode == "Window" then
-      local available = (logicalWidth or metrics.PANEL_W) - nav.Size.X.Offset
-      restore = {
-        size = manualSize,
-        position = panel.Position,
-        scale = targetScale,
-        navWidth = nav.Size.X.Offset,
-        pageWidth = math.clamp(available, 1, Spec.CONTENT_MAX_W + 2 * Spec.PAD),
-      }
-    end
-    local position
-    mode = nextMode
-    if mode == "Window" then
-      manualSize = restore.size
-      position = restore.position
-      restore = nil
-    end
-    if restoreMark then
-      restoreMark.Visible = mode ~= "Window"
-      square.Visible = not restoreMark.Visible
-    end
-    local duration = panel.Visible and not window._intro and Motion.Duration.PageIn or 0
-    fit(duration, position)
-  end
-  function window:Maximize() setMode(mode == "Window" and "Maximized" or "Window") end
-  function window:Restore() setMode("Window") end
-  function window:IsMaximized() return mode == "Maximized" end
-  function window:IsFullscreen() return mode == "Full" end
-  function window:SetFullscreen(value)
-    if value then
-      setMode("Full")
-    elseif mode == "Full" then
-      setMode("Window")
-    end
-  end
-  window.SetViewportMode = window.SetFullscreen
-  function window:Center() motion:to(panel, { Position = UDim2.fromScale(0.5, 0.5) }, 0) end
-  function window:ResetSize(fraction)
-    window:Restore()
-    manualSize, manualFit = nil, nil
-    if type(fraction) == "number" and fraction > 0 and fraction < 1 then
-      fit()
-      if logicalWidth then
-        manualFit = targetScale / mobileFactor
-        manualSize = UDim2.fromOffset(
-          math.max(Spec.WINDOW_MIN_W, logicalWidth * fraction) * mobileFactor,
-          math.max(Spec.WINDOW_MIN_H, logicalHeight * fraction) * mobileFactor
-        )
-      end
-    end
-    window:Center()
-    window:Fit()
-  end
-  function window:SetAllowOffscreen(value)
-    config.AllowOffscreen = value
-    window:Fit()
-  end
-  lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"), function()
-    Pointer.cancelInside(panel)
-    fitLauncher()
-    fit()
-    clampPanelPosition(true)
-  end)
+  local fit, fitLauncher = Viewport.attach(ctx, config, {
+    panel = panel,
+    nav = nav,
+    pages = pages,
+    rail = rail,
+    pageLimit = pageLimit,
+    footer = footer,
+    launcher = launcher,
+    launcherW = launcherW,
+    launcherH = launcherH,
+    metrics = metrics,
+    size = size,
+    tabWidth = tabWidth,
+    contentTop = contentTop,
+    titleBar = titleBar,
+    actionsBar = actionsBar,
+    maximize = maximize,
+    restoreMark = restoreMark,
+    square = square,
+    stopTransition = function() if finishTransition then finishTransition() end end,
+  })
 
   -- presentation transitions
   local function presentLauncher(open, startup)
@@ -1125,7 +979,6 @@ function WindowModule.create(lib, config)
     motion:to(launcher, { Position = launcherPosition }, 0)
   end, function(event)
     local dx, dy = event.Position.X - launcherStart.X, event.Position.Y - launcherStart.Y
-    if not launcherDragged and dx * dx + dy * dy < Spec.DRAG_START_SQ then return end
     launcherDragged = true
     local position = launcherPosition + UDim2.fromOffset(dx, dy)
     if config.AllowOffscreen ~= true then
@@ -1137,139 +990,7 @@ function WindowModule.create(lib, config)
     if not launcherDragged and not Overlay.busy() then window:Toggle() end
     launcherDragged = false
   end)
-  local okUis, uis = pcall(function() return game:GetService("UserInputService") end)
-  if okUis and uis then
-    local dragStart, startPosition, target, lastClick, moved
-    Controls.drag(lifetime, titleBar, function(input)
-      if Overlay.busy() then return false end
-      local overAction = false
-      local okObjects, objects = pcall(function() return gui:GetGuiObjectsAtPosition(input.Position.X, input.Position.Y) end)
-      if okObjects and type(objects) == "table" then
-        for _, object in ipairs(objects) do
-          local node = object
-          while node do
-            if node == actionsBar then
-              overAction = true
-              break
-            end
-            node = node.Parent
-          end
-          if overAction then break end
-        end
-      end
-      if overAction then return false end
-      moved, target = false, nil
-      dragStart = input.Position
-      startPosition = panel.Position
-      motion:to(panel, { Position = startPosition }, 0)
-    end, function(input)
-      local delta = input.Position - dragStart
-      if delta.X * delta.X + delta.Y * delta.Y < Spec.DRAG_START_SQ and not moved then return end
-      moved, lastClick = true, nil
-      if mode ~= "Window" then return end
-      target = UDim2.new(startPosition.X.Scale, startPosition.X.Offset + delta.X, startPosition.Y.Scale, startPosition.Y.Offset + delta.Y)
-      motion:to(panel, { Position = target }, config.SmoothDrag == false and 0 or 0.075, nil, Motion.Curve.Enter)
-    end, function(tap)
-      if target then
-        motion:to(panel, { Position = target }, 0)
-        clampPanelPosition()
-        clampPanelPosition(true)
-      elseif tap and not moved and maximize.Visible then
-        local now = os.clock()
-        if lastClick and now - lastClick < 0.32 then
-          lastClick = nil
-          window:Maximize()
-        else
-          lastClick = now
-        end
-      end
-    end)
-    local function panelCenter()
-      local viewport = gui.AbsoluteSize
-      return Vector2.new(panel.Position.X.Scale * viewport.X + panel.Position.X.Offset, panel.Position.Y.Scale * viewport.Y + panel.Position.Y.Offset)
-    end
-    local function setPanelCenter(center)
-      local viewport = gui.AbsoluteSize
-      panel.Position = UDim2.new(0.5, center.X - viewport.X * 0.5, 0.5, center.Y - viewport.Y * 0.5)
-    end
-    local function resizeCorner(handle)
-      local startCursor, startCenter, startWidth, startHeight, startFit
-      Controls.drag(lifetime, handle, function(event)
-        if mode ~= "Window" or Overlay.busy() or not logicalWidth then return false end
-        startCursor, startCenter, startFit = event.Position, panelCenter(), targetScale / mobileFactor
-        startWidth, startHeight = logicalWidth * targetScale, logicalHeight * targetScale
-        local page = window._selectedTab and window._selectedTab.Instance
-        if page and page.ClearInertialScrolling then page:ClearInertialScrolling() end
-        motion:to(panel, { Position = panel.Position }, 0)
-      end, function(event)
-        local view = gui.AbsoluteSize
-        local bounded = config.AllowOffscreen ~= true and config.AllowOffscreen ~= "partial"
-        local right = bounded and view.X - startCenter.X + startWidth / 2 or view.X
-        local bottom = bounded and view.Y - startCenter.Y + startHeight / 2 or view.Y
-        local function dimension(start, delta, minimum, available)
-          local low = math.min(start, minimum * targetScale)
-          return math.clamp(start + delta, low, math.max(low, available))
-        end
-        local width = dimension(startWidth, event.Position.X - startCursor.X, Spec.WINDOW_MIN_W, right)
-        local height = dimension(startHeight, event.Position.Y - startCursor.Y, Spec.WINDOW_MIN_H, bottom)
-        manualSize = UDim2.fromOffset(width / startFit, height / startFit)
-        manualFit = startFit
-        fit()
-        setPanelCenter(Vector2.new(startCenter.X + (width - startWidth) / 2, startCenter.Y + (height - startHeight) / 2))
-      end, function() clampPanelPosition(true) end)
-    end
-    local function edgeMove(handle)
-      local startCursor, startCenter
-      Controls.drag(lifetime, handle, function(event)
-        if mode ~= "Window" or Overlay.busy() then return false end
-        startCursor = event.Position
-        startCenter = panelCenter()
-        motion:to(panel, { Position = panel.Position }, 0)
-      end, function(event)
-        local dx = event.Position.X - startCursor.X
-        local dy = event.Position.Y - startCursor.Y
-        setPanelCenter(Vector2.new(startCenter.X + dx, startCenter.Y + dy))
-        clampPanelPosition()
-      end, function() clampPanelPosition(true) end)
-    end
-    if config.Resizable ~= false then
-      local grip = Instance.new("Frame")
-      grip.Name = "ResizeGrip"
-      grip.Active = true
-      grip.BackgroundTransparency = 1
-      grip.BorderSizePixel = 0
-      grip.AnchorPoint = Vector2.new(1, 1)
-      grip.Position = UDim2.new(1, -Spec.RESIZE_GRIP_OFFSET, 1, -Spec.RESIZE_GRIP_OFFSET)
-      local gripSize = mobileFactor > 1 and Spec.MOBILE_RESIZE_GRIP or Spec.RESIZE_GRIP
-      grip.Size = UDim2.fromOffset(gripSize, gripSize)
-      grip.ZIndex = Spec.LAYER.ResizeGrip + 1
-      grip.Parent = panel
-      Assets.createIcon(grip, "exodus.resize", { ImageTransparency = 0.32 })
-      footer.Size = UDim2.new(1, -gripSize - Spec.RESIZE_GRIP_OFFSET, 0, Spec.FOOTER_H)
-      resizeCorner(grip)
-      window._resizeGrip = grip
-    end
-    local function moveBand(name, anchor, position, size)
-      local handle = Instance.new("Frame")
-      handle.Name = name
-      handle.Active = true
-      handle.BackgroundTransparency = 1
-      handle.BorderSizePixel = 0
-      handle.AnchorPoint = anchor
-      handle.Position = position
-      handle.Size = size
-      handle.ZIndex = Spec.LAYER.EdgeMove
-      handle.Parent = panel
-      edgeMove(handle)
-      return handle
-    end
-    if config.MoveBands == true then
-      moveBand("MoveLeft", Vector2.new(0, 0), UDim2.new(0, 0, 0, 0), UDim2.new(0, Spec.EDGE_MOVE, 1, 0))
-      moveBand("MoveRight", Vector2.new(1, 0), UDim2.new(1, 0, 0, 0), UDim2.new(0, Spec.EDGE_MOVE, 1, 0))
-      moveBand("MoveBottom", Vector2.new(0, 1), UDim2.new(0, 0, 1, 0), UDim2.new(1, 0, 0, Spec.EDGE_MOVE))
-    end
-    window:BindAction("Exodus.Minimize", minimizeKey, function() window:Toggle() end)
-  end
+  window:BindAction("Exodus.Minimize", minimizeKey, function() window:Toggle() end)
 
   -- mini defaults and configuration
   local miniDefaults = table.clone(lib._miniDefaults)
@@ -1497,15 +1218,6 @@ function WindowModule.create(lib, config)
     subtitleLabel.Text = text
     titleLabel.Position = UDim2.fromOffset(Spec.INSET + metrics.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, metrics.TITLEBAR_TITLE_Y_SUB)
   end
-  function window:SetSize(size)
-    if typeof(size) ~= "UDim2" then
-      warn("[ExodusUi] SetSize precisa de um UDim2.")
-      return
-    end
-    window:Restore()
-    manualSize, manualFit = size, nil
-    window:Fit()
-  end
   function window:IsMinimized() return window._minimized == true end
   function window:SetLogo(image)
     logo = image
@@ -1565,166 +1277,7 @@ function WindowModule.create(lib, config)
   end
   function window:GetTabs() return table.clone(window._tabs) end
 
-  -- information tab
-  function window:AddInfoTab(infoConfig)
-    if type(infoConfig) ~= "table" then infoConfig = {} end
-    local tab = window:AddTab({
-      Title = infoConfig.Title or "Info",
-      Icon = infoConfig.Icon or "exodus.information",
-      Description = infoConfig.Description or "Sobre a ExodusUi",
-      Header = "Info",
-    })
-    if not tab then return nil end
-    local about = tab:AddSection(infoConfig.SectionTitle or "Sobre")
-    local uiName = about:AddDisplay({ Title = "UI", Content = infoConfig.Name or "ExodusUi" })
-    local version = about:AddDisplay({ Title = "Versão", Content = infoConfig.Version or lib.Version })
-    local aboutText = about:AddParagraph({
-      Title = infoConfig.AboutTitle or "ExodusUi",
-      Content = infoConfig.About or "Biblioteca de interfaces em Luau para desktop e celular.",
-    })
-    tab._info = { Name = uiName, Version = version, About = aboutText }
-    function tab:SetInfoName(text)
-      if tab._info and tab._info.Name then tab._info.Name:SetValue(text) end
-    end
-    function tab:SetInfoVersion(text)
-      if tab._info and tab._info.Version then tab._info.Version:SetValue(text) end
-    end
-    function tab:SetInfoAbout(text)
-      if tab._info and tab._info.About then tab._info.About:SetValue(text) end
-    end
-    if type(infoConfig.Extra) == "function" then pcall(infoConfig.Extra, tab) end
-    return tab
-  end
-
-  -- configuration tab
-  function window:AddConfigTab(cfg)
-    if type(cfg) ~= "table" then cfg = {} end
-    local fileName = type(cfg.FileName) == "string" and cfg.FileName ~= "" and cfg.FileName or "default"
-    local prefix = cfg.IdPrefix or "Config"
-    local tab = window:AddTab({
-      Title = cfg.Title or "Config",
-      Icon = cfg.Icon or "exodus.settings",
-      Description = cfg.Description or "Configurações e aparência",
-      Header = "Config",
-    })
-    if not tab then return nil end
-    local section = tab:AddSection(cfg.SectionTitle or "Config")
-    if cfg.SaveButton ~= false then
-      section:AddButton({
-        Title = cfg.SaveTitle or "Salvar config",
-        Description = cfg.SaveDescription or ("Salva os Values de Options em " .. fileName .. ".json."),
-        Callback = function()
-          local ok = lib:SaveConfig(fileName)
-          if type(cfg.OnSave) == "function" then pcall(cfg.OnSave, ok) end
-          lib:Notify({ Title = "Config", Content = ok and "Config salva" or "Gravação indisponível", Channel = "toast" })
-        end,
-      })
-    end
-    if cfg.LoadButton ~= false then
-      section:AddButton({
-        Title = cfg.LoadTitle or "Carregar config",
-        Description = cfg.LoadDescription or ("Carrega " .. fileName .. ".json e aplica nos componentes."),
-        Callback = function()
-          local count = lib:LoadConfig(fileName)
-          if type(cfg.OnLoad) == "function" then pcall(cfg.OnLoad, count) end
-          lib:Notify({ Title = "Config", Content = "Opções carregadas: " .. tostring(count), Channel = "toast" })
-        end,
-      })
-    end
-    if cfg.Profiles ~= false then
-      local profiles = tab:AddGroup({ Title = "Perfis", Collapsible = true, Collapsed = true })
-      Profiles.build(lib, profiles, prefix)
-      profiles:AddButton({
-        Title = "Excluir perfil",
-        Callback = function()
-          local selected = lib:GetOption(prefix .. ".Profiles")
-          if not selected or not selected.Value then return end
-          local name = selected.Value
-          window:Dialog({
-            Title = "Excluir " .. name .. "?",
-            Buttons = {
-              { Title = "Cancelar" },
-              {
-                Title = "Excluir",
-                Style = "danger",
-                Callback = function()
-                  if lib:DeleteConfig(name) then selected:SetValues(lib:ListConfigs()) end
-                end,
-              },
-            },
-          })
-        end,
-      })
-    end
-    if cfg.Minis then
-      local group = tab:AddGroup({ Title = "Minis", Collapsible = true, Collapsed = true })
-      group:AddLabel("Posição e visibilidade")
-      for _, option in ipairs({
-        { "Locked", "Travar posições", false },
-        { "Invisible", "Invisíveis", false },
-      }) do
-        group:AddToggle(prefix .. ".Minis." .. option[1], {
-          Title = option[2],
-          Default = option[3],
-          Callback = function(value)
-            local values = { [option[1]] = value }
-            window:SetMiniDefaults(values)
-            window:SetMinis(values)
-          end,
-        })
-      end
-      group:AddLabel("Tamanho")
-      group:AddSlider(prefix .. ".Minis.Scale", {
-        Title = "Escala",
-        Min = 50,
-        Max = 200,
-        Default = 100,
-        Suffix = "%",
-        Callback = function(value)
-          window:SetMiniDefaults({ Scale = value / 100 })
-          window:SetMinis({ Scale = value / 100 })
-        end,
-      })
-    end
-    if cfg.Appearance ~= false then
-      local appearance = tab:AddSection(cfg.AppearanceTitle or "Aparência")
-      appearance:AddToggle(prefix .. ".KeepOnScreen", {
-        Title = "Manter interfaces na tela",
-        Default = config.AllowOffscreen == false,
-        Callback = function(value) window:SetAllowOffscreen(not value) end,
-      })
-      appearance:AddDropdown(
-        prefix .. ".Theme",
-        { Title = "Tema", Values = lib:GetThemes(), Default = theme.Palette, Callback = function(name) lib:SetTheme(name) end }
-      )
-      local accentPicker = appearance:AddColorpicker(prefix .. ".Accent", {
-        Title = "Cor principal",
-        IgnoreConfig = true,
-        Default = theme.Accent,
-        Callback = function(color) lib:SetAccent(color) end,
-      })
-      if accentPicker then
-        function accentPicker:Reset()
-          self:SetTransparency(0)
-          lib:SetAccent(nil)
-        end
-        local pickerCtx = Scope.attach(ctx, accentPicker.Instance)
-        pickerCtx.paints[1] = function()
-          accentPicker.Value = theme.Accent
-          accentPicker._apply(theme.Accent)
-        end
-        appearance:AddButton({ Title = "Restaurar cor principal", Callback = function() lib:SetAccent(nil) end })
-      end
-      appearance:AddColorpicker(prefix .. ".TextColor", {
-        Title = "Cor dos textos",
-        IgnoreConfig = true,
-        Default = Color3.fromRGB(233, 240, 255),
-        Callback = function(color) window:SetTextColor(color) end,
-      })
-    end
-    if type(cfg.Extra) == "function" then pcall(cfg.Extra, tab) end
-    return tab
-  end
+  Pages.attach(ctx)
 
   -- dialog api
   function window:Dialog(dialogConfig)

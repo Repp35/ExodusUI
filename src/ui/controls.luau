@@ -11,7 +11,7 @@ local Controls = {}
 -- controls / corner
 function Controls.corner(surface, radius)
   local corner = Instance.new("UICorner")
-  corner.CornerRadius = UDim.new(0, radius)
+  corner.CornerRadius = UDim.new(0, radius or Spec.RADIUS.control)
   corner.Parent = surface
   return corner
 end
@@ -48,7 +48,9 @@ function Controls.field(box)
 end
 
 -- pointer drag
-function Controls.drag(life, area, start, changed, finish, stopOutside) return Pointer.drag(life, area, start, changed, finish, stopOutside) end
+function Controls.drag(life, area, start, changed, finish)
+  return Pointer.drag(life, area, start, changed, finish, { threshold = true })
+end
 
 -- controls / slider
 function Controls.slider(parent, life, motion, spec)
@@ -103,7 +105,7 @@ function Controls.slider(parent, life, motion, spec)
   Pointer.drag(life, hit, function(event)
     if not update(event) then return false end
     dragging = true
-  end, update, function() dragging = false end, false, true)
+  end, update, function() dragging = false end, { horizontal = true })
   life:connect(hit.InputBegan, function(event)
     if spec.Enabled and not spec.Enabled() then return end
     local key = event.KeyCode

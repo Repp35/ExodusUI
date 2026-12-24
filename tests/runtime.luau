@@ -840,6 +840,15 @@ input.InputBegan:Fire({ UserInputType = Enum.UserInputType.Keyboard, KeyCode = E
 assert(not control("Target", "Options").Visible, "dropdown closes on Escape")
 click(control("Target", "Dropdown"))
 assert(control("Target", "Options").Visible)
+for _, kind in ipairs({ Enum.UserInputType.Touch, Enum.UserInputType.MouseButton1 }) do
+  local event = { UserInputType = kind, Position = Vector2.new(700, 500) }
+  input.InputBegan:Fire(event, false)
+  event.Position = Vector2.new(704, 380)
+  input.InputChanged:Fire(event)
+  event.Position = Vector2.new(700, 500)
+  input.InputEnded:Fire(event)
+  assert(control("Target", "Options").Visible, "returning drag is not an outside tap")
+end
 input.InputBegan:Fire({ UserInputType = Enum.UserInputType.MouseButton1, Position = { X = 700, Y = 500 } }, false)
 input.InputEnded:Fire({ UserInputType = Enum.UserInputType.MouseButton1 })
 assert(not control("Target", "Options").Visible, "dropdown closes on outside click")

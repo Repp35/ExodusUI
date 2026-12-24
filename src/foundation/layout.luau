@@ -114,6 +114,12 @@ function Layout.bind(card)
   local stars = parts.Stars and parts.Stars:GetAttribute("Count")
   local textHeight = Spec.CARD_TITLE_H + (description and Spec.CARD_DESC_H or 0)
   local indent, lastWidth, lastBody = 0, nil, nil
+  local baseHeight = Spec.CARD_H
+  local function updateHeight()
+    local extra = parts.Choices and parts.Choices.Size.Y.Offset or 0
+    local height = math.max(Spec.CARD_H, baseHeight + extra + math.min(Spec.DROPDOWN_LIST_PAD, extra))
+    if card.Size.Y.Offset ~= height then card.Size = UDim2.new(card.Size.X.Scale, card.Size.X.Offset, 0, height) end
+  end
   card.AutomaticSize = Enum.AutomaticSize.None
   title.TextTruncate = Enum.TextTruncate.AtEnd
   local function arrange(force)
@@ -221,13 +227,13 @@ function Layout.bind(card)
       list.Position = UDim2.new(1, -inset, 0, height)
       local width = parts.Dropdown.Size.X.Offset
       if list.Size.X.Offset ~= width then list.Size = UDim2.fromOffset(width, list.Size.Y.Offset) end
-      height += list.Size.Y.Offset + math.min(Spec.DROPDOWN_LIST_PAD, list.Size.Y.Offset)
     end
-    card.Size = UDim2.new(card.Size.X.Scale, card.Size.X.Offset, 0, math.max(Spec.CARD_H, height))
+    baseHeight = height
+    updateHeight()
   end
   card:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() arrange(false) end)
   if parts.Content then parts.Content:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() arrange(false) end) end
-  if parts.Choices then parts.Choices:GetPropertyChangedSignal("Size"):Connect(function() arrange(true) end) end
+  if parts.Choices then parts.Choices:GetPropertyChangedSignal("Size"):Connect(updateHeight) end
   arrange(true)
   return function()
     indent = Spec.EXPAND_HITBOX - Spec.CHEVRON_GAP

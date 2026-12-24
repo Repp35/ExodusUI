@@ -3,6 +3,12 @@
 -- [[ palettes ]]
 
 local Palettes = {}
+local styles = {
+  Claro = { Logo = "ghost-neutral", Flat = true },
+  Escuro = { Logo = "ghost-neutral", Flat = true },
+  Kawaii = { Logo = "ghost-kawaii", Artwork = "natsuki-kawaii", Heart = true },
+}
+function Palettes.style(name) return table.clone(styles[name] or {}) end
 local rgb = Color3.fromRGB
 local function gray(v) return rgb(v, v, v) end
 
@@ -19,9 +25,7 @@ local function palette(base, header, card, field, raised, text, muted, accent, a
     Icon = tint,
     HeaderButtonActive = active,
     DropdownSelected = raised,
-    Checkmark = gray(255),
     InputPlaceholder = muted,
-    ToggleThumb = gray(255),
     SliderThumb = gray(255),
     DialogButtonPrimary = active,
     TransparencyTable = { SecondaryText = 0.12, BodyText = 0.08, PageDescription = 0.18 },
@@ -70,16 +74,41 @@ local function neutral(tokens, selected, danger)
   return tokens
 end
 function Palettes.mix(a, b, amount) return Color3.new(a.R + (b.R - a.R) * amount, a.G + (b.G - a.G) * amount, a.B + (b.B - a.B) * amount) end
+local accentKeys = {
+      "Accent",
+      "HeaderButtonActive",
+      "ToggleToggled",
+      "SliderFill",
+      "SliderThumb",
+      "Scrollbar",
+      "FocusRing",
+      "SectionAccent",
+      "ActiveIndicator",
+      "ProgressFill",
+      "InputIndicator",
+      "CheckboxOn",
+      "MiniAccentLine",
+      "DialogScrollbar",
+      "ReloadButton",
+      "DialogButtonPrimary",
+      "DropdownSelected",
+      "SelectionThumb",
+    }
+function Palettes.accent(tokens, accent)
+  for _, key in ipairs(accentKeys) do
+    tokens[key] = accent
+  end
+  for key in pairs(tokens.SelectorColors) do
+    tokens.SelectorColors[key] = accent
+  end
+end
+
 function Palettes.generate(base, variation, contrast)
   local function shade(amount) return Palettes.mix(base, contrast, amount) end
   local tokens = palette(base, shade(0.06), shade(0.10), shade(0.04), shade(0.18), contrast, shade(0.78), variation, variation, contrast, shade(0.28))
-  tokens.SliderThumb = variation
-  tokens.DropdownSelected = variation
   tokens.SelectionTrack = tokens.Input
-  tokens.SelectorColors = {}
-  for _, key in ipairs({ "CPS", "CPF", "MS", "Auto", "Toggle", "Hold" }) do
-    tokens.SelectorColors[key] = variation
-  end
+  tokens.SelectorColors = { CPS = variation, CPF = variation, MS = variation, Auto = variation, Toggle = variation, Hold = variation }
+  Palettes.accent(tokens, variation)
   return tokens
 end
 
@@ -87,7 +116,6 @@ end
 function Palettes.install(register)
   local dark = palette(gray(15), gray(25), gray(33), gray(19), gray(71), gray(248), gray(193), gray(255), gray(255), gray(226), gray(96))
   dark.SliderThumb = dark.Accent
-  dark.ToggleThumb = gray(244)
   register("Escuro", neutral(dark, gray(222), rgb(161, 46, 66)))
   local light = palette(gray(240), gray(252), gray(255), gray(230), gray(193), gray(20), gray(70), gray(0), gray(0), gray(26), gray(168))
   light.SliderThumb = light.Accent

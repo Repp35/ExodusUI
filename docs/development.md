@@ -6,14 +6,21 @@
 | `src/core` | Ambiente, conexões, animações, atalhos e perfis |
 | `src/foundation` | Medidas, distribuição dos controles, estado e expansão |
 | `src/theme` | Paletas, registro de imagens e cache |
-| `src/ui` | Janela, navegação, controles, minis e diálogos |
+| `src/elements/base.luau` | Cartões, estado comum, eventos e ciclo de vida dos componentes |
+| `src/elements` | Entradas, ações, seleção, dropdown, conteúdo e dados |
+| `src/ui/elements.luau` | Registro das fábricas usadas pela API de abas |
+| `src/ui/viewport.luau` | Arraste, limites, escala, maximização e redimensionamento |
+| `src/ui/pages.luau` | Páginas prontas de configuração e informações |
+| `src/ui` | Janela, navegação, abas, minis e diálogos |
 | `src/addons` | Módulos opcionais fora do bundle |
 | `examples` | Exemplos executáveis |
 | `dist/main.luau` | Pacote distribuído, gerado pelo build |
 
 ## Como alterar um controle
 
-`Layout.stack` organiza páginas, seções, grupos e listas. Por padrão, a distância entre itens também define as margens da lista. O conteúdo mantém sua altura natural. `Expand` anima o recorte dessa altura e a opacidade em uma única transição.
+`Layout.stack` organiza páginas, seções, grupos e listas. Por padrão, a distância entre itens também define as margens da lista. O conteúdo mantém sua altura natural. `Expand` anima o recorte dessa altura com um tween de tamanho. A altura natural volta a ser automática no fim da abertura. A seta gira separadamente. Evite percorrer os filhos a cada quadro.
+
+Use `Pointer.activate` para botões e `Pointer.dismissible` para dispensar superfícies abertas com um toque externo. A decisão ocorre ao soltar. Um movimento que alcança o limite continua sendo arraste mesmo se voltar ao ponto inicial. `Controls.drag` aplica o mesmo limite às janelas. Sliders, seletores de cor e redimensionamento usam `Pointer.drag` para permitir ajustes finos.
 
 `Layout.bind` distribui o título, a descrição, a seta e os controles conforme a largura disponível. A medida usa coordenadas locais, antes da escala da janela. `Layout.column` divide o espaço das linhas descontando os intervalos. Em pares, o contorno pertence ao cartão externo.
 

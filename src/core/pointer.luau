@@ -2,11 +2,13 @@
 --!optimize 2
 -- [[ pointer ]]
 
+local Spec = require(script.Parent.Parent.foundation.spec)
 local Pointer = {}
 local entries, connections = {}, {}
-local TAP_SECONDS, SLOP_SQ = 0.32, 8 * 8
+local TAP_SECONDS, SLOP_SQ = 0.32, Spec.DRAG_START_SQ
 local accepted = setmetatable({}, { __mode = "k" })
 local pending = setmetatable({}, { __mode = "k" })
+local dismissals = {}
 local session, lastPosition, lastTime
 function Pointer.recentPosition()
   if lastTime and os.clock() - lastTime < 5 then return lastPosition end
@@ -54,18 +56,32 @@ local function displaced(current, pos)
   local dx, dy = pos.X - current.x, pos.Y - current.y
   return dx * dx + dy * dy >= SLOP_SQ, dx, dy
 end
-local function release(cancelled)
+-- Only open surfaces participate. Snapshot candidates on press, commit on release.
+function Pointer.dismissible(life, area, close)
+  local function setOpen(open)
+    dismissals[area] = open and close or nil
+  end
+  life:onDestroy(function() dismissals[area] = nil end)
+  return setOpen
+end
+
+local function release(cancelled, position)
   local old = session
   if not old then return end
   session = nil
+  position = position or old.event.Position
+  local tapped = not cancelled and not old.moved and not displaced(old, position)
+    and (not old.touch or os.clock() - old.time <= TAP_SECONDS)
+  if tapped and old.outside then
+    for area, close in pairs(old.outside) do
+      if dismissals[area] == close and not pointInside(area, position) then close() end
+    end
+  end
   local entry = old.owner
   if not entry then return end
   if old.lock then old.lock.ScrollingEnabled = old.saved end
   local event = old.event
-  local tap = not cancelled
-    and not old.moved
-    and available(entry.area)
-    and (not old.touch or (os.clock() - old.time <= TAP_SECONDS and not displaced(old, event.Position) and pointInside(entry.area, event.Position)))
+  local tap = tapped and available(entry.area) and pointInside(entry.area, position)
   if old.drag and entry.finish then entry.finish(tap) end
   for _, observer in ipairs(entry.observers or {}) do
     if observer.finish then observer.finish() end
@@ -123,7 +139,13 @@ local function ensure()
   local function connect(signal, fn)
     if signal then table.insert(connections, signal:Connect(fn)) end
   end
-  connect(input.InputBegan, function(event)
+  connect(input.InputBegan, function(event, processed)
+    if event.KeyCode == Enum.KeyCode.Escape or event.KeyCode == Enum.KeyCode.ButtonB then
+      for _, close in pairs(dismissals) do
+        close()
+      end
+      return
+    end
     if not primary(event) or not event.Position then return end
     lastPosition, lastTime = event.Position, os.clock()
     local candidate = pending[event]
@@ -131,6 +153,14 @@ local function ensure()
     accepted[event] = nil
     if session then return end
     session = { touch = event.UserInputType == Enum.UserInputType.Touch, time = os.clock(), event = event, x = event.Position.X, y = event.Position.Y }
+    if not processed then
+      for area, close in pairs(dismissals) do
+        if not pointInside(area, event.Position) then
+          session.outside = session.outside or {}
+          session.outside[area] = close
+        end
+      end
+    end
     if candidate then claim(candidate, event) end
   end)
   connect(input.InputChanged, function(event)
@@ -164,6 +194,7 @@ local function ensure()
       return
     end
     if current.drag then
+      if not current.moved and entry.threshold then return end
       if entry.stopOutside and not pointInside(entry.area, event.Position) then
         current.drag = false
         current.moved = true
@@ -184,7 +215,7 @@ local function ensure()
         or (event.UserInputType == Enum.UserInputType.MouseButton1 and session.event.UserInputType == Enum.UserInputType.MouseButton1)
       )
     then
-      release(event.UserInputState == Enum.UserInputState.Cancel)
+      release(event.UserInputState == Enum.UserInputState.Cancel, event.Position)
     end
   end)
   connect(input.WindowFocusReleased, function()
@@ -249,10 +280,12 @@ function Pointer.setScrolling(area, enabled)
 end
 
 -- pointer / drag
-function Pointer.drag(life, area, start, changed, finish, stopOutside, horizontal)
+function Pointer.drag(life, area, start, changed, finish, options)
+  options = options or {}
   local entry = register(area)
-  entry.horizontal = horizontal
-  entry.start, entry.changed, entry.finish, entry.stopOutside = start, changed, finish, stopOutside
+  entry.horizontal = options.horizontal
+  entry.threshold = options.threshold
+  entry.start, entry.changed, entry.finish, entry.stopOutside = start, changed, finish, options.stopOutside
   local function cancel()
     if session and session.owner == entry then release(true) end
   end

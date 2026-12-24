@@ -2,6 +2,7 @@
 --!optimize 2
 -- [[ native ]]
 
+local Pointer = require(script.Parent.Parent.core.pointer)
 local Theme = require(script.Parent.Parent.theme.theme)
 local Spec = require(script.Parent.Parent.foundation.spec)
 local Native = {}
@@ -58,7 +59,7 @@ function Native.createAbilityButton(parent, config)
     pcall(function() button:Destroy() end)
   end
   refresh()
-  button.MouseButton1Click:Connect(function()
+  Pointer.activate(nil, button, function()
     ability:setState(not ability._state)
     if type(config.Callback) == "function" then pcall(config.Callback, ability._state) end
   end)

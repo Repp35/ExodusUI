@@ -44,7 +44,7 @@ local function attach(layer, node, key)
 end
 
 -- capture
-local function capture(layer, node)
+local function capture(layer, node, single)
   if node:IsA("UIStroke") or node.ClassName == "UIBlur" or node.ClassName == "UIShadow" then
     attach(layer, node, "Transparency")
     return
@@ -59,6 +59,7 @@ local function capture(layer, node)
   elseif node:IsA("ScrollingFrame") then
     attach(layer, node, "ScrollBarImageTransparency")
   end
+  if single then return end
   for _, child in ipairs(node:GetChildren()) do
     capture(layer, child)
   end
@@ -68,8 +69,9 @@ end
 function Fade.new(root, alpha)
   local layer = { root = root, alpha = alpha, items = {} }
   capture(layer, root)
-  local added = root.DescendantAdded:Connect(function(node) capture(layer, node) end)
+  local added = root.DescendantAdded:Connect(function(node) capture(layer, node, true) end)
   function layer:draw(value)
+    if self.alpha == value then return end
     self.alpha = value
     for _, channel in ipairs(self.items) do
       render(channel)

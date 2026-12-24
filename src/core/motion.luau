@@ -98,6 +98,16 @@ function Motion.new(lifetime, enabled)
         end
       end
     end
+    if not group and not done and not delay and motion.Enabled and duration ~= 0 then
+      local changed = false
+      for key, value in pairs(properties) do
+        if object[key] ~= value then
+          changed = true
+          break
+        end
+      end
+      if not changed then return end
+    end
     if not motion.Enabled or duration == 0 then
       for key, value in pairs(properties) do
         object[key] = value
@@ -138,7 +148,7 @@ function Motion.new(lifetime, enabled)
   local function release(root, layer)
     fades[root] = nil
     if layer.stop then layer.stop() end
-    layer.clock:Destroy()
+    if layer.clock then layer.clock:Destroy() end
     layer:release()
   end
   function motion:fade(root, show, duration, options)
@@ -158,20 +168,11 @@ function Motion.new(lifetime, enabled)
     if not layer then
       layer = Fade.new(root, start)
       fades[root] = layer
-      layer.clock = Instance.new("NumberValue")
-      layer.clock.Name = "Opacity"
-      layer.clock.Value = start
-      layer.clock:GetPropertyChangedSignal("Value"):Connect(function()
-        if fades[root] == layer then
-          layer:draw(layer.clock.Value)
-          if layer.step then layer.step(layer.alpha) end
-        end
-      end)
     elseif layer.stop then
       layer.stop()
       layer.stop = nil
       layer.step = nil
-      layer.clock.Value = layer.alpha
+      if layer.clock then layer.clock.Value = layer.alpha end
     end
     layer.step = options.step
     if layer.step then layer.step(layer.alpha) end
@@ -188,13 +189,24 @@ function Motion.new(lifetime, enabled)
     end
     if options.frame and motion.Enabled and duration > 0 then
       local from = layer.alpha
-      motion:to(layer.clock, { Value = from }, 0)
+      if layer.clock then motion:to(layer.clock, { Value = from }, 0) end
       layer.stop = Motion.frames(lifetime, duration, function(progress)
         local value = from + (target - from) * progress
         layer:draw(value)
         if layer.step then layer.step(value) end
       end, finish)
       if layer.stop then return end
+    end
+    if not layer.clock then
+      layer.clock = Instance.new("NumberValue")
+      layer.clock.Name = "Opacity"
+      layer.clock.Value = layer.alpha
+      layer.clock:GetPropertyChangedSignal("Value"):Connect(function()
+        if fades[root] == layer then
+          layer:draw(layer.clock.Value)
+          if layer.step then layer.step(layer.alpha) end
+        end
+      end)
     end
     local easing, direction = resolveCurve(options.easing, options.direction, Motion.Curve.Smooth)
     motion:to(layer.clock, { Value = target }, duration, finish, easing, direction, options.delay)

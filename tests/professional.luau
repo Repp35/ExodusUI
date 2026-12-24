@@ -101,7 +101,9 @@ local function integration()
     assert(lib:SetTheme(name).Name == name)
     assert(window.Instance.BackgroundColor3 == lib:GetTheme().Background)
   end
+  local listeners = input.InputBegan:Count()
   local pick = section:AddDropdown("pick", { Title = "List", Values = { "abc", "def" }, Searchable = true })
+  assert(input.InputBegan:Count() == listeners, "dropdown reuses the pointer dispatcher")
   assert(find(pick.Instance, "Search"))
   assert(find(pick.Instance, "Option").TextXAlignment == Enum.TextXAlignment.Center)
   assert(find(find(pick.Instance, "Dropdown"), "Label").TextXAlignment == Enum.TextXAlignment.Center)
@@ -234,6 +236,22 @@ local function integration()
   narrow.Instance:GetPropertyChangedSignal("AbsoluteSize"):Fire()
   assert(narrow.Instance:FindFirstChildOfClass("UIListLayout").FillDirection == Enum.FillDirection.Horizontal)
   local dlg = window:Dialog({ Title = "Fechar" })
+  local backdrop = dlg.Holder:FindFirstChild("Backdrop")
+  for _, kind in ipairs({ Enum.UserInputType.Touch, Enum.UserInputType.MouseButton1 }) do
+    local press = { UserInputType = kind, Position = Vector2.new(2, 15) }
+    beginPointer(backdrop, press)
+    backdrop.Activated:Fire(press)
+    press.Position = Vector2.new(2, 125)
+    input.InputEnded:Fire(press)
+    backdrop.Activated:Fire(press)
+    assert(dlg.Instance.Parent and not dlg._lifetime._destroyed, "a backdrop drag must not close the dialog")
+  end
+  local tap = { UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(2, 15) }
+  beginPointer(backdrop, tap)
+  input.InputEnded:Fire(tap)
+  backdrop.Activated:Fire(tap)
+  assert(dlg._lifetime._destroyed, "short tap on backdrop closes the dialog")
+  dlg = window:Dialog({ Title = "Fechar" })
   local edge = dlg.Instance:FindFirstChildOfClass("UIStroke")
   deferTweens = true
   dlg:Close()
@@ -243,7 +261,8 @@ local function integration()
   end
   assert(edge.Transparency > original and edge.Transparency < 1, "dialog outline fades")
   finishTweens()
-  local other = lib:CreateWindow({ Title = "Second", Animations = true })
+  local other = lib:CreateWindow({ Title = "Second", Animations = true, Theme = { Base = Color3.new(0, 0, 0) } })
+  assert(lib:GetTheme().Text.R == 1 and other.Instance.BackgroundColor3.R == 0)
   lib:Destroy()
   assert(not other._destroyed)
   assert(not window._destroyed and lib.Options.speed)
@@ -451,16 +470,17 @@ local function entranceAndComponents()
   audio:SetExpanded(false)
   local collapse
   for tween in pairs(pendingTweens) do
-    if tween._object.Name == "Opacity" then collapse = tween end
+    if tween._object == clip then collapse = tween end
   end
-  assert(clip.Visible and clip.Size.Y.Offset == natural and collapse and collapse._properties.Value == 0)
+  assert(clip.Visible and clip.Size.Y.Offset == natural and collapse and collapse._properties.Size.Y.Offset == 0)
   assert(collapse._info[1] == 0.25 and collapse._info[3] == Enum.EasingDirection.Out)
   local before = child.Instance.BackgroundTransparency
-  collapse._object.Value = 0.5
-  assert(math.abs(child.Instance.BackgroundTransparency - (1 + before) / 2) < 0.001)
+  assert(clip.DescendantAdded:Count() == 0, "expansion must not capture the subtree")
+  clip.Size = UDim2.new(1, 0, 0, math.round(natural / 2))
+  assert(child.Instance.BackgroundTransparency == before)
   local midway = clip.Size.Y.Offset
   audio:SetExpanded(true)
-  assert(clip.Visible and clip.Size.Y.Offset == midway and midway > natural / 2 and midway < natural)
+  assert(clip.Visible and clip.Size.Y.Offset == midway and midway >= natural / 2 and midway < natural)
   finishTweens()
   assert(clip.Visible and child.Instance.BackgroundTransparency == before and clip.AutomaticSize == Enum.AutomaticSize.Y)
   audio:SetExpanded(false)
@@ -480,7 +500,7 @@ local function entranceAndComponents()
     frames:Fire(0.01)
   end
   local nested = find(child.Instance, "Title")
-  assert(math.abs(nested.TextTransparency - 0.75) < 0.001, "parent and child opacity compose")
+  assert(math.abs(nested.TextTransparency - 0.5) < 0.001, "parent opacity is applied once during collapse")
   window:Show()
   audio:SetExpanded(true)
   finishTweens()
@@ -830,6 +850,8 @@ local function desktopVisuals()
   assert(fill.BackgroundColor3 == gold)
   lib:SetAccent(nil)
   assert(picker.Value.R == 0 and track.BackgroundColor3.R == 0 and fill.BackgroundColor3.R == 0)
+  local auto = lib:SetTheme({ Base = Color3.new(1, 1, 1) })
+  assert(auto.Text.R == 0 and auto.Accent.R == 0 and auto.Checkmark.R == 1)
   local mint = Color3.fromRGB(170, 255, 210)
   lib:CreateTheme("Mint", { Base = Color3.new(0, 0, 0), Variation = Color3.new(1, 1, 1), Contrast = mint })
   local palette = lib:SetTheme("Mint")

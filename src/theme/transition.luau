@@ -49,7 +49,7 @@ function Transition.prepare(objects, animate, panel, motion)
 end
 
 -- transition / play
-function Transition.play(before, lifetime, panel)
+function Transition.play(before, lifetime, panel, objects)
   if not before then return end
   local size, origin = panel.AbsoluteSize, panel.AbsolutePosition
   local scale = panel:FindFirstChildOfClass("UIScale")
@@ -59,7 +59,7 @@ function Transition.play(before, lifetime, panel)
   local x = point and math.clamp((point.X - origin.X) / factor, 0, w) or w / 2
   local y = point and math.clamp((point.Y - origin.Y) / factor, 0, h) or h / 2
   local radius = math.sqrt(math.max(x, w - x) ^ 2 + math.max(y, h - y) ^ 2) + 1
-  local after = snapshot(panel, panel:GetDescendants())
+  local after = snapshot(panel, objects)
   if not after then
     before:Destroy()
     return

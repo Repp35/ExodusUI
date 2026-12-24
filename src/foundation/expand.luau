@@ -9,34 +9,34 @@ local Spec = require(script.Parent.Parent.foundation.spec)
 local Assets = require(script.Parent.Parent.theme.assets)
 local Expand = {}
 
--- expand / set expanded
-function Expand.setExpanded(motion, clip, show, chevron, initial)
-  local body = clip:FindFirstChildOfClass("Frame")
-  local height = initial and 0 or Layout.height(body)
+-- Animate only the clipping boundary. Native tweens resume at the current
+-- size on reversal and Motion cancels superseded completion callbacks.
+function Expand.clip(motion, clip, show, height, chevron, initial, automatic, done)
+  local width = clip.Size.X
   local current = clip.Visible and (clip.AutomaticSize == Enum.AutomaticSize.Y and height or clip.Size.Y.Offset) or 0
-  local distance = math.abs((show and height or 0) - current)
+  local target = show and height or 0
+  local distance = math.abs(target - current)
   local extra = math.clamp((distance - 100) * 0.00045, 0, 0.29)
   local duration = initial and 0 or (show and Motion.Duration.Expand or Motion.Duration.Collapse) + extra
-  local easing = Motion.Curve.Responsive
   if chevron then motion:to(chevron, { Rotation = show and Spec.CHEVRON_ROTATION_OPEN or 0 }, duration, nil, Motion.Curve.Spring) end
-  if clip.AutomaticSize == Enum.AutomaticSize.Y then clip.Size = UDim2.new(1, 0, 0, clip.Visible and Layout.height(body) or 0) end
   clip.AutomaticSize = Enum.AutomaticSize.None
+  clip.Size = UDim2.new(width.Scale, width.Offset, 0, current)
   clip.Interactable = show
-  motion:fade(clip, show, duration, {
-    easing = easing,
-    step = function(alpha)
-      local height = Layout.height(body)
-      local lift = math.min(10, height * 0.12) * math.sin(math.pi * alpha) * alpha
-      clip.Size = UDim2.new(1, 0, 0, math.round(height * alpha + lift + math.min(7, height * 0.09) * math.sin(math.pi * alpha ^ 6)))
-    end,
-    done = function()
-      if show then
-        clip.AutomaticSize = Enum.AutomaticSize.Y
-        clip.Size = UDim2.new(1, 0, 0, 0)
-      end
-    end,
-  })
+  if show then clip.Visible = true end
+  motion:to(clip, { Size = UDim2.new(width.Scale, width.Offset, 0, target) }, duration, function()
+    clip.Visible = show
+    if automatic and show then
+      clip.AutomaticSize = Enum.AutomaticSize.Y
+      clip.Size = UDim2.new(width.Scale, width.Offset, 0, 0)
+    end
+    if done then done() end
+  end, Motion.Curve.Responsive)
   return duration
+end
+
+function Expand.setExpanded(motion, clip, show, chevron, initial)
+  local height = initial and 0 or Layout.height(clip:FindFirstChildOfClass("Frame"))
+  return Expand.clip(motion, clip, show, height, chevron, initial, true)
 end
 
 -- expand / create chevron button

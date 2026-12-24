@@ -4,6 +4,7 @@
 
 local Overlay = require(script.Parent.overlay)
 local Theme = require(script.Parent.Parent.theme.theme)
+local Pointer = require(script.Parent.Parent.core.pointer)
 local Controls = require(script.Parent.controls)
 local Motion = require(script.Parent.Parent.core.motion)
 local Spec = require(script.Parent.Parent.foundation.spec)
@@ -179,7 +180,7 @@ function Picker.open(ctx, handle, title)
       refresh()
     end
     sv.Active = true
-    Controls.drag(life, sv, update, update)
+    Pointer.drag(life, sv, update, update)
     hue:OnChanged(function(value)
       h = value
       draft = Color3.fromHSV(h, s, v)

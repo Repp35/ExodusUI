@@ -11,16 +11,11 @@ local Elements = require(script.Parent.elements)
 local Scope = require(script.Parent.Parent.core.scope)
 local Motion = require(script.Parent.Parent.core.motion)
 local Expand = require(script.Parent.Parent.foundation.expand)
+local Controls = require(script.Parent.controls)
 local Tab = {}
 
--- corner
-local function corner(parent, radius)
-  local c = Instance.new("UICorner")
-  c.CornerRadius = UDim.new(0, radius or Spec.RADIUS.control)
-  c.Parent = parent
-  return c
-end
-local function stroke(parent) return Motion.outline(parent) end
+local corner = Controls.corner
+local stroke = Motion.outline
 
 -- make container
 local function makeContainer(ctx, parent, inset)

@@ -329,7 +329,8 @@ function Assets.artwork(panel, motion)
   return function(animate)
     revision += 1
     local ticket = revision
-    if Theme.current.Palette ~= "Kawaii" then
+    local artwork = Theme.current.Style.Artwork
+    if not artwork then
       if art.Visible then
         motion:to(art, { ImageTransparency = 1 }, animate and 0.16 or 0, function()
           if ticket == revision then art.Visible = false end
@@ -338,7 +339,7 @@ function Assets.artwork(panel, motion)
       return
     end
     task.delay(0, function()
-      local image = Icons.themeImage("natsuki-kawaii")
+      local image = Icons.themeImage(artwork)
       if animate then preload(image) end
       if ticket ~= revision or not art.Parent or not image then return end
       art.Image = image
@@ -381,6 +382,12 @@ local function swapLogo(label, source, motion)
     swaps[label] = nil
   end)
 end
+local function tint(label, id)
+  local entry = registry[id] or CATALOG_BY_ID[id]
+  if not entry or not entry.Recolorable then return Color3.new(1, 1, 1) end
+  return foregrounds[label] or (entry.Builtin and Theme.current.Icon or Theme.current.AccentLight)
+end
+
 function Assets.applyRecolor(imageLabel, icon, motion)
   if not imageLabel or type(icon) ~= "string" then return end
   if icon == "exodus.logo" and registry[icon] and registry[icon].Builtin then
@@ -388,7 +395,7 @@ function Assets.applyRecolor(imageLabel, icon, motion)
     local ticket = {}
     requests[imageLabel] = ticket
     local name = Theme.current.Palette
-    local file = name == "Kawaii" and "ghost-kawaii" or ((name == "Claro" or name == "Escuro") and "ghost-neutral")
+    local file = Theme.current.Style.Logo
     task.delay(0, function()
       local source = (file and Icons.themeImage(file)) or Icons.resolveLogo()
       if motion and source ~= imageLabel.Image then preload(source) end
@@ -397,23 +404,15 @@ function Assets.applyRecolor(imageLabel, icon, motion)
       end
     end)
   end
-  local entry = registry[icon] or CATALOG_BY_ID[icon]
-  if entry and entry.Recolorable then
-    local tint = foregrounds[imageLabel] or (entry.Builtin and Theme.current.Icon or Theme.current.AccentLight)
-    imageLabel.ImageColor3 = tint
-  else
-    imageLabel.ImageColor3 = Color3.new(1, 1, 1)
-  end
-end
-function Assets.foreground(label, color)
-  if not label then return end
-  local id = label:GetAttribute("ExodusAsset")
-  foregrounds[label] = color
-  local entry = registry[id] or CATALOG_BY_ID[id]
-  if entry and entry.Recolorable then label.ImageColor3 = color or (entry.Builtin and Theme.current.Icon or Theme.current.AccentLight) end
+  imageLabel.ImageColor3 = tint(imageLabel, icon)
 end
 
--- assets / create icon
+function Assets.foreground(label, color)
+  if not label then return end
+  foregrounds[label] = color
+  label.ImageColor3 = tint(label, label:GetAttribute("ExodusAsset"))
+end
+
 function Assets.createIcon(parent, icon, properties)
   local image = Assets.resolveImage(icon)
   if not image then return nil end

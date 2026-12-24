@@ -406,6 +406,19 @@ Notificações e diálogos aceitam `TextColor`, `TitleColor` e `ContentColor`. O
 
 ## Tema e assets
 
+A forma curta gera as cores a partir de uma base. O tema vale para todas as janelas da biblioteca.
+
+```lua
+local janela = ExodusUi:CreateWindow({
+    Title = "Exodus",
+    Theme = { Base = Color3.fromRGB(18, 16, 28) },
+})
+janela:AddToggle("Mostrar detalhes", function(ativo) print(ativo) end)
+ExodusUi:SetTheme({ Base = Color3.fromRGB(246, 246, 246), Variation = Color3.fromRGB(83, 50, 165) })
+```
+
+Sem `Name`, a paleta direta usa o nome `Personalizado`. Para registrar uma paleta e ativá-la depois, use a forma abaixo.
+
 ```lua
 ExodusUi:CreateTheme("MeuTema", {
     Base = Color3.fromRGB(18, 16, 28),
