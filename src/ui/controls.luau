@@ -48,9 +48,7 @@ function Controls.field(box)
 end
 
 -- pointer drag
-function Controls.drag(life, area, start, changed, finish)
-  return Pointer.drag(life, area, start, changed, finish, { threshold = true })
-end
+function Controls.drag(life, area, start, changed, finish) return Pointer.drag(life, area, start, changed, finish, { threshold = true }) end
 
 -- controls / slider
 function Controls.slider(parent, life, motion, spec)

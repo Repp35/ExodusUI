@@ -75,25 +75,25 @@ local function neutral(tokens, selected, danger)
 end
 function Palettes.mix(a, b, amount) return Color3.new(a.R + (b.R - a.R) * amount, a.G + (b.G - a.G) * amount, a.B + (b.B - a.B) * amount) end
 local accentKeys = {
-      "Accent",
-      "HeaderButtonActive",
-      "ToggleToggled",
-      "SliderFill",
-      "SliderThumb",
-      "Scrollbar",
-      "FocusRing",
-      "SectionAccent",
-      "ActiveIndicator",
-      "ProgressFill",
-      "InputIndicator",
-      "CheckboxOn",
-      "MiniAccentLine",
-      "DialogScrollbar",
-      "ReloadButton",
-      "DialogButtonPrimary",
-      "DropdownSelected",
-      "SelectionThumb",
-    }
+  "Accent",
+  "HeaderButtonActive",
+  "ToggleToggled",
+  "SliderFill",
+  "SliderThumb",
+  "Scrollbar",
+  "FocusRing",
+  "SectionAccent",
+  "ActiveIndicator",
+  "ProgressFill",
+  "InputIndicator",
+  "CheckboxOn",
+  "MiniAccentLine",
+  "DialogScrollbar",
+  "ReloadButton",
+  "DialogButtonPrimary",
+  "DropdownSelected",
+  "SelectionThumb",
+}
 function Palettes.accent(tokens, accent)
   for _, key in ipairs(accentKeys) do
     tokens[key] = accent
@@ -102,7 +102,6 @@ function Palettes.accent(tokens, accent)
     tokens.SelectorColors[key] = accent
   end
 end
-
 function Palettes.generate(base, variation, contrast)
   local function shade(amount) return Palettes.mix(base, contrast, amount) end
   local tokens = palette(base, shade(0.06), shade(0.10), shade(0.04), shade(0.18), contrast, shade(0.78), variation, variation, contrast, shade(0.28))

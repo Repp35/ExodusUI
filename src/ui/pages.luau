@@ -1,14 +1,15 @@
 --!strict
 --!optimize 2
+-- [[ pages ]]
 
 local Profiles = require(script.Parent.Parent.core.profiles)
 local Scope = require(script.Parent.Parent.core.scope)
 local Theme = require(script.Parent.Parent.theme.theme)
 local Pages = {}
 
+-- pages / attach
 function Pages.attach(ctx)
   local window, lib, theme = ctx.window, ctx.lib, Theme.current
-  -- information tab
   function window:AddInfoTab(infoConfig)
     if type(infoConfig) ~= "table" then infoConfig = {} end
     local tab = window:AddTab({
@@ -168,7 +169,6 @@ function Pages.attach(ctx)
     if type(cfg.Extra) == "function" then pcall(cfg.Extra, tab) end
     return tab
   end
-
 end
 
 return Pages

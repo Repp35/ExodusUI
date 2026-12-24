@@ -1,5 +1,6 @@
 --!strict
 --!optimize 2
+-- [[ defaults ]]
 
 local Spec = require(script.Parent.Parent.foundation.spec)
 local rgb = Color3.fromRGB

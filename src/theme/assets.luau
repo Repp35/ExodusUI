@@ -387,7 +387,6 @@ local function tint(label, id)
   if not entry or not entry.Recolorable then return Color3.new(1, 1, 1) end
   return foregrounds[label] or (entry.Builtin and Theme.current.Icon or Theme.current.AccentLight)
 end
-
 function Assets.applyRecolor(imageLabel, icon, motion)
   if not imageLabel or type(icon) ~= "string" then return end
   if icon == "exodus.logo" and registry[icon] and registry[icon].Builtin then
@@ -406,13 +405,11 @@ function Assets.applyRecolor(imageLabel, icon, motion)
   end
   imageLabel.ImageColor3 = tint(imageLabel, icon)
 end
-
 function Assets.foreground(label, color)
   if not label then return end
   foregrounds[label] = color
   label.ImageColor3 = tint(label, label:GetAttribute("ExodusAsset"))
 end
-
 function Assets.createIcon(parent, icon, properties)
   local image = Assets.resolveImage(icon)
   if not image then return nil end

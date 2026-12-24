@@ -1,5 +1,6 @@
 --!strict
 --!optimize 2
+-- [[ dropdown ]]
 
 local Pointer = require(script.Parent.Parent.core.pointer)
 local Expand = require(script.Parent.Parent.foundation.expand)
@@ -118,9 +119,16 @@ function Elements.addDropdown(ctx, parent, id, config)
       math.min(Spec.DROPDOWN_MAX_H, Layout.span(#currentValues + (config.Searchable and 1 or 0), Spec.CONTROL_H, Spec.CARD_GAP, Spec.DROPDOWN_LIST_PAD))
     if opened then list.Visible = true end
     list.Interactable = opened
-    Expand.clip(ctx.motion, listSurface, opened, height + 2 * Spec.DROPDOWN_LIST_INSET, chevronHolder, not opened and not listSurface.Visible, false, function()
-      list.Visible = opened
-    end)
+    Expand.clip(
+      ctx.motion,
+      listSurface,
+      opened,
+      height + 2 * Spec.DROPDOWN_LIST_INSET,
+      chevronHolder,
+      not opened and not listSurface.Visible,
+      false,
+      function() list.Visible = opened end
+    )
   end
   watchOutside = Pointer.dismissible(ctx.lifetime, card, function() expand(false) end)
   local options = {}

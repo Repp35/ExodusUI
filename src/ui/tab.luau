@@ -13,7 +13,6 @@ local Motion = require(script.Parent.Parent.core.motion)
 local Expand = require(script.Parent.Parent.foundation.expand)
 local Controls = require(script.Parent.controls)
 local Tab = {}
-
 local corner = Controls.corner
 local stroke = Motion.outline
 

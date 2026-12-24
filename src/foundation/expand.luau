@@ -9,8 +9,7 @@ local Spec = require(script.Parent.Parent.foundation.spec)
 local Assets = require(script.Parent.Parent.theme.assets)
 local Expand = {}
 
--- Animate only the clipping boundary. Native tweens resume at the current
--- size on reversal and Motion cancels superseded completion callbacks.
+-- expand / clip
 function Expand.clip(motion, clip, show, height, chevron, initial, automatic, done)
   local width = clip.Size.X
   local current = clip.Visible and (clip.AutomaticSize == Enum.AutomaticSize.Y and height or clip.Size.Y.Offset) or 0
@@ -33,7 +32,6 @@ function Expand.clip(motion, clip, show, height, chevron, initial, automatic, do
   end, Motion.Curve.Responsive)
   return duration
 end
-
 function Expand.setExpanded(motion, clip, show, chevron, initial)
   local height = initial and 0 or Layout.height(clip:FindFirstChildOfClass("Frame"))
   return Expand.clip(motion, clip, show, height, chevron, initial, true)

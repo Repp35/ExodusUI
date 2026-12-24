@@ -1,5 +1,6 @@
 --!strict
 --!optimize 2
+-- [[ actions ]]
 
 local Shortcuts = require(script.Parent.Parent.core.shortcuts)
 local Theme = require(script.Parent.Parent.theme.theme)

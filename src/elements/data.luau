@@ -1,5 +1,6 @@
 --!strict
 --!optimize 2
+-- [[ data ]]
 
 local Theme = require(script.Parent.Parent.theme.theme)
 local Assets = require(script.Parent.Parent.theme.assets)

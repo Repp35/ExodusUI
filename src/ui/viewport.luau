@@ -1,5 +1,6 @@
 --!strict
 --!optimize 2
+-- [[ viewport ]]
 
 local Geometry = require(script.Parent.Parent.foundation.geometry)
 local Pointer = require(script.Parent.Parent.core.pointer)
@@ -11,6 +12,7 @@ local Motion = require(script.Parent.Parent.core.motion)
 local Controls = require(script.Parent.controls)
 local Viewport = {}
 
+-- viewport / attach
 function Viewport.attach(ctx, config, view)
   local window, gui, lifetime, motion = ctx.window, ctx.gui, ctx.lifetime, ctx.motion
   local inputService = game:GetService("UserInputService")
@@ -191,7 +193,6 @@ function Viewport.attach(ctx, config, view)
     fit()
     clampPanelPosition(true)
   end)
-
   function window:SetSize(size)
     if typeof(size) ~= "UDim2" then
       warn("[ExodusUi] SetSize precisa de um UDim2.")
@@ -201,7 +202,6 @@ function Viewport.attach(ctx, config, view)
     manualSize, manualFit = size, nil
     window:Fit()
   end
-
   local dragStart, startPosition, target, lastClick, moved
   Controls.drag(lifetime, titleBar, function(input)
     if Overlay.busy() then return false end

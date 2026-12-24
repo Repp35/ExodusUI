@@ -24,7 +24,6 @@ local Scope = require(script.Parent.Parent.core.scope)
 local Motion = require(script.Parent.Parent.core.motion)
 local Controls = require(script.Parent.controls)
 local WindowModule = {}
-
 local corner = Controls.corner
 local stroke = Motion.outline
 
@@ -853,7 +852,9 @@ function WindowModule.create(lib, config)
     maximize = maximize,
     restoreMark = restoreMark,
     square = square,
-    stopTransition = function() if finishTransition then finishTransition() end end,
+    stopTransition = function()
+      if finishTransition then finishTransition() end
+    end,
   })
 
   -- presentation transitions
@@ -1276,7 +1277,6 @@ function WindowModule.create(lib, config)
     return nil
   end
   function window:GetTabs() return table.clone(window._tabs) end
-
   Pages.attach(ctx)
 
   -- dialog api

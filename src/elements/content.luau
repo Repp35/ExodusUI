@@ -1,7 +1,8 @@
 --!strict
 --!optimize 2
-local Theme = require(script.Parent.Parent.theme.theme)
+-- [[ content ]]
 
+local Theme = require(script.Parent.Parent.theme.theme)
 local Assets = require(script.Parent.Parent.theme.assets)
 local Spec = require(script.Parent.Parent.foundation.spec)
 local State = require(script.Parent.Parent.foundation.state)

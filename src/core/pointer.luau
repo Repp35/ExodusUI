@@ -56,22 +56,17 @@ local function displaced(current, pos)
   local dx, dy = pos.X - current.x, pos.Y - current.y
   return dx * dx + dy * dy >= SLOP_SQ, dx, dy
 end
--- Only open surfaces participate. Snapshot candidates on press, commit on release.
 function Pointer.dismissible(life, area, close)
-  local function setOpen(open)
-    dismissals[area] = open and close or nil
-  end
+  local function setOpen(open) dismissals[area] = open and close or nil end
   life:onDestroy(function() dismissals[area] = nil end)
   return setOpen
 end
-
 local function release(cancelled, position)
   local old = session
   if not old then return end
   session = nil
   position = position or old.event.Position
-  local tapped = not cancelled and not old.moved and not displaced(old, position)
-    and (not old.touch or os.clock() - old.time <= TAP_SECONDS)
+  local tapped = not cancelled and not old.moved and not displaced(old, position) and (not old.touch or os.clock() - old.time <= TAP_SECONDS)
   if tapped and old.outside then
     for area, close in pairs(old.outside) do
       if dismissals[area] == close and not pointInside(area, position) then close() end

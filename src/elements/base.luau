@@ -1,5 +1,6 @@
 --!strict
 --!optimize 2
+-- [[ base ]]
 
 local Pointer = require(script.Parent.Parent.core.pointer)
 local Theme = require(script.Parent.Parent.theme.theme)
@@ -9,8 +10,6 @@ local State = require(script.Parent.Parent.foundation.state)
 local Scope = require(script.Parent.Parent.core.scope)
 local Motion = require(script.Parent.Parent.core.motion)
 local Controls = require(script.Parent.Parent.ui.controls)
-
-
 local corner = Controls.corner
 local stroke = Motion.outline
 
@@ -263,10 +262,7 @@ local function registerOrWarn(ctx, id, handle, card)
 end
 
 -- click binding
-local function connectClick(ctx, button, fn)
-  Pointer.activate(ctx.lifetime, button, fn)
-end
-
+local function connectClick(ctx, button, fn) Pointer.activate(ctx.lifetime, button, fn) end
 local Base = {
   corner = corner,
   stroke = stroke,
