@@ -3,20 +3,22 @@
 -- [[ test all ]]
 
 local http = game:GetService("HttpService")
+
+-- latest ref
 local function latestRef()
   local url = "https://api.github.com/repos/Repp35/ExodusUI/commits/main?t=" .. DateTime.now().UnixTimestampMillis
   local sha = http:JSONDecode(game:HttpGet(url)).sha
   assert(type(sha) == "string" and #sha == 40 and sha:match("^%x+$"), "ExodusUI: commit inválido")
   return sha
 end
-
 local function fetch(ref, path)
   local source = game:HttpGet("https://raw.githubusercontent.com/Repp35/ExodusUI/" .. ref .. "/" .. path)
   return assert(loadstring(source, "@" .. path))
 end
-
 local ref = ...
 local localBuild = not ref and script and script.Parent and script.Parent.Parent and script.Parent.Parent:FindFirstChild("dist")
+
+-- load library
 local function loadLibrary()
   if localBuild then return require(localBuild.main) end
   if type(ref) ~= "string" or #ref ~= 40 or not ref:match("^%x+$") then ref = latestRef() end
@@ -279,7 +281,6 @@ local function mount()
     Description = "Exibe um toast no canto inferior direito.",
     Callback = function() ExodusUi:Notify({ Channel = "toast", Title = "Exodus", Content = "Isto é uma notificação.", Duration = 4 }) end,
   })
-
   Visual:AddButton({
     Title = "Bolha central",
     Callback = function() ExodusUi:Notify({ Channel = "bubble", Content = "Alterações salvas", Duration = 3 }) end,

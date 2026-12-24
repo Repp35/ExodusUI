@@ -1727,7 +1727,6 @@ function WindowModule.create(lib, config)
   function window:_construct(create, ...)
     if not window._mountPending then return create(...) end
     building += 1
-    -- Keep autoMount pending while a constructor yields between batches.
     if building == 1 and task.wait and coroutine.isyieldable() then
       if batchCount >= 6 or os.clock() - batchStart >= 0.003 then
         task.wait()

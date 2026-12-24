@@ -22,7 +22,6 @@ function Expand.setExpanded(motion, clip, show, chevron, initial)
     easing = easing,
     step = function(alpha)
       local height = Layout.height(body)
-      -- The same path in both directions keeps mid-animation reversals continuous.
       local lift = math.min(10, height * 0.12) * math.sin(math.pi * alpha) * alpha
       clip.Size = UDim2.new(1, 0, 0, math.round(height * alpha + lift + math.min(7, height * 0.09) * math.sin(math.pi * alpha ^ 6)))
     end,

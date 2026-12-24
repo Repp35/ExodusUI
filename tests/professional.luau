@@ -772,7 +772,6 @@ local function cameraFallback()
 end
 cameraFallback()
 print("Camera fallback lifecycle and existing effects passed")
-
 local function stagedBuild()
   local lib = loadLibrary()
   local window = lib:CreateWindow({ DeferMount = true, Visible = true })

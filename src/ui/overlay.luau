@@ -95,7 +95,6 @@ local function getNotifyRoot(lifetime, channel)
   roots[channel] = root
   return root
 end
-
 local function bubble(parent, root, config, font)
   local theme = Theme.current
   local card = Instance.new("TextButton")

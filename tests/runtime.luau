@@ -1510,7 +1510,12 @@ local r5scale = r5panel:FindFirstChildOfClass("UIScale")
 local originalScale = r5scale.Scale
 gripPress(Vector2.new(570, 450))
 gripMove(Vector2.new(500, 400))
-assert(r5scale.Scale == originalScale and math.abs((r5panel.Size.X.Offset - originalSize.X.Offset) * originalScale + 70) < 0.01 and math.abs((r5panel.Size.Y.Offset - originalSize.Y.Offset) * originalScale + 50) < 0.01, "diagonal resize")
+assert(
+  r5scale.Scale == originalScale
+    and math.abs((r5panel.Size.X.Offset - originalSize.X.Offset) * originalScale + 70) < 0.01
+    and math.abs((r5panel.Size.Y.Offset - originalSize.Y.Offset) * originalScale + 50) < 0.01,
+  "diagonal resize"
+)
 gripMove(Vector2.new(570, 450))
 assert(math.abs(r5scale.Scale - originalScale) < 1e-6, "returning to the same point restores the original scale")
 gripRelease()
@@ -1520,7 +1525,10 @@ end
 local before = r5scale.Scale
 gripPress(Vector2.new(448, 230))
 gripMove(Vector2.new(448 - before * 580 * 0.01, 230))
-assert(r5scale.Scale == before and math.abs(r5panel.Size.X.Offset - originalSize.X.Offset + 5.8) < 0.01 and r5panel.Size.Y.Offset == originalSize.Y.Offset, "horizontal resize preserves height")
+assert(
+  r5scale.Scale == before and math.abs(r5panel.Size.X.Offset - originalSize.X.Offset + 5.8) < 0.01 and r5panel.Size.Y.Offset == originalSize.Y.Offset,
+  "horizontal resize preserves height"
+)
 gripRelease()
 r5panel.Position = UDim2.fromScale(0.5, 0.5)
 local moveBeforePos = r5panel.Position
@@ -1887,14 +1895,22 @@ local function r5Tests()
   beginPointer(touchGrip, finger)
   finger.Position = Vector2.new(500, 400)
   input.InputChanged:Fire(finger)
-  assert(touchScale.Scale == atRest and math.abs((580 - touchPanel.Size.X.Offset) * atRest - 70) < 0.01 and math.abs((460 - touchPanel.Size.Y.Offset) * atRest - 50) < 0.01, "direct touch resizes")
+  assert(
+    touchScale.Scale == atRest
+      and math.abs((580 - touchPanel.Size.X.Offset) * atRest - 70) < 0.01
+      and math.abs((460 - touchPanel.Size.Y.Offset) * atRest - 50) < 0.01,
+    "direct touch resizes"
+  )
   local heldScale = touchScale.Scale
   local second = { UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(100, 100) }
   beginPointer(touchGrip, second)
   second.Position = Vector2.new(300, 300)
   input.InputChanged:Fire(second)
   input.InputEnded:Fire(second)
-  assert(touchScale.Scale == heldScale and math.abs((580 - touchPanel.Size.X.Offset) * atRest - 70) < 0.01, "second finger cannot resize or end the first touch")
+  assert(
+    touchScale.Scale == heldScale and math.abs((580 - touchPanel.Size.X.Offset) * atRest - 70) < 0.01,
+    "second finger cannot resize or end the first touch"
+  )
   finger.Position = Vector2.new(570, 450)
   input.InputChanged:Fire(finger)
   assert(math.abs(touchScale.Scale - atRest) < 1e-6 and touchPanel.Size.X.Offset == 580, "the original touch retains control")
