@@ -9,6 +9,7 @@ local Assets = require(script.Parent.Parent.theme.assets)
 local Lifetime = require(script.Parent.Parent.core.lifetime)
 local Spec = require(script.Parent.Parent.foundation.spec)
 local Motion = require(script.Parent.Parent.core.motion)
+local Layout = require(script.Parent.Parent.foundation.layout)
 local Overlay = {}
 local activeDialog
 
@@ -404,6 +405,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     padding.PaddingTop = UDim.new(0, Spec.DIALOG_BODY_PAD_T)
     padding.PaddingBottom = UDim.new(0, Spec.DIALOG_BODY_PAD_B)
     padding.Parent = body
+    Layout.scrollList(lifetime, body, layout, Spec.DIALOG_BODY_PAD_T + Spec.DIALOG_BODY_PAD_B)
     contentLabel.Parent = body
     contentLabel.LayoutOrder = -1
     contentLabel.Size = UDim2.new(1, 0, 0, Spec.DIALOG_CONTENT_LINE_H)

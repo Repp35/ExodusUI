@@ -3,7 +3,8 @@
 -- [[ pointer ]]
 
 local Pointer = {}
-local entries, scrolls, connections = {}, {}, {}
+local entries, connections = {}, {}
+local TAP_SECONDS, SLOP_SQ = 0.32, 8 * 8
 local accepted = setmetatable({}, { __mode = "k" })
 local pending = setmetatable({}, { __mode = "k" })
 local session, lastPosition, lastTime
@@ -50,32 +51,33 @@ local function topmost(area, pos)
   return true
 end
 
--- scroll lock
-local function lockScroll()
-  for scroll, state in pairs(scrolls) do
-    state.saved = scroll.ScrollingEnabled
-    scroll.ScrollingEnabled = false
-  end
-end
-local function unlockScroll()
-  for scroll, state in pairs(scrolls) do
-    if state.saved ~= nil then scroll.ScrollingEnabled = state.saved end
-    state.saved = nil
-  end
+-- A touch is provisional until release. Only a horizontal slider drag
+-- may take scrolling away from its own list.
+local function displaced(current, pos)
+  local dx, dy = pos.X - current.x, pos.Y - current.y
+  return dx * dx + dy * dy >= SLOP_SQ, dx, dy
 end
 
--- release
 local function release(cancelled)
-  if not session then return end
   local old = session
+  if not old then return end
   session = nil
-  if cancelled then accepted[old.event] = nil end
-  if old.owner then
-    unlockScroll()
-    if old.drag and old.owner.finish then old.owner.finish() end
-    for _, observer in ipairs(old.owner.observers or {}) do
-      if observer.finish then observer.finish() end
-    end
+  local entry = old.owner
+  if not entry then return end
+  if old.lock then old.lock.ScrollingEnabled = old.saved end
+  local event = old.event
+  local tap = not cancelled and not old.moved and available(entry.area)
+    and (not old.touch or (os.clock() - old.time <= TAP_SECONDS
+      and not displaced(old, event.Position) and pointInside(entry.area, event.Position)))
+  if old.drag and entry.finish then entry.finish(tap) end
+  for _, observer in ipairs(entry.observers or {}) do
+    if observer.finish then observer.finish() end
+  end
+  if not tap then return end
+  if old.touch and entry.horizontal then entry.changed(event) end
+  if entry.click then
+    accepted[event] = { owner = entry }
+    for _, run in ipairs(old.queued or {}) do run() end
   end
 end
 
@@ -96,10 +98,8 @@ local function claim(entry, event)
     return
   end
   session.owner = entry
-  lockScroll()
-  if entry.start then session.drag = entry.start(event) ~= false end
+  if entry.start and not (session.touch and entry.horizontal) then session.drag = entry.start(event) ~= false end
   if not session or session.owner ~= entry then return end
-  if entry.click then accepted[event] = { owner = entry } end
   for _, observer in ipairs(entry.observers or {}) do
     if observer.press then observer.press(event) end
   end
@@ -107,7 +107,7 @@ end
 
 -- stop if unused
 local function stopIfUnused()
-  if next(entries) or next(scrolls) then return end
+  if next(entries) then return end
   release(true)
   for _, connection in ipairs(connections) do
     connection:Disconnect()
@@ -131,7 +131,7 @@ local function ensure()
     pending[event] = nil
     accepted[event] = nil
     if session then return end
-    session = { event = event, x = event.Position.X, y = event.Position.Y }
+    session = { touch = event.UserInputType == Enum.UserInputType.Touch, time = os.clock(), event = event, x = event.Position.X, y = event.Position.Y }
     if candidate then claim(candidate, event) end
   end)
   connect(input.InputChanged, function(event)
@@ -143,23 +143,35 @@ local function ensure()
     then
       return
     end
-    if event.Position.X ~= current.x or event.Position.Y ~= current.y then current.moved = true end
+    local moved, dx, dy = displaced(current, event.Position)
+    local firstMove = moved and not current.moved
+    if moved then current.moved = true end
     if not current.owner then return end
     local entry = current.owner
     if not available(entry.area) then
       release(true)
       return
     end
+    if firstMove and current.touch and entry.horizontal and math.abs(dx) > math.abs(dy) * 1.25 then
+      local parent = entry.area.Parent
+      while parent and not parent:IsA("ScrollingFrame") do parent = parent.Parent end
+      if parent then
+        current.lock, current.saved = parent, parent.ScrollingEnabled
+        parent.ScrollingEnabled = false
+      end
+      current.drag = entry.start(event) ~= false
+      return
+    end
     if current.drag then
       if entry.stopOutside and not pointInside(entry.area, event.Position) then
         current.drag = false
-        accepted[current.event] = nil
+        current.moved = true
         if entry.finish then entry.finish() end
       else
         entry.changed(event)
       end
     elseif not pointInside(entry.area, event.Position) then
-      accepted[current.event] = nil
+      current.moved = true
     end
   end)
   connect(input.InputEnded, function(event)
@@ -216,21 +228,6 @@ function Pointer.watch(area, press, finish)
   end
 end
 
--- pointer / scroll
-function Pointer.scroll(area)
-  if scrolls[area] then return end
-  local state = {}
-  scrolls[area] = state
-  if session and session.owner then
-    state.saved = area.ScrollingEnabled
-    area.ScrollingEnabled = false
-  end
-  area.Destroying:Connect(function()
-    scrolls[area] = nil
-    stopIfUnused()
-  end)
-end
-
 -- pointer cancellation and scrolling
 function Pointer.cancelInside(area)
   local node = session and session.owner and session.owner.area
@@ -243,18 +240,17 @@ function Pointer.cancelInside(area)
   end
 end
 function Pointer.setScrolling(area, enabled)
-  local state = scrolls[area]
-  if state and session and session.owner then
-    state.saved = enabled
-    area.ScrollingEnabled = false
+  if session and session.lock == area then
+    session.saved = enabled
   else
     area.ScrollingEnabled = enabled
   end
 end
 
 -- pointer / drag
-function Pointer.drag(life, area, start, changed, finish, stopOutside)
+function Pointer.drag(life, area, start, changed, finish, stopOutside, horizontal)
   local entry = register(area)
+  entry.horizontal = horizontal
   entry.start, entry.changed, entry.finish, entry.stopOutside = start, changed, finish, stopOutside
   local function cancel()
     if session and session.owner == entry then release(true) end
@@ -269,6 +265,13 @@ function Pointer.activate(life, button, fn)
   local last
   local function activate(event, ...)
     if primary(event) then
+      -- Roblox may signal Activated before or after UserInputService.InputEnded.
+      if session and session.event == event and session.owner == entries[button] then
+        local args = table.pack(...)
+        session.queued = session.queued or {}
+        table.insert(session.queued, function() activate(event, table.unpack(args, 1, args.n)) end)
+        return
+      end
       local claim = accepted[event]
       if not claim or claim.owner.area ~= button or last == claim or not available(button) then return end
       last = claim

@@ -350,10 +350,6 @@ end
 
 -- motion / feedback
 function Motion.feedback(button, motion, theme)
-  if button:IsA("ScrollingFrame") then
-    Pointer.scroll(button)
-    return
-  end
   local textBox = button:IsA("TextBox")
   if not (button:IsA("GuiButton") or textBox) or button:GetAttribute("Feedback") then return end
   button:SetAttribute("Feedback", true)

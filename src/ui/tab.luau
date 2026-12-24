@@ -653,7 +653,8 @@ function Tab.create(ctx, pageParent, navButton, config, parentTab)
   ctx = Scope.attach(ctx, page)
   if not embedded then ctx.paints[1] = function() page.ScrollBarImageColor3 = Theme.current.Scrollbar end end
   local pad = embedded and 0 or Spec.PAD
-  Layout.stack(page, Spec.BLOCK_GAP, pad, pad)
+  local stack = Layout.stack(page, Spec.BLOCK_GAP, pad, pad)
+  if not embedded then Layout.scrollList(ctx.lifetime, page, stack, 2 * pad) end
   local header = Instance.new("Frame")
   header.Name = "PageHeader"
   header.LayoutOrder = -2

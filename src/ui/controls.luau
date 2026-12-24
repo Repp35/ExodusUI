@@ -20,6 +20,23 @@ end
 function Controls.field(box)
   local theme = Theme.current
   box.BackgroundColor3 = theme.Input
+  box.BackgroundTransparency = theme.TransparencyTable.Input or 0.26
+  if game:GetService("UserInputService").TouchEnabled then
+    -- Let the list receive swipes without opening the software keyboard.
+    local guard = Instance.new("TextButton")
+    guard.Name = "TapToEdit"
+    guard.BackgroundTransparency = 1
+    guard.Text = ""
+    guard.Selectable = false
+    guard.Size = UDim2.fromScale(1, 1)
+    guard.ZIndex = box.ZIndex + 1
+    guard.Parent = box
+    Pointer.activate(nil, guard, function()
+      if box.TextEditable ~= false then box:CaptureFocus() end
+    end)
+    box.Focused:Connect(function() guard.Visible = false end)
+    box.FocusLost:Connect(function() guard.Visible = true end)
+  end
   box.TextColor3 = Spec.textColor(box, theme.InputText)
   box.PlaceholderColor3 = theme.TextMuted
   box.Font = Enum.Font.Gotham
@@ -84,10 +101,10 @@ function Controls.slider(parent, life, motion, spec)
     if onChange then onChange(math.clamp(x, 0, 1)) end
     return true
   end
-  Controls.drag(life, hit, function(event)
+  Pointer.drag(life, hit, function(event)
     if not update(event) then return false end
     dragging = true
-  end, update, function() dragging = false end, true)
+  end, update, function() dragging = false end, false, true)
   life:connect(hit.InputBegan, function(event)
     if spec.Enabled and not spec.Enabled() then return end
     local key = event.KeyCode

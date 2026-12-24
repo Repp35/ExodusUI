@@ -115,9 +115,9 @@ Window:Destroy()                  -- sai com fade e depois desmonta (não é ime
 
 ### Janela e interação
 
-Sem tamanho explícito, a janela usa 840 × 520 no PC com mouse ou teclado e sem tela sensível ao toque. A versão de toque conserva a base de 580 × 460. A escala automática ajusta a janela à tela disponível. Um clique duplo no título alterna entre maximizar e restaurar. Arrastar uma borda para fora até o limite da tela ocupa a área inteira. Use o botão de restaurar para voltar.
+A janela usa a base de 840 × 520 no PC e no celular. No celular, o tamanho inicial ocupa até 78% de cada dimensão da tela e os componentes recebem 10% de escala extra. Um tamanho explícito substitui esse limite inicial. Um clique duplo no título alterna entre maximizar e restaurar.
 
-O redimensionamento pelas bordas ajusta cada eixo separadamente. Use `ResizeMode = "Scale"` para manter o zoom proporcional com faixas laterais de arraste. `SmoothDrag = false` desativa a suavização do movimento. `SetViewportMode` é um alias de `SetFullscreen`.
+Arraste o canto inferior direito para ajustar largura e altura juntas, mantendo as proporções de todo o conteúdo. Use `Resizable = false` para ocultar a alça. `MoveBands = true` habilita faixas para mover a janela. `SmoothDrag = false` desativa a suavização do movimento. `SetViewportMode` é um alias de `SetFullscreen`.
 
 ### Montagem, busca e atalhos
 

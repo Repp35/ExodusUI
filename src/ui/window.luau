@@ -227,6 +227,7 @@ function WindowModule.create(lib, config)
   navPadding.PaddingLeft = UDim.new(0, Spec.GAP)
   navPadding.PaddingRight = UDim.new(0, Spec.GAP)
   navPadding.Parent = nav
+  Layout.scrollList(lifetime, nav, navLayout, 2 * Spec.GAP)
   local pages = Instance.new("Frame")
   pages.Name = "Pages"
   pages.ClipsDescendants = true
@@ -259,15 +260,8 @@ function WindowModule.create(lib, config)
   footerPadding.PaddingLeft = UDim.new(0, Spec.INSET)
   footerPadding.PaddingRight = UDim.new(0, Spec.INSET)
   footerPadding.Parent = footer
-  local function updateFooterScroll()
-    local content = footerLayout.AbsoluteContentSize
-    if not content or not content.X then return end
-    local width = math.max(footer.AbsoluteSize.X, content.X)
-    footer.CanvasSize = UDim2.new(0, width, 0, 0)
-    footer.CanvasPosition = Vector2.new(math.max(0, content.X - footer.AbsoluteSize.X), 0)
-  end
-  lifetime:connect(footerLayout:GetPropertyChangedSignal("AbsoluteContentSize"), updateFooterScroll)
-  lifetime:connect(footer:GetPropertyChangedSignal("AbsoluteSize"), updateFooterScroll)
+  Layout.scrollList(lifetime, footer, footerLayout, 2 * Spec.INSET, true)
+
 
   -- window launcher
   local launcherShape = config.LauncherShape
@@ -517,6 +511,7 @@ function WindowModule.create(lib, config)
   )
   actionsBar.ScrollingDirection = Enum.ScrollingDirection.X
   actionsBar.ScrollBarThickness = 0
+  actionsBar.ScrollingEnabled = false
   actionsBar.AutomaticCanvasSize = Enum.AutomaticSize.None
   actionsBar.CanvasSize = UDim2.new(0, 0, 0, 0)
   actionsBar.Parent = titleBar
@@ -870,9 +865,12 @@ function WindowModule.create(lib, config)
     rail.Size = UDim2.new(0, widthForNav - 2 * Spec.RAIL_INSET, 1, -contentTop - Spec.FOOTER_H - 2 * Spec.RAIL_INSET)
     pages.Position = UDim2.fromOffset(widthForNav, contentTop)
     pages.Size = UDim2.new(1, -widthForNav, 1, -contentTop - Spec.FOOTER_H)
-    local margin = manualSize and config.ResizeMode ~= "Scale" and 0 or metrics.WINDOW_EDGE_MARGIN
+    local margin = manualSize and 0 or metrics.WINDOW_EDGE_MARGIN
     local limit = math.max(0.1, math.min((viewport.X - margin) / width, (viewport.Y - margin) / height))
     baseFit = forcedScale or (config.AutoScale == false and 1 or math.min(1, limit))
+    if mobileFactor > 1 and not forcedScale and not manualSize and not config.Size and config.AutoScale ~= false then
+      baseFit = math.min(baseFit, Spec.MOBILE_VIEWPORT_FRACTION * math.min(viewport.X / width, viewport.Y / height))
+    end
     maxZoom = math.max(1, math.min(2.5, limit / baseFit))
     minZoom = 0.35
     zoom = math.clamp(zoom, minZoom, maxZoom)
@@ -1126,12 +1124,12 @@ function WindowModule.create(lib, config)
       if mode ~= "Window" then return end
       target = UDim2.new(startPosition.X.Scale, startPosition.X.Offset + delta.X, startPosition.Y.Scale, startPosition.Y.Offset + delta.Y)
       motion:to(panel, { Position = target }, config.SmoothDrag == false and 0 or 0.075, nil, Motion.Curve.Enter)
-    end, function()
+    end, function(tap)
       if target then
         motion:to(panel, { Position = target }, 0)
         clampPanelPosition()
         clampPanelPosition(true)
-      elseif not moved and maximize.Visible then
+      elseif tap and not moved and maximize.Visible then
         local now = os.clock()
         if lastClick and now - lastClick < 0.32 then
           lastClick = nil
@@ -1149,51 +1147,25 @@ function WindowModule.create(lib, config)
       local viewport = gui.AbsoluteSize
       panel.Position = UDim2.new(0.5, center.X - viewport.X * 0.5, 0.5, center.Y - viewport.Y * 0.5)
     end
-    local function edgeResize(handle, axisX, axisY)
-      local startCursor, startCenter, startWidth, startHeight, startZoom, startScale
-      local originalSize, originalPosition
+    local function resizeCorner(handle)
+      local startCursor, startCenter, startWidth, startHeight, startZoom
       Controls.drag(lifetime, handle, function(event)
         if mode ~= "Window" or Overlay.busy() or not logicalWidth then return false end
         startCursor, startCenter, startZoom = event.Position, panelCenter(), zoom
-        originalSize, originalPosition = manualSize, panel.Position
-        startScale = targetScale
         startWidth, startHeight = logicalWidth * targetScale, logicalHeight * targetScale
         motion:to(panel, { Position = panel.Position }, 0)
       end, function(event)
-        if config.ResizeMode ~= "Scale" then
-          if maximize.Visible and Geometry.atEdge(gui.AbsoluteSize, event.Position, startCursor, axisX, axisY) then
-            window:SetFullscreen(true)
-            restore.size, restore.zoom, restore.position = originalSize, startZoom, originalPosition
-            return
-          end
-          local nextSize, center = Geometry.resize(
-            gui.AbsoluteSize,
-            startCenter,
-            startWidth,
-            startHeight,
-            event.Position.X - startCursor.X,
-            event.Position.Y - startCursor.Y,
-            axisX,
-            axisY,
-            startScale
-          )
-          manualSize, zoom = nextSize, 1
-          fit()
-          setPanelCenter(center)
-          return
-        end
-        local dx = (event.Position.X - startCursor.X) * axisX
-        local dy = (event.Position.Y - startCursor.Y) * axisY
-        local w = axisX ~= 0 and startWidth or 0
-        local h = axisY ~= 0 and startHeight or 0
-        local factor = 1 + (dx * w + dy * h) / math.max(1, w * w + h * h)
+        local dx = (event.Position.X - startCursor.X) / startWidth
+        local dy = (event.Position.Y - startCursor.Y) / startHeight
+        -- Follow the dominant axis exactly, preserving every component's ratio.
+        local factor = 1 + (dx * dy < 0 and dx + dy or (math.abs(dx) >= math.abs(dy) and dx or dy))
         local nextZoom = math.clamp(startZoom * factor, minZoom, maxZoom)
         if nextZoom == zoom then return end
         zoom = nextZoom
         targetScale = baseFit * mobileFactor * zoom
         scale.Scale = targetScale
         local ratio = zoom / startZoom
-        setPanelCenter(Vector2.new(startCenter.X + axisX * startWidth * (ratio - 1) / 2, startCenter.Y + axisY * startHeight * (ratio - 1) / 2))
+        setPanelCenter(Vector2.new(startCenter.X + startWidth * (ratio - 1) / 2, startCenter.Y + startHeight * (ratio - 1) / 2))
         clampPanelPosition()
       end, function() clampPanelPosition(true) end)
     end
@@ -1211,7 +1183,6 @@ function WindowModule.create(lib, config)
         clampPanelPosition()
       end, function() clampPanelPosition(true) end)
     end
-    local edgeResizeWidth = mobileFactor > 1 and Spec.MOBILE_EDGE_RESIZE or Spec.EDGE_RESIZE
     if config.Resizable ~= false then
       local grip = Instance.new("Frame")
       grip.Name = "ResizeGrip"
@@ -1224,31 +1195,10 @@ function WindowModule.create(lib, config)
       grip.Size = UDim2.fromOffset(gripSize, gripSize)
       grip.ZIndex = Spec.LAYER.ResizeGrip + 1
       grip.Parent = panel
-      Assets.createIcon(grip, "exodus.resize", { ImageTransparency = 0.6 })
-      edgeResize(grip, 1, 1)
+      Assets.createIcon(grip, "exodus.resize", { ImageTransparency = 0.32 })
+      footer.Size = UDim2.new(1, -gripSize - Spec.RESIZE_GRIP_OFFSET, 0, Spec.FOOTER_H)
+      resizeCorner(grip)
       window._resizeGrip = grip
-      local function resizeHandle(name, anchor, position, size, axisX, axisY)
-        local handle = Instance.new("Frame")
-        handle.Name = name
-        handle.Active = true
-        handle.BackgroundTransparency = 1
-        handle.BorderSizePixel = 0
-        handle.AnchorPoint = anchor
-        handle.Position = position
-        handle.Size = size
-        handle.ZIndex = Spec.LAYER.ResizeGrip
-        handle.Parent = panel
-        edgeResize(handle, axisX, axisY)
-        return handle
-      end
-      local er, ec = edgeResizeWidth, mobileFactor > 1 and Spec.MOBILE_EDGE_CORNER or Spec.EDGE_CORNER
-      resizeHandle("ResizeLeft", Vector2.new(0, 0), UDim2.new(0, 0, 0, ec), UDim2.new(0, er, 1, -2 * ec), -1, 0)
-      resizeHandle("ResizeRight", Vector2.new(1, 0), UDim2.new(1, 0, 0, ec), UDim2.new(0, er, 1, -2 * ec), 1, 0)
-      resizeHandle("ResizeTop", Vector2.new(0, 0), UDim2.new(0, ec, 0, 0), UDim2.new(1, -2 * ec, 0, er), 0, -1)
-      resizeHandle("ResizeBottom", Vector2.new(0, 1), UDim2.new(0, ec, 1, 0), UDim2.new(1, -2 * ec, 0, er), 0, 1)
-      resizeHandle("ResizeTL", Vector2.new(0, 0), UDim2.new(0, 0, 0, 0), UDim2.fromOffset(ec, ec), -1, -1)
-      resizeHandle("ResizeTR", Vector2.new(1, 0), UDim2.new(1, 0, 0, 0), UDim2.fromOffset(ec, ec), 1, -1)
-      resizeHandle("ResizeBL", Vector2.new(0, 1), UDim2.new(0, 0, 1, 0), UDim2.fromOffset(ec, ec), -1, 1)
     end
     local function moveBand(name, anchor, position, size)
       local handle = Instance.new("Frame")
@@ -1264,10 +1214,10 @@ function WindowModule.create(lib, config)
       edgeMove(handle)
       return handle
     end
-    if config.ResizeMode == "Scale" or config.MoveBands == true then
-      moveBand("MoveLeft", Vector2.new(0, 0), UDim2.new(0, edgeResizeWidth, 0, 0), UDim2.new(0, Spec.EDGE_MOVE, 1, 0))
-      moveBand("MoveRight", Vector2.new(1, 0), UDim2.new(1, -edgeResizeWidth, 0, 0), UDim2.new(0, Spec.EDGE_MOVE, 1, 0))
-      moveBand("MoveBottom", Vector2.new(0, 1), UDim2.new(0, 0, 1, -edgeResizeWidth), UDim2.new(1, 0, 0, Spec.EDGE_MOVE))
+    if config.MoveBands == true then
+      moveBand("MoveLeft", Vector2.new(0, 0), UDim2.new(0, 0, 0, 0), UDim2.new(0, Spec.EDGE_MOVE, 1, 0))
+      moveBand("MoveRight", Vector2.new(1, 0), UDim2.new(1, 0, 0, 0), UDim2.new(0, Spec.EDGE_MOVE, 1, 0))
+      moveBand("MoveBottom", Vector2.new(0, 1), UDim2.new(0, 0, 1, 0), UDim2.new(1, 0, 0, Spec.EDGE_MOVE))
     end
     window:BindAction("Exodus.Minimize", minimizeKey, function() window:Toggle() end)
   end

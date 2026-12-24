@@ -73,9 +73,7 @@ Spec.LAYER = {
 Spec.WINDOW_MIN_W = 320
 Spec.WINDOW_MIN_H = 280
 Spec.RESIZE_GRIP = 16
-Spec.EDGE_RESIZE = 8
 Spec.EDGE_MOVE = 12
-Spec.EDGE_CORNER = 12
 Spec.RESIZE_GRIP_OFFSET = 2
 Spec.DRAG_MIN_VISIBLE_X = 120
 Spec.DRAG_MIN_VISIBLE_Y = 60
@@ -88,9 +86,8 @@ Spec.DRAG_START_SQ = 36
 Spec.WINDOW_EDGE_MARGIN = 24
 
 -- mobile layout
-Spec.MOBILE_CONTENT_SCALE = 1.2
-Spec.MOBILE_EDGE_RESIZE = 12
-Spec.MOBILE_EDGE_CORNER = 20
+Spec.MOBILE_CONTENT_SCALE = 1.10
+Spec.MOBILE_VIEWPORT_FRACTION = 0.78
 Spec.MOBILE_RESIZE_GRIP = 24
 Spec.PAGE_SLIDE = 3
 
@@ -385,7 +382,7 @@ local desktop = setmetatable({
   WINDOW_EDGE_MARGIN = 48,
 }, { __index = Spec })
 function Spec.windowMetrics(input)
-  if not input.TouchEnabled and (input.KeyboardEnabled or input.MouseEnabled) then return desktop end
+  if input.TouchEnabled or input.KeyboardEnabled or input.MouseEnabled then return desktop end
   return Spec
 end
 

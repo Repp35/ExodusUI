@@ -360,6 +360,9 @@ services.HttpService = {
   end,
   JSONDecode = function() return services.snapshot end,
 }
+local testTime = 0
+local clock = os.clock
+local os = setmetatable({ clock = function() return clock() + testTime end }, { __index = os })
 local loadLibrary = BUNDLE_FACTORY
 
 -- example harness
@@ -752,8 +755,8 @@ edit(control("Delay", "Number"), "2.5")
 assert(opts.PlayerName.Value == "Alex" and opts.Delay.Value == 2.5)
 local drag = { UserInputType = Enum.UserInputType.Touch, Position = { X = 290, Y = 0 } }
 beginPointer(control("WalkSpeed", "SliderHit"), drag)
-assert(opts.WalkSpeed.Value == 50)
 input.InputEnded:Fire(drag)
+assert(opts.WalkSpeed.Value == 50)
 local rail = control("WalkSpeed", "Rail")
 local trackStroke = rail:FindFirstChildOfClass("UIStroke")
 assert(rail.Size.X.Scale == 1 and trackStroke and trackStroke.Transparency < 1)
@@ -1474,7 +1477,7 @@ end
 r4win:Destroy()
 r4:Destroy()
 local r5 = loadLibrary()
-local r5win = r5:CreateWindow({ Title = "R5", ResizeMode = "Scale", AllowOffscreen = "partial", Animations = true, Visible = true })
+local r5win = r5:CreateWindow({ Title = "R5", MoveBands = true, AllowOffscreen = "partial", Animations = true, Visible = true })
 local r5panel = r5win.Instance
 local r5titleBar = r5panel:FindFirstChild("TitleBar")
 local r5actions = r5titleBar:FindFirstChild("HeaderActions")
@@ -1510,14 +1513,13 @@ assert(r5scale.Scale < originalScale and r5panel.Size == originalSize, "drag uni
 gripMove(Vector2.new(570, 450))
 assert(math.abs(r5scale.Scale - originalScale) < 1e-6, "returning to the same point restores the original scale")
 gripRelease()
-for _, name in ipairs({ "ResizeLeft", "ResizeRight", "ResizeTop", "ResizeBottom", "ResizeTL", "ResizeTR", "ResizeBL", "MoveLeft", "MoveRight", "MoveBottom" }) do
-  assert(r5panel:FindFirstChild(name))
+for _, name in ipairs({ "ResizeLeft", "ResizeRight", "ResizeTop", "ResizeBottom", "ResizeTL", "ResizeTR", "ResizeBL" }) do
+  assert(not r5panel:FindFirstChild(name))
 end
-local rightEdge = r5panel:FindFirstChild("ResizeRight")
 local before = r5scale.Scale
-beginPointer(rightEdge, { UserInputType = Enum.UserInputType.MouseButton1, Position = Vector2.new(448, 230) })
+gripPress(Vector2.new(448, 230))
 gripMove(Vector2.new(448 - before * 580 * 0.01, 230))
-assert(math.abs(r5scale.Scale - before * 0.99) < 1e-6, "1% edge movement changes the displayed scale by 1%")
+assert(math.abs(r5scale.Scale - before * 0.99) < 1e-6, "1% horizontal corner movement changes scale by 1%")
 gripRelease()
 r5panel.Position = UDim2.fromScale(0.5, 0.5)
 local moveBeforePos = r5panel.Position
@@ -1887,7 +1889,7 @@ local function r5Tests()
   assert(touchScale.Scale < atRest, "direct touch scales")
   local heldScale = touchScale.Scale
   local second = { UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(100, 100) }
-  beginPointer(touchPanel:FindFirstChild("ResizeTL"), second)
+  beginPointer(touchGrip, second)
   second.Position = Vector2.new(300, 300)
   input.InputChanged:Fire(second)
   input.InputEnded:Fire(second)

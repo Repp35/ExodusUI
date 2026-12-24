@@ -3,6 +3,7 @@
 -- [[ layout ]]
 
 local Spec = require(script.Parent.spec)
+local Pointer = require(script.Parent.Parent.core.pointer)
 local Layout = {}
 Layout.MinColumn = 170
 
@@ -20,6 +21,31 @@ function Layout.scale(object)
   return scale
 end
 function Layout.width(object) return object.AbsoluteSize.X / Layout.scale(object) end
+
+-- Measure in screen pixels, then convert once to canvas offsets.
+function Layout.scrollList(life, frame, list, padding, horizontal)
+  frame.AutomaticCanvasSize = Enum.AutomaticSize.None
+  frame.ElasticBehavior = Enum.ElasticBehavior.Never
+  local function refresh()
+    local content = list.AbsoluteContentSize
+    if not content then return end
+    local scale = Layout.scale(frame)
+    local view = horizontal and frame.AbsoluteSize.X or frame.AbsoluteSize.Y
+    local extent = (horizontal and content.X or content.Y) + padding * scale
+    local overflow = view > 0 and extent > view + 1
+    local length = overflow and math.ceil(extent / scale) or 0
+    frame.CanvasSize = UDim2.fromOffset(horizontal and length or 0, horizontal and 0 or length)
+    Pointer.setScrolling(frame, overflow)
+    if not overflow then
+      frame.CanvasPosition = Vector2.new(0, 0)
+    elseif horizontal then
+      frame.CanvasPosition = Vector2.new(math.max(0, extent - view), 0)
+    end
+  end
+  life:connect(list:GetPropertyChangedSignal("AbsoluteContentSize"), refresh)
+  life:connect(frame:GetPropertyChangedSignal("AbsoluteSize"), refresh)
+  refresh()
+end
 
 -- layout / stack
 function Layout.stack(root, gap, horizontal, vertical)

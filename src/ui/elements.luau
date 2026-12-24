@@ -554,6 +554,8 @@ function Elements.addDropdown(ctx, parent, id, config)
   padding.PaddingLeft = UDim.new(0, Spec.DROPDOWN_LIST_PAD)
   padding.PaddingRight = UDim.new(0, Spec.DROPDOWN_LIST_PAD)
   padding.Parent = list
+  list.ScrollingDirection = Enum.ScrollingDirection.Y
+  Layout.scrollList(ctx.lifetime, list, listLayout, 2 * Spec.DROPDOWN_LIST_PAD)
   local handle
   local currentValues = {}
   for _, value in ipairs(values) do
