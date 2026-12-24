@@ -89,7 +89,8 @@ def capture(work):
     destination = ROOT / "screen"
     destination.mkdir(exist_ok=True)
     for name in THEMES:
-        shutil.copyfile(work / name / "render.png", destination / f"{name}.png")
+        subprocess.run(["bash", ROOT / "tools/trim-shadow.sh", work / name / "render.png",
+                        destination / f"{name}.png"], check=True)
 
 
 if __name__ == "__main__":
