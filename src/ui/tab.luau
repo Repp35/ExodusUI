@@ -315,8 +315,6 @@ local function makeAdder(ctx, parent)
             local cardEdge = card:FindFirstChildOfClass("UIStroke")
             if cardEdge then cardEdge.Transparency = 1 end
           end
-          -- Only the outer branch casts a shadow. A transparent card
-          -- still casts its own shadow over the parent background.
           local shadow = card:FindFirstChild("ExodusShadow")
           if shadow then shadow:Destroy() end
           if not ctx.nested then Depth.shadow(wrapper, 9, 3, 0.84) end

@@ -94,13 +94,16 @@ local function makeCard(ctx, parent, config)
   end
   return card, title, description, ctx
 end
-
 local function bindAccent(handle, repaint)
   function handle:SetAccent(color)
     if self._destroyed or (color ~= nil and typeof(color) ~= "Color3") then return false end
     self._accent = color
     self._accentInk = color and Theme.ink(color)
-    if repaint then repaint() else self._apply(self.Value) end
+    if repaint then
+      repaint()
+    else
+      self._apply(self.Value)
+    end
     return true
   end
 end
@@ -260,8 +263,7 @@ local function registerOrWarn(ctx, id, handle, card)
     if card then pcall(function() card:Destroy() end) end
     return nil
   end
-  if handle.Kind == "Toggle" or handle.Kind == "Dropdown" or handle.Kind == "Segmented"
-    or handle.Kind == "RateSelector" or handle.Kind == "Rate" then
+  if handle.Kind == "Toggle" or handle.Kind == "Dropdown" or handle.Kind == "Segmented" or handle.Kind == "RateSelector" or handle.Kind == "Rate" then
     bindAccent(handle)
   end
   local ok, accepted, normalized = pcall(handle._apply, handle.Value)

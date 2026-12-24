@@ -93,19 +93,7 @@ function Palettes.install(register)
   dark.Checkmark = gray(255)
   dark.ToggleToggled = rgb(45, 104, 214)
   register("Escuro", neutral(dark, rgb(41, 71, 117), rgb(161, 46, 66)))
-  local light = palette(
-    gray(240),
-    gray(252),
-    gray(255),
-    gray(230),
-    gray(193),
-    gray(20),
-    gray(70),
-    gray(0),
-    gray(0),
-    gray(26),
-    gray(168)
-  )
+  local light = palette(gray(240), gray(252), gray(255), gray(230), gray(193), gray(20), gray(70), gray(0), gray(0), gray(26), gray(168))
   light.SliderThumb = light.Accent
   light.Success = rgb(15, 112, 78)
   light.Warning = rgb(146, 83, 8)

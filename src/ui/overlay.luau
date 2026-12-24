@@ -476,7 +476,10 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     button.BorderSizePixel = 0
     button.LayoutOrder = count
     button.Text = hasText and buttonConfig.Title or (hasIcon and "" or "OK")
-    button.TextColor3 = buttonConfig.TextColor or config.TextColor or (style == "primary" and theme.AccentInk) or ((style == "danger" or style == "primary") and Color3.new(1, 1, 1) or theme.Text)
+    button.TextColor3 = buttonConfig.TextColor
+      or config.TextColor
+      or (style == "primary" and theme.AccentInk)
+      or ((style == "danger" or style == "primary") and Color3.new(1, 1, 1) or theme.Text)
     button.TextTruncate = Enum.TextTruncate.AtEnd
     button.Font = Enum.Font.GothamMedium
     button.TextSize = Spec.TEXT.control

@@ -224,13 +224,11 @@ function Theme.ink(color)
   local luminance = 0.2126 * linear(color.R) + 0.7152 * linear(color.G) + 0.0722 * linear(color.B)
   return luminance > 0.179 and rgb(0, 0, 0) or rgb(255, 255, 255)
 end
-
 function Theme.setAccent(color)
   if color ~= nil and typeof(color) ~= "Color3" then return nil end
   accents[Theme.currentName] = color
   return Theme.setTheme(Theme.current.Name)
 end
-
 function Theme.setTheme(name)
   local requested = name
   if not Theme.themes[name] then name = aliases[name] or name end
@@ -245,14 +243,30 @@ function Theme.setTheme(name)
   local accent = accents[name]
   if accent then
     for _, key in ipairs({
-      "Accent", "HeaderButtonActive", "ToggleToggled", "SliderFill", "SliderThumb", "Scrollbar",
-      "FocusRing", "SectionAccent", "ActiveIndicator", "ProgressFill", "InputIndicator",
-      "CheckboxOn", "MiniAccentLine", "DialogScrollbar", "ReloadButton", "DialogButtonPrimary",
-      "DropdownSelected", "SelectionThumb",
+      "Accent",
+      "HeaderButtonActive",
+      "ToggleToggled",
+      "SliderFill",
+      "SliderThumb",
+      "Scrollbar",
+      "FocusRing",
+      "SectionAccent",
+      "ActiveIndicator",
+      "ProgressFill",
+      "InputIndicator",
+      "CheckboxOn",
+      "MiniAccentLine",
+      "DialogScrollbar",
+      "ReloadButton",
+      "DialogButtonPrimary",
+      "DropdownSelected",
+      "SelectionThumb",
     }) do
       resolved[key] = accent
     end
-    for key in pairs(resolved.SelectorColors) do resolved.SelectorColors[key] = accent end
+    for key in pairs(resolved.SelectorColors) do
+      resolved.SelectorColors[key] = accent
+    end
     resolved.AccentInk = Theme.ink(accent)
     resolved.Checkmark = resolved.AccentInk
   end
