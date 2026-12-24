@@ -145,7 +145,6 @@ function Motion.new(lifetime, enabled)
 
   -- fade layers
   local fades = {}
-  -- Persistent opacity composes with the transient show/hide layer.
   local opacityLayers = {}
   function motion:opacity(root, alpha)
     local layer = opacityLayers[root]
@@ -225,7 +224,9 @@ function Motion.new(lifetime, enabled)
     for object in pairs(active) do
       cancel(object)
     end
-    for _, layer in pairs(opacityLayers) do layer:release() end
+    for _, layer in pairs(opacityLayers) do
+      layer:release()
+    end
     for root, layer in pairs(fades) do
       release(root, layer)
     end

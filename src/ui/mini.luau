@@ -166,7 +166,7 @@ function Mini.create(ctx, id, config)
     root.BackgroundColor3 = panel and Color3.new(1, 1, 1) or theme.MiniPanel
     root.BackgroundTransparency = panel and 0 or 1
     if panel then root:SetAttribute("ExodusOutlineSource", theme.MiniPanel) end
-    for _, surface in ipairs({root, button}) do
+    for _, surface in ipairs({ root, button }) do
       surface:SetAttribute("NoOutline", alpha < 1)
       local edge = surface:FindFirstChildOfClass("UIStroke")
       if edge then
