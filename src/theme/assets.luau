@@ -306,6 +306,10 @@ function Assets.resolveImage(icon)
   if item then return Icons.resolveCatalog(item.File) end
   return nil
 end
+local function preload(source)
+  if source then pcall(function() game:GetService("ContentProvider"):PreloadAsync({ source }) end) end
+end
+
 function Assets.artwork(panel, motion)
   local art = Instance.new("ImageLabel")
   art.Name = "ThemeArtwork"
@@ -335,6 +339,7 @@ function Assets.artwork(panel, motion)
     end
     task.delay(0, function()
       local image = Icons.themeImage("natsuki-kawaii")
+      if animate then preload(image) end
       if ticket ~= revision or not art.Parent or not image then return end
       art.Image = image
       art.Visible = true
@@ -344,19 +349,63 @@ function Assets.artwork(panel, motion)
 end
 
 -- assets / apply recolor
-function Assets.applyRecolor(imageLabel, icon)
+local swaps = setmetatable({}, { __mode = "k" })
+local requests = setmetatable({}, { __mode = "k" })
+local function swapLogo(label, source, motion)
+  if label.Image == source then return end
+  if not motion then
+    label.Image = source
+    return
+  end
+  local previous = Instance.new("ImageLabel")
+  previous.Name = "PreviousLogo"
+  previous.BackgroundTransparency = 1
+  previous.Size = UDim2.fromScale(1, 1)
+  previous.ScaleType = label.ScaleType
+  previous.Image = label.Image
+  previous.ImageTransparency = label.ImageTransparency
+  previous.ZIndex = label.ZIndex + 1
+  previous.Parent = label
+  local target = label.ImageTransparency
+  swaps[label] = function()
+    motion:to(label, { ImageTransparency = target }, 0)
+    motion:to(previous, { ImageTransparency = 1 }, 0)
+    previous:Destroy()
+    swaps[label] = nil
+  end
+  label.ImageTransparency = 1
+  label.Image = source
+  motion:to(label, { ImageTransparency = target }, 0.42)
+  motion:to(previous, { ImageTransparency = 1 }, 0.42, function()
+    previous:Destroy()
+    swaps[label] = nil
+  end)
+end
+
+function Assets.applyRecolor(imageLabel, icon, motion)
   if not imageLabel or type(icon) ~= "string" then return end
   if icon == "exodus.logo" and registry[icon] and registry[icon].Builtin then
+    if swaps[imageLabel] then swaps[imageLabel]() end
+    local ticket = {}
+    requests[imageLabel] = ticket
     local name = Theme.current.Palette
     local file = name == "Kawaii" and "ghost-kawaii" or ((name == "Claro" or name == "Escuro") and "ghost-neutral")
     task.delay(0, function()
       local source = (file and Icons.themeImage(file)) or Icons.resolveLogo()
-      if source and Theme.current.Palette == name and imageLabel.Parent then imageLabel.Image = source end
+      if motion and source ~= imageLabel.Image then preload(source) end
+      if source and requests[imageLabel] == ticket and Theme.current.Palette == name and imageLabel.Parent and registry[icon] and registry[icon].Builtin then
+        swapLogo(imageLabel, source, motion)
+      end
     end)
   end
   local entry = registry[icon] or CATALOG_BY_ID[icon]
   if entry and entry.Recolorable then
-    imageLabel.ImageColor3 = entry.Builtin and Theme.current.Icon or Theme.current.AccentLight
+    local tint = entry.Builtin and Theme.current.Icon or Theme.current.AccentLight
+    if motion then
+      motion:to(imageLabel, { ImageColor3 = tint }, 0.42)
+    else
+      imageLabel.ImageColor3 = tint
+    end
   else
     imageLabel.ImageColor3 = Color3.new(1, 1, 1)
   end
@@ -386,6 +435,16 @@ function Assets.createIcon(parent, icon, properties)
   label.Parent = parent
   Assets.applyRecolor(label, icon)
   return label
+end
+
+-- UIPadding moves the child origin too. Keep the icon entirely in the reserved gutter.
+function Assets.captionIcon(holder, padding, inset, size, gap)
+  local gutter = inset + size + gap
+  padding.PaddingLeft = UDim.new(0, gutter)
+  padding.PaddingRight = UDim.new(0, inset)
+  holder.AnchorPoint = Vector2.new(0, 0.5)
+  holder.Position = UDim2.new(0, inset - gutter, 0.5, 0)
+  holder.Size = UDim2.fromOffset(size, size)
 end
 
 -- assets / preload

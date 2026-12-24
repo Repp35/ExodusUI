@@ -211,7 +211,7 @@ function Motion.new(lifetime, enabled)
 end
 
 -- motion / frames
-function Motion.frames(lifetime, duration, draw, finish)
+function Motion.frames(lifetime, duration, draw, finish, ease)
   local ok, run = pcall(function() return game:GetService("RunService") end)
   if not ok or not run then return end
   local elapsed, first, connection = 0, true, nil
@@ -227,7 +227,8 @@ function Motion.frames(lifetime, duration, draw, finish)
       return
     end
     elapsed = math.min(duration, elapsed + math.clamp(dt, 0, 1 / 15))
-    draw(0.5 - 0.5 * math.cos(math.pi * elapsed / duration))
+    local t = elapsed / duration
+    draw(ease and ease(t) or 0.5 - 0.5 * math.cos(math.pi * t))
     if elapsed >= duration then
       stop()
       finish()

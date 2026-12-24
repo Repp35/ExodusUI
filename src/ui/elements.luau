@@ -58,6 +58,7 @@ local function makeCard(ctx, parent, config)
   title.Font = Enum.Font.GothamMedium
   title.TextSize = Spec.TEXT.control
   title.TextXAlignment = Enum.TextXAlignment.Left
+  title.TextTruncate = Enum.TextTruncate.AtEnd
   title.Parent = card
   local description
   if config.Description then
@@ -527,7 +528,7 @@ function Elements.addDropdown(ctx, parent, id, config)
   buttonLabel.TextColor3 = Spec.textColor(buttonLabel, theme.DropdownOptionText)
   buttonLabel.Font = Enum.Font.Gotham
   buttonLabel.TextSize = Spec.TEXT.body
-  buttonLabel.TextXAlignment = Enum.TextXAlignment.Left
+  buttonLabel.TextXAlignment = Enum.TextXAlignment.Center
   buttonLabel.Position = UDim2.fromOffset(Spec.DROPDOWN_PAD, 0)
   buttonLabel.Size = UDim2.new(1, -(Spec.DROPDOWN_PAD + Spec.CHEVRON_SIZE + Spec.DROPDOWN_CHEVRON_RIGHT + Spec.CARD_GAP), 1, 0)
   buttonLabel.Parent = button
@@ -650,7 +651,7 @@ function Elements.addDropdown(ctx, parent, id, config)
       optionButton.TextColor3 = Spec.textColor(optionButton, theme.DropdownOptionText)
       optionButton.Font = Enum.Font.Gotham
       optionButton.TextSize = Spec.TEXT.body
-      optionButton.TextXAlignment = Enum.TextXAlignment.Left
+      optionButton.TextXAlignment = Enum.TextXAlignment.Center
       optionButton.TextTruncate = Enum.TextTruncate.AtEnd
       local inset = Instance.new("UIPadding")
       inset.PaddingLeft = UDim.new(0, Spec.DROPDOWN_PAD)

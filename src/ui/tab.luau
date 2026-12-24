@@ -490,7 +490,7 @@ function Tab.createGroup(ctx, parent, config, options)
   group.Size = UDim2.new(1, 0, 0, 0)
   group.Parent = parent
   ctx = Scope.attach(ctx, group)
-  Layout.stack(group, 0, Spec.GAP, Spec.GAP)
+  Layout.stack(group, 0, Spec.GAP, config.Collapsible and config.Title and 0 or Spec.GAP)
   corner(group, theme.RadiusTable.Card or 10)
   stroke(group)
   ctx.paints[1] = function()
@@ -507,7 +507,7 @@ function Tab.createGroup(ctx, parent, config, options)
       local header = Instance.new("Frame")
       header.Name = "Header"
       header.BackgroundTransparency = 1
-      header.Size = UDim2.new(1, 0, 0, Spec.EXPAND_HITBOX)
+      header.Size = UDim2.new(1, 0, 0, Spec.CARD_H)
       header.Parent = group
       titleParent = header
       titleSize = UDim2.new(1, -(Spec.EXPAND_HITBOX + Spec.CHEVRON_GAP), 0, Spec.CARD_TITLE_H)

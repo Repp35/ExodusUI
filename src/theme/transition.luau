@@ -7,67 +7,92 @@ local Assets = require(script.Parent.assets)
 local Motion = require(script.Parent.Parent.core.motion)
 local Transition = {}
 
--- remember
-local function remember(buffer, object, key)
-  local color = object[key]
-  if typeof(color) ~= "Color3" then return end
-  local i = #buffer
-  buffer[i + 1], buffer[i + 2], buffer[i + 3] = object, key, color
+-- Only copy visible UI. Never run scripts or duplicate the native blur in a preview.
+local function snapshot(panel, objects)
+  local excluded = {}
+  for _, node in ipairs(objects) do
+    if node.Archivable and (node:IsA("LuaSourceContainer") or node.ClassName == "UIBlur"
+      or (node:IsA("GuiObject") and not node.Visible)) then
+      node.Archivable = false
+      table.insert(excluded, node)
+    end
+  end
+  local ok, copy = pcall(function() return panel:Clone() end)
+  for _, node in ipairs(excluded) do node.Archivable = true end
+  if not ok or not copy then return nil end
+  for _, child in ipairs(copy:GetChildren()) do
+    if child:IsA("UIScale") or child.Name == "ExodusShadow" then child:Destroy() end
+  end
+  copy.AnchorPoint = Vector2.new(0, 0)
+  copy.Position = UDim2.fromOffset(0, 0)
+  copy.Interactable = false
+  copy.Active = false
+  return copy
 end
 
--- transition / prepare
-function Transition.prepare(objects, animate)
-  local buffer = if animate then {} else nil
+function Transition.prepare(objects, animate, panel, motion)
+  local before = animate and snapshot(panel, objects)
   for _, object in ipairs(objects) do
-    if buffer and object:IsA("GuiObject") then
-      remember(buffer, object, "BackgroundColor3")
-      if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
-        remember(buffer, object, "TextColor3")
-      elseif object:IsA("ImageLabel") or object:IsA("ImageButton") then
-        remember(buffer, object, "ImageColor3")
-      end
-    end
     local asset = object:GetAttribute("ExodusAsset")
-    if asset then Assets.applyRecolor(object, asset) end
+    if asset then Assets.applyRecolor(object, asset, animate and motion) end
   end
-  return buffer
+  return before
 end
-function Transition.play(buffer, motion, panel)
-  if not buffer then return end
-  local p, s = panel.AbsolutePosition, panel.AbsoluteSize
+
+-- Snapshots share the panel's scale. Move the content opposite the expanding
+-- mask so the two layouts stay registered, including near the farthest corner.
+function Transition.play(before, lifetime, panel)
+  if not before then return end
+  local size, origin = panel.AbsoluteSize, panel.AbsolutePosition
+  local scale = panel:FindFirstChildOfClass("UIScale")
+  local factor = math.max(0.001, scale and scale.Scale or 1)
+  local w, h = size.X / factor, size.Y / factor
   local point = Pointer.recentPosition()
-  local x = p.X + (point and math.clamp(point.X - p.X, 0, s.X) or s.X / 2)
-  local y = p.Y + (point and math.clamp(point.Y - p.Y, 0, s.Y) or s.Y / 2)
-  local farX = math.max(x - p.X, p.X + s.X - x)
-  local farY = math.max(y - p.Y, p.Y + s.Y - y)
-  local extent = math.max(1, math.sqrt(farX * farX + farY * farY))
-  local previous, delay = nil, 0
-  local pending = {}
-  for i = 1, #buffer, 3 do
-    local object, key, old = buffer[i], buffer[i + 1], buffer[i + 2]
-    if object.Parent then
-      local goal = object[key]
-      if goal ~= old then
-        if object ~= previous then
-          previous = object
-          local position, size = object.AbsolutePosition, object.AbsoluteSize
-          local dx = position.X + size.X / 2 - x
-          local dy = position.Y + size.Y / 2 - y
-          delay = math.min(1, math.sqrt(dx * dx + dy * dy) / extent) * (Motion.Duration.Theme - 0.21)
-        end
-        object[key] = old
-        local properties = { [key] = goal }
-        pending[properties] = object
-        motion:to(object, properties, 0.21, function() pending[properties] = nil end, Motion.Curve.Smooth, nil, delay)
-      end
-    end
+  local x = point and math.clamp((point.X - origin.X) / factor, 0, w) or w / 2
+  local y = point and math.clamp((point.Y - origin.Y) / factor, 0, h) or h / 2
+  local radius = math.sqrt(math.max(x, w - x)^2 + math.max(y, h - y)^2) + 1
+  local after = snapshot(panel, panel:GetDescendants())
+  if not after then before:Destroy() return end
+
+  local layer = Instance.new("CanvasGroup")
+  layer.Name = "ThemeReveal"
+  layer.Interactable = false
+  layer.BackgroundTransparency = 1
+  layer.Size = UDim2.fromScale(1, 1)
+  layer.ZIndex = 100
+  before.Size = UDim2.fromScale(1, 1)
+  before.Parent = layer
+  local mask = Instance.new("CanvasGroup")
+  mask.Name = "Circle"
+  mask.AnchorPoint = Vector2.new(0.5, 0.5)
+  mask.Position = UDim2.fromOffset(x, y)
+  mask.BackgroundTransparency = 1
+  mask.ZIndex = before.ZIndex + 1
+  mask.Parent = layer
+  local corner = Instance.new("UICorner")
+  corner.CornerRadius = UDim.new(0.5, 0)
+  corner.Parent = mask
+  after.Size = UDim2.fromOffset(w, h)
+  after.Parent = mask
+  local stop
+  local function finish()
+    if stop then stop() stop = nil end
+    if layer then layer:Destroy() layer = nil end
   end
-  return function()
-    for properties, object in pairs(pending) do
-      if object.Parent then motion:to(object, properties, 0) end
-    end
-    table.clear(pending)
+  local function draw(progress)
+    local r = radius * progress
+    mask.Size = UDim2.fromOffset(2 * r, 2 * r)
+    after.Position = UDim2.fromOffset(r - x, r - y)
+    layer.GroupTransparency = progress ^ 5
   end
+  draw(0)
+  layer.Parent = panel
+  local function cubic(t)
+    return t < 0.5 and 4 * t ^ 3 or 1 - 4 * (1 - t) ^ 3
+  end
+  stop = Motion.frames(lifetime, Motion.Duration.Theme, draw, finish, cubic)
+  if not stop then finish() end
+  return finish
 end
 
 return Transition

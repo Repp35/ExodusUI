@@ -103,6 +103,21 @@ local function integration()
   end
   local pick = section:AddDropdown("pick", { Title = "List", Values = { "abc", "def" }, Searchable = true })
   assert(find(pick.Instance, "Search"))
+  assert(find(pick.Instance, "Option").TextXAlignment == Enum.TextXAlignment.Center)
+  assert(find(find(pick.Instance, "Dropdown"), "Label").TextXAlignment == Enum.TextXAlignment.Center)
+  do
+    local shadow = window.Instance:FindFirstChild("ExodusShadow")
+    local previousSize = window.Instance.AbsoluteSize
+    window.Instance.AbsoluteSize = Vector2.new(300, 220)
+    for _, distance in ipairs({ 40, 6, -10, 40 }) do
+      window.Instance.AbsolutePosition = Vector2.new(distance, 40)
+      window.Instance:GetPropertyChangedSignal("AbsolutePosition"):Fire()
+      assert((shadow.Transparency == 1) == (distance <= 8))
+    end
+    window.Instance.AbsoluteSize = previousSize
+    window.Instance.AbsolutePosition = Vector2.new(0, 0)
+    window.Instance:GetPropertyChangedSignal("AbsolutePosition"):Fire()
+  end
   local radio = section:AddRadio("radio", { Title = "Mode", Values = { "A", "B" } })
   assert(radio and radio.Value == "A")
   radio:SetValue("B")
@@ -132,6 +147,10 @@ local function integration()
   assert(not mini:IsLocked())
   mini:SetPosition(UDim2.fromOffset(4000, -500))
   assert(mini.Instance.Position.X.Offset < 580 and mini.Instance.Position.Y.Offset == 0)
+  window.Instance.Position = UDim2.fromOffset(-200, -400)
+  window:Fit()
+  assert(window.Instance.Position.X.Offset == -200, "windows can leave the screen by default")
+  window:SetAllowOffscreen(false)
   window.Instance.Position = UDim2.fromOffset(-200, -400)
   window:Fit()
   assert(math.abs(window.Instance.Position.X.Offset) <= 16)
@@ -323,6 +342,13 @@ local function entranceAndComponents()
     rating:SetVisible(true)
     assert(border.Transparency < 1 and star.Image == image and find(star, "Fill").Image ~= image)
   end
+  local reveal = panel:FindFirstChild("ThemeReveal")
+  local circle = reveal:FindFirstChild("Circle")
+  assert(circle.Size.X.Offset == 0 and circle:FindFirstChildOfClass("UICorner").CornerRadius.Scale == 0.5)
+  for _ = 1, 25 do frames:Fire(1 / 60) end
+  assert(circle.Size.X.Offset > 0 and circle.Size.X.Offset == circle.Size.Y.Offset)
+  for _ = 1, 30 do frames:Fire(1 / 60) end
+  assert(not panel:FindFirstChild("ThemeReveal") and frames:Count() == 0)
   local sub = audio:AddChildren({ Expanded = true })
   local child = sub:AddToggle("Normal")
   local always = audio:AddChildren({ AlwaysVisible = true }):AddToggle("Fixo")

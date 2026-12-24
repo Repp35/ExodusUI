@@ -136,7 +136,7 @@ O painel inicia recolhido por padrão. O launcher e as minis marcadas como visí
 - Durante a montagem, a criação de controles pode ceder um quadro a cada seis chamadas ou após 3 ms de trabalho, entre chamadas.
 - `EnterDelay` define a espera inicial em segundos. Use `DeferMount = true` e `window:Mount()` quando precisar aguardar dados externos.
 - `window:Destroy()` fecha com animação. `UI:Destroy()` aguarda as janelas antes de liberar o estado compartilhado. `UI:Destroy(true)` encerra imediatamente.
-- `AllowOffscreen` aceita `false` (retorna à tela ao soltar), `"partial"` (mantém parte da janela acessível) ou `true`. Use `window:SetAllowOffscreen(valor)` e `window:Fit()` em runtime.
+- `AllowOffscreen` aceita `false` (retorna à tela ao soltar), `"partial"` (mantém parte da janela acessível) ou `true` (padrão da janela). Em Aparência, “Manter janela na tela” ativa o retorno. Ao reabrir uma janela totalmente fora da tela, ela volta ao centro. Use `window:SetAllowOffscreen(valor)` e `window:Fit()` em runtime.
 - `window:OpenSearch()` abre a pesquisa. `Search = false` remove a lupa. `window:Search("volume")` retorna itens com `Title`, `Tab`, `Handle` e `Select()`. A busca usa título, descrição, ID e `Aliases`.
 - `window:BindAction(id, tecla, callback, modo)` vincula uma ação sem criar um cartão. Os modos são `Press`, `Hold` e `Toggle`. Remova com `window:UnbindAction(id)`. Aceita `Enum.KeyCode` e `Enum.UserInputType.MouseButton1`, `MouseButton2` ou `MouseButton3`.
 - `tab:AddSubTab({Title = "Avançado"})` cria uma página vinculada à aba pai na barra lateral.
@@ -379,7 +379,7 @@ A mini começa oculta e o controle é ON/OFF por padrão. Use o toggle de visibi
 - `Invisible = true` oculta a mini, mas mantém a área interativa.
 - `Locked = true` impede o arraste sem desativar os controles.
 
-Por padrão, `Config = true` cria um toggle na seção Minis da primeira aba, inclusive para minis de ação. Passe um container em `Config` para escolher o local, ou `Config = false` para não criar o toggle automaticamente. Os ajustes ficam em `mini.ConfigChildren`; `ConfigSettings = false` desativa os filhos padrão. Use `AlwaysVisible = true` para deixá-los expostos e `BuildSettings = function(children, mini) ... end` para acrescentar opções. `mini:AddSettings(section)` continua disponível para inserir apenas os ajustes.
+Por padrão, `Config = true` cria um toggle na seção Minis da primeira aba, inclusive para minis de ação. Passe um container em `Config` para escolher o local, ou `Config = false` para não criar o toggle automaticamente. Os ajustes são agrupados em Tamanho, Forma e cor, e Posição e visibilidade. Ficam em `mini.ConfigChildren`; `ConfigSettings = false` desativa os filhos padrão. Use `AlwaysVisible = true` para deixá-los expostos e `BuildSettings = function(children, mini) ... end` para acrescentar opções. `mini:AddSettings(section)` continua disponível para inserir apenas os ajustes.
 
 `UI:SetMiniDefaults(config)` define os padrões de criação. `window:SetMiniDefaults(config)` restringe os padrões à janela. `window:SetMinis({Locked = true, Scale = 1.2})` altera as existentes. Use `window.Minis[id]` para acessar uma mini e `mini:IsVisible()` para consultar a visibilidade.
 

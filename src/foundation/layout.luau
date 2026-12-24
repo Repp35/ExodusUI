@@ -160,15 +160,16 @@ function Layout.bind(card)
       right(parts.ValueInput, inset, inputTop + control / 2, separate and room or box)
       height = inputTop + control + gap
     elseif field then
-      local fixed = parts.Number and Spec.NUMBER_BOX_W or (parts.Keybind and Spec.KEYBIND_BUTTON_W)
-      local size = fixed or math.max(minLabel, math.floor(width * (parts.Input and 0.45 or 0.5)))
+      local box = parts.Input or parts.Number
+      local fixed = box and Spec.TEXT_BOX_W or (parts.Keybind and Spec.KEYBIND_BUTTON_W)
+      local size = fixed or math.max(minLabel, math.floor(room * 0.5))
       stacked = needsRow(size)
       if stacked then
         height = top + control + gap
       else
         reserve = size + gap
       end
-      right(field, inset, stacked and top + control / 2 or height / 2, stacked and room or size)
+      right(field, inset, stacked and top + control / 2 or height / 2, stacked and (box and math.min(room, size) or room) or size)
     elseif accessory then
       reserve = accessory.Size.X.Offset + gap
       right(accessory, inset, height / 2)

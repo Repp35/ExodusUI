@@ -493,6 +493,14 @@ local footer = window:AddFooterButton({
     clicks += 1
   end,
 })
+footer:SetIcon("rbxassetid://1")
+do
+  local holder = footer.Instance:FindFirstChild("IconHolder")
+  local pad = footer.Instance:FindFirstChildOfClass("UIPadding")
+  assert(holder.Position.X.Offset + holder.Size.X.Offset == -6 and pad.PaddingLeft.Offset + holder.Position.X.Offset == 8)
+  footer:SetIcon(nil)
+  assert(not footer.Instance:FindFirstChild("IconHolder") and pad.PaddingLeft.Offset == 0 and pad.PaddingRight.Offset == 0)
+end
 footer:SetEnabled(false)
 footer.Instance.Activated:Fire()
 assert(clicks == 0, "disabled footer")
@@ -1054,6 +1062,12 @@ click(find(find(root, "Dialog"), "Button", "OK"))
 click(find(win.Instance, "Button", "Diálogo com controles"))
 local editor = find(root, "Dialog")
 assert(find(editor, "DialogBody"):IsA("ScrollingFrame") and opts.ModalSize.Value == 48)
+do
+  local confirm = find(editor, "Button", "Confirmar")
+  local holder = confirm:FindFirstChild("Icon")
+  local left = confirm:FindFirstChildOfClass("UIPadding").PaddingLeft.Offset
+  assert(left + holder.Position.X.Offset >= 0 and holder.Position.X.Offset + holder.Size.X.Offset <= -6)
+end
 click(findIconButton(editor, "exodus.document"))
 assert(find(editor, "Content").Text == "Valor atual: 48")
 edit(control("ModalTitle", "Input"), "Título atualizado")
@@ -1086,6 +1100,9 @@ opts.Tint:SetTransparency(0)
 opts.Amount:SetValue(16)
 click(find(win.Instance, "Button", "Carregar config"))
 assert(opts.Amount.Value == 4 and opts.Highlights:IsExpanded() and opts.Tint:GetTransparency() == 0.5)
+click(control("Tint", "OpenColor"))
+click(find(find(root, "Dialog"), "Button", "Padrão"))
+assert(opts.Tint.Value:ToHex() == initial:ToHex() and opts.Tint:GetTransparency() == 0)
 click(find(win.Instance, "Button", "Trocar tema"))
 assert(demoUi:GetTheme().Name == "Roxo")
 for _, surface in ipairs({ opts.Highlights.Instance.Parent, opts.InlineColor.Instance, opts.Nested.Instance, opts.Enabled.Instance }) do
@@ -1200,7 +1217,7 @@ do
   footer:Destroy()
 end
 do
-  local dragWindow = demoUi:CreateWindow({ Title = "Retorno", Size = UDim2.fromOffset(400, 300), Visible = true })
+  local dragWindow = demoUi:CreateWindow({ Title = "Retorno", AllowOffscreen = false, Size = UDim2.fromOffset(400, 300), Visible = true })
   local reported
   local mini = dragWindow:AddMini("Return", { Position = UDim2.fromOffset(10, 10), OnDragEnd = function(position) reported = position end })
   mini:Show()
@@ -1376,7 +1393,7 @@ do
   local collapse = find(chevGroup.Instance, "Collapse")
   assert(collapse.Size.X.Offset == 40 and collapse.Size.Y.Offset == 40, "group chevron hitbox is 40x40 like the child's")
   local header = chevGroup.Instance:FindFirstChild("Header")
-  assert(header and header.Size.Y.Offset == 40, "collapsible group header is 40px tall")
+  assert(header and header.Size.Y.Offset == 44, "collapsed group matches a standard card")
   assert(chevGroup:IsCollapsed() and chevron.Rotation == 0, "group starts collapsed")
   chevGroup:SetCollapsed(false)
   assert(not chevGroup:IsCollapsed() and chevron.Rotation == 180, "group chevron rotates on expand")

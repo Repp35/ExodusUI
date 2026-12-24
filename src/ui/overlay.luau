@@ -59,7 +59,8 @@ local function getNotifyRoot(lifetime, channel)
   root.BorderSizePixel = 0
   root.AnchorPoint = Vector2.new(1, 1)
   root.Position = UDim2.new(1, -Spec.NOTIFY_MARGIN, 1, -Spec.NOTIFY_MARGIN)
-  root.Size = UDim2.fromOffset(Spec.NOTIFY_W, 0)
+  local preferred = channel == "corner" and Spec.TOAST_W or Spec.NOTIFY_W
+  root.Size = UDim2.fromOffset(preferred, 0)
   root.AutomaticSize = Enum.AutomaticSize.Y
   root.Parent = gui
   local layout = Instance.new("UIListLayout")
@@ -70,7 +71,7 @@ local function getNotifyRoot(lifetime, channel)
   local function resize()
     local available = gui.AbsoluteSize.X
     if available > 0 then
-      local max = channel == "banner" and Spec.PANEL_W or Spec.NOTIFY_W
+      local max = channel == "banner" and Spec.PANEL_W or preferred
       local margin = channel == "bubble" and 12 or Spec.NOTIFY_MARGIN
       root.Size = UDim2.fromOffset(math.max(1, math.min(max, available - 2 * margin)), 0)
     end
@@ -552,6 +553,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     local hasText = type(buttonConfig.Title) == "string" and buttonConfig.Title ~= ""
     local iconOnly = hasIcon and not hasText
     local buttonWidth = iconOnly and Spec.DIALOG_BUTTON_ICON_W or Spec.DIALOG_BUTTON_W
+    if hasIcon and hasText then buttonWidth += Spec.ICON + Spec.CARD_GAP end
     totalWidth += buttonWidth + (count > 1 and Spec.DIALOG_ACTIONS_GAP or 0)
     local button = Instance.new("TextButton")
     button.Name = "Button"
@@ -580,15 +582,12 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
       if iconOnly then
         holder.AnchorPoint = Vector2.new(0.5, 0.5)
         holder.Position = UDim2.fromScale(0.5, 0.5)
-      else
-        holder.AnchorPoint = Vector2.new(0, 0.5)
-        holder.Position = UDim2.new(0, Spec.DIALOG_BUTTON_ICON_X, 0.5, 0)
       end
       holder.Parent = button
       Assets.createIcon(holder, buttonConfig.Icon)
       if not iconOnly then
         local textPadding = Instance.new("UIPadding")
-        textPadding.PaddingLeft = UDim.new(0, Spec.DIALOG_BUTTON_ICON_X + Spec.ICON_SM + Spec.CARD_GAP)
+        Assets.captionIcon(holder, textPadding, Spec.DIALOG_BUTTON_ICON_X, Spec.ICON, Spec.CARD_GAP)
         textPadding.Parent = button
       end
     end

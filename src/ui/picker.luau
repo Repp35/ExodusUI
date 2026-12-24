@@ -205,6 +205,11 @@ function Picker.open(ctx, handle, title)
           handle:SetValue(draft)
         end,
       },
+      {
+        Title = "Padrão",
+        Validate = function() return handle._enabled end,
+        Callback = function() handle:Reset() end,
+      },
       { Title = "Cancelar" },
     },
   }, ctx.lib._lifetime, ctx.currentFont(), ctx.animations)

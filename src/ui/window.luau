@@ -42,6 +42,8 @@ function WindowModule.create(lib, config)
     return nil
   end
   config = table.clone(config or {})
+  local miniOffscreen = config.AllowOffscreen == true
+  if config.AllowOffscreen == nil then config.AllowOffscreen = true end
   if type(config.Title) ~= "string" or config.Title == "" then config.Title = "Exodus" end
   if config.OnRestart ~= nil and type(config.OnRestart) ~= "function" then
     warn("[ExodusUi] CreateWindow: OnRestart precisa ser uma função.")
@@ -120,6 +122,19 @@ function WindowModule.create(lib, config)
   panel.Parent = gui
   corner(panel, theme.RadiusTable.Panel or Spec.RADIUS.panel)
   Motion.outline(panel, true)
+  local shadow = panel:FindFirstChild("ExodusShadow")
+  if shadow then
+    local resting = shadow.Transparency
+    local function edgeShadow()
+      local p, size, view = panel.AbsolutePosition, panel.AbsoluteSize, gui.AbsoluteSize
+      local distance = math.min(p.X, p.Y, view.X - p.X - size.X, view.Y - p.Y - size.Y)
+      shadow.Transparency = 1 - (1 - resting) * math.clamp((distance - 8) / 24, 0, 1)
+    end
+    lifetime:connect(panel:GetPropertyChangedSignal("AbsolutePosition"), edgeShadow)
+    lifetime:connect(panel:GetPropertyChangedSignal("AbsoluteSize"), edgeShadow)
+    lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"), edgeShadow)
+    edgeShadow()
+  end
   local backdrop = Backdrop.bind(panel, lifetime)
   local updateArtwork = Assets.artwork(panel, motion)
   local reflection = Instance.new("Frame")
@@ -182,7 +197,7 @@ function WindowModule.create(lib, config)
   local function alignHeart()
     if not heart.Visible then return end
     local bounds = titleLabel.TextBounds
-    local used = math.min(bounds and bounds.X or 0, math.max(0, titleLabel.AbsoluteSize.X - 16))
+    local used = math.min(bounds and bounds.X or 0, math.max(0, titleLabel.AbsoluteSize.X))
     heart.Position = UDim2.fromOffset(titleLabel.Position.X.Offset + used + 3, titleLabel.Position.Y.Offset)
   end
   lifetime:connect(titleLabel:GetPropertyChangedSignal("TextBounds"), alignHeart)
@@ -428,8 +443,8 @@ function WindowModule.create(lib, config)
   local function applyTheme(animate, objects)
     cancelBarAction()
     if finishTransition then finishTransition() end
-    local animated = animate and motion.Enabled and panel.Visible and not window._intro
-    local changes = Transition.prepare(objects or gui:GetDescendants(), animated)
+    local animated = animate and motion.Enabled and panel.Visible and not window._intro and not window._minimized and not window._closing
+    local changes = Transition.prepare(objects or gui:GetDescendants(), animated, panel, motion)
     updateArtwork(animated)
     local t = Theme.current
     panel.BackgroundColor3 = t.Panel
@@ -453,6 +468,7 @@ function WindowModule.create(lib, config)
     titleBar.BackgroundColor3 = t.TitleBar
     heart.Visible = t.Palette == "Kawaii"
     if heart.Visible and not heart:FindFirstChild("Icon") then Assets.createIcon(heart, "exodus.catalog.heart", { Size = UDim2.fromOffset(11, 11) }) end
+    if window._headers then window:_headers() end
     alignHeart()
     titleLabel.TextColor3 = Spec.textColor(titleLabel, t.Text)
     if subtitleLabel then
@@ -465,7 +481,7 @@ function WindowModule.create(lib, config)
     for _, paint in pairs(window._paints) do
       pcall(paint)
     end
-    finishTransition = Transition.play(changes, motion, panel)
+    finishTransition = Transition.play(changes, lifetime, panel)
   end
   window._applyTheme = applyTheme
   function window:SetTextColor(color, role) Spec.setTextColor(gui, color, role) end
@@ -626,7 +642,7 @@ function WindowModule.create(lib, config)
     local span = Layout.span(count, metrics.HEADER_ACTION, Spec.HEADER_ACTIONS_GAP, Spec.HEADER_ACTIONS_PAD)
     actionsBar.Size = UDim2.fromOffset(span, metrics.HEADER_ACTION + 2 * Spec.HEADER_ACTIONS_PAD)
     local reserved = span + Spec.HEADER_ACTIONS_RIGHT + titleLabel.Position.X.Offset + Spec.CARD_GAP
-    titleLabel.Size = UDim2.new(1, -reserved, 0, Spec.TITLEBAR_TITLE_H)
+    titleLabel.Size = UDim2.new(1, -reserved - (heart.Visible and 17 or 0), 0, Spec.TITLEBAR_TITLE_H)
     if subtitleLabel then subtitleLabel.Size = UDim2.new(1, -reserved, 0, Spec.TITLEBAR_SUB_H) end
   end
   window._paints[#window._paints + 1] = function()
@@ -674,16 +690,14 @@ function WindowModule.create(lib, config)
     function footerButton:SetIcon(icon)
       local holder = button:FindFirstChild("IconHolder")
       if holder then holder:Destroy() end
-      padding.PaddingLeft = UDim.new(0, icon and Spec.FOOTER_BUTTON_ICON_PAD or 0)
+      padding.PaddingLeft, padding.PaddingRight = UDim.new(0, 0), UDim.new(0, 0)
       if icon then
         local newHolder = Instance.new("Frame")
         newHolder.Name = "IconHolder"
         newHolder.BackgroundTransparency = 1
-        newHolder.AnchorPoint = Vector2.new(0, 0.5)
-        newHolder.Position = UDim2.new(0, Spec.FOOTER_BUTTON_ICON_X, 0.5, 0)
-        newHolder.Size = UDim2.fromOffset(Spec.ICON_SM, Spec.ICON_SM)
+        Assets.captionIcon(newHolder, padding, Spec.FOOTER_BUTTON_ICON_X, Spec.ICON_SM, Spec.CARD_GAP)
         newHolder.Parent = button
-        Assets.createIcon(newHolder, icon)
+        Assets.createIcon(newHolder, icon, { Size = UDim2.fromScale(1, 1) })
       end
     end
     footerButton:SetIcon(buttonConfig.Icon)
@@ -955,6 +969,7 @@ function WindowModule.create(lib, config)
     window:Fit()
   end
   function window:SetAllowOffscreen(value)
+    miniOffscreen = value == true
     config.AllowOffscreen = value
     window:Fit()
   end
@@ -1006,9 +1021,14 @@ function WindowModule.create(lib, config)
   -- show hide and close
   function window:Show()
     cancelBarAction()
+    if window._minimized then
+      local p, s, view = panel.AbsolutePosition, panel.AbsoluteSize, gui.AbsoluteSize
+      if p.X + s.X <= 0 or p.X >= view.X or p.Y + s.Y <= 0 or p.Y >= view.Y then window:Center() end
+    end
     showPanel()
   end
   function window:Hide()
+    if finishTransition then finishTransition() end
     cancelBarAction()
     if window._destroyed or window._closing then return end
     local startup = window._mountPending
@@ -1022,6 +1042,7 @@ function WindowModule.create(lib, config)
     presentFloating(false, nil, startup)
   end
   function window:Close()
+    if finishTransition then finishTransition() end
     cancelBarAction()
     if window._destroyed or window._closing then return end
     window._intro = false
@@ -1501,7 +1522,7 @@ function WindowModule.create(lib, config)
       merged[key] = value
     end
     if merged.Config == nil then merged.Config = true end
-    if merged.AllowOffscreen == nil then merged.AllowOffscreen = config.AllowOffscreen == true end
+    if merged.AllowOffscreen == nil then merged.AllowOffscreen = miniOffscreen end
     miniConfig = merged
     local mini = MiniModule.create(ctx, id, miniConfig)
     window.Minis[id] = mini
@@ -1620,6 +1641,7 @@ function WindowModule.create(lib, config)
     end
     if cfg.Minis then
       local group = tab:AddGroup({ Title = "Minis", Collapsible = true, Collapsed = true })
+      group:AddLabel("Posição e visibilidade")
       for _, option in ipairs({
         { "Locked", "Travar posições", false },
         { "Invisible", "Invisíveis", false },
@@ -1634,6 +1656,7 @@ function WindowModule.create(lib, config)
           end,
         })
       end
+      group:AddLabel("Tamanho")
       group:AddSlider(prefix .. ".Minis.Scale", {
         Title = "Escala",
         Min = 50,
@@ -1648,6 +1671,11 @@ function WindowModule.create(lib, config)
     end
     if cfg.Appearance ~= false then
       local appearance = tab:AddSection(cfg.AppearanceTitle or "Aparência")
+      appearance:AddToggle(prefix .. ".KeepOnScreen", {
+        Title = "Manter janela na tela",
+        Default = config.AllowOffscreen == false,
+        Callback = function(value) window:SetAllowOffscreen(not value) end,
+      })
       appearance:AddDropdown(
         prefix .. ".Theme",
         { Title = "Tema", Values = lib:GetThemes(), Default = theme.Palette, Callback = function(name) lib:SetTheme(name) end }
@@ -1659,6 +1687,10 @@ function WindowModule.create(lib, config)
         Callback = function(color) lib:SetAccent(color) end,
       })
       if accentPicker then
+        function accentPicker:Reset()
+          self:SetTransparency(0)
+          lib:SetAccent(nil)
+        end
         local pickerCtx = Scope.attach(ctx, accentPicker.Instance)
         pickerCtx.paints[1] = function()
           accentPicker.Value = theme.Accent

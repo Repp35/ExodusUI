@@ -481,30 +481,17 @@ function Mini.create(ctx, id, config)
         if option.Value ~= properties.Default then setter(mini, option.Value) end
       end
     end
-    add("AddToggle", "Square", { Title = "Cantos quadrados", Default = square }, mini.SetSquare)
+    local function heading(text)
+      local label = container:AddLabel(text)
+      life:onDestroy(function() label:Destroy() end)
+    end
+    heading("Tamanho")
     add(
       "AddSlider",
       "Scale",
       { Title = "Tamanho", Default = math.round(factor * 100), Min = 50, Max = 200, Suffix = "%" },
       function(self, percent) self:SetScale(percent / 100) end
     )
-    add(
-      "AddSlider",
-      "Transparency",
-      { Title = "Transparência", Default = math.round(transparency * 100), Min = 0, Max = 100, Suffix = "%" },
-      function(self, percent) self:SetTransparency(percent / 100) end
-    )
-    add("AddColorpicker", "Color", { Title = "Cor", Default = color or theme.HeaderButton }, mini.SetColor)
-    add("AddToggle", "Locked", { Title = "Travar posição", Default = locked }, mini.SetLocked)
-    add("AddToggle", "Invisible", { Title = "Invisível (segue clicável)", Default = invisible }, mini.SetInvisible)
-    local shapeRadiusPx = square and Spec.RADIUS.miniSquare or (panel and theme.RadiusTable.MiniPanel or math.floor(math.min(width, height) / 2))
-    add("AddSlider", "CornerRadius", {
-      Title = "Raio do canto",
-      Default = cornerRadius ~= nil and math.round(cornerRadius) or shapeRadiusPx,
-      Min = 0,
-      Max = Spec.MINI_CORNER_MAX,
-      Suffix = "px",
-    }, function(self, radius) self:SetCornerRadius(radius) end)
     add(
       "AddSlider",
       "Width",
@@ -516,6 +503,26 @@ function Mini.create(ctx, id, config)
       "Height",
       { Title = "Altura", Default = math.round(height), Min = Spec.MINI_MIN, Max = Spec.MINI_MAX_H, Suffix = "px" },
       function(self, newHeight) self:SetDimensions(width, newHeight) end
+    )
+    heading("Forma e cor")
+    add("AddToggle", "Square", { Title = "Cantos quadrados", Default = square }, mini.SetSquare)
+    local shapeRadiusPx = square and Spec.RADIUS.miniSquare or (panel and theme.RadiusTable.MiniPanel or math.floor(math.min(width, height) / 2))
+    add("AddSlider", "CornerRadius", {
+      Title = "Raio do canto",
+      Default = cornerRadius ~= nil and math.round(cornerRadius) or shapeRadiusPx,
+      Min = 0,
+      Max = Spec.MINI_CORNER_MAX,
+      Suffix = "px",
+    }, function(self, radius) self:SetCornerRadius(radius) end)
+    add("AddColorpicker", "Color", { Title = "Cor", Default = color or theme.HeaderButton }, mini.SetColor)
+    heading("Posição e visibilidade")
+    add("AddToggle", "Locked", { Title = "Travar posição", Default = locked }, mini.SetLocked)
+    add("AddToggle", "Invisible", { Title = "Invisível (segue clicável)", Default = invisible }, mini.SetInvisible)
+    add(
+      "AddSlider",
+      "Transparency",
+      { Title = "Transparência", Default = math.round(transparency * 100), Min = 0, Max = 100, Suffix = "%" },
+      function(self, percent) self:SetTransparency(percent / 100) end
     )
     return settings
   end
