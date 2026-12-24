@@ -11,7 +11,8 @@ ExodusUi.Options                  -- { [Id] = elementHandle }
 ExodusUi:CreateWindow(config)     -- -> Window
 ExodusUi:CreateTheme(name, tokens) -- registra tema, não aplica
 ExodusUi:SetAccent(color)         -- Color3 ou nil para restaurar a cor principal do tema atual
-ExodusUi:SetTheme(name)           -- aplica a todas as janelas abertas -> Theme
+ExodusUi:SetTheme(name)           -- aplica um tema registrado a todas as janelas
+ExodusUi:SetTheme({ Base = cor }) -- gera e aplica uma paleta diretamente
 ExodusUi:GetTheme()               -- -> Theme (nome + tokens)
 ExodusUi:RegisterAsset(name, image, opts) -- opts = { Recolorable = false }
 ExodusUi:SetAsset(name, image, opts)      -- troca asset já registrado
@@ -74,7 +75,7 @@ ExodusUi:CreateWindow({
     SubTitle = nil,
     Logo = nil,                   -- asset registrado ou rbxassetid://...
     Font = Enum.Font.Gotham,      -- default; inválido -> Gotham
-    Theme = "Exodus",             -- tema padrão
+    Theme = "Exodus",             -- nome ou tabela com Base, Variation e Contrast
     Size = UDim2.fromOffset(580, 460),
     TabWidth = 160,
     NavLimit = 8,                 -- botões visíveis na nav; resto rola

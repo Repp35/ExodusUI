@@ -43,13 +43,13 @@ local function mount()
     NavLimit = 12,
   })
   local function tab(title, icon, description) return Window:AddTab({ Title = title, Icon = "exodus." .. icon, Description = description }) end
-  local function button(section, title, callback, icon) return section:AddButton({ Title = title, Icon = icon, Callback = callback }) end
   local function bubble(text) ExodusUi:Notify({ Channel = "bubble", Content = text, Duration = 2 }) end
 
   -- Controles básicos e entrada de dados
   local controls = tab("Controles", "catalog.sliders-horizontal", "Interruptores, valores e atalhos")
   local switches = controls:AddSection("Preferências")
-  local parent = switches:AddToggle("Highlights", {
+  local parent = switches:AddToggle({
+    Id = "Highlights",
     Title = "Destaques",
     Description = "Abra a seta para ajustar os detalhes.",
   })
@@ -60,7 +60,7 @@ local function mount()
   switches:AddCheckbox("Enabled", { Title = "Lembrar preferência", Default = true })
   switches:AddToggle("Compact", { Title = "Modo compacto", Default = true })
   local values = controls:AddSection("Valores")
-  values:AddSlider("Volume", { Title = "Volume", Default = 32, Min = 0, Max = 100, Suffix = "%" })
+  values:AddSlider({ Title = "Volume", Default = 32, Min = 0, Max = 100, Suffix = "%" })
   values:AddStepper("Amount", { Title = "Quantidade", Default = 4, Min = 0, Max = 20, Step = 2 })
   values:AddNumber("Delay", { Title = "Atraso em segundos", Default = 0.5, Min = 0, Max = 5, Step = 0.1 })
   values:AddSlider("Balance", { Title = "Balanço", Default = 0, Min = -1, Max = 1, Step = 0.05 })
@@ -184,11 +184,11 @@ local function mount()
   layout:AddGroup({ Title = "Grupo aberto", Collapsible = true }):AddToggle("GroupToggle", { Title = "Exibir resumo" })
   local dynamic = layout:AddSection("Controles dinâmicos")
   local added = {}
-  button(dynamic, "Adicionar opção", function()
+  dynamic:AddButton({ Title = "Adicionar opção", Icon = "exodus.check", Callback = function()
     local index = #added + 1
     added[index] = dynamic:AddToggle("Dynamic" .. index, { Title = "Opção " .. index, IgnoreConfig = true })
-  end, "exodus.check")
-  button(dynamic, "Remover última opção", function()
+  end })
+  dynamic:AddButton("Remover última opção", function()
     local item = table.remove(added)
     if item then
       item:Destroy()
@@ -224,7 +224,7 @@ local function mount()
     "History",
     { Title = "Últimas amostras", Samples = 12, Height = 88, Min = 0, Max = 100, Default = { 15, 37, 28, 55, 74, 39, 62, 46, 82, 94, 53, 70 } }
   )
-  button(display, "Registrar valor atual", function() graph:Push(progress.Value) end, "exodus.catalog.chart")
+  display:AddButton({ Title = "Registrar valor atual", Icon = "exodus.catalog.chart", Callback = function() graph:Push(progress.Value) end })
   display:AddReadout("ValorLongo", { Title = "Caminho", Default = "Exodus / Galeria / Dados / Histórico / Amostras recentes" })
   local rates = data:AddSection("Taxas")
   rates:AddNumber("RatePerSecond", { Title = "Por segundo", Default = 12, Min = 1, Max = 60 })
@@ -254,7 +254,7 @@ local function mount()
     local result = results:AddReadout("Result" .. id, { Title = name, Default = tostring(source.Value) })
     source:OnChanged(function(value) result:SetValue(tostring(value)) end)
   end
-  button(data, "Restaurar valores", function()
+  data:AddButton("Restaurar valores", function()
     for _, id in ipairs({ "Volume", "Amount", "Delay", "ProgressInput" }) do
       ExodusUi.Options[id]:Reset()
     end
@@ -490,33 +490,40 @@ local function mount()
   mini("MiniColorida", "Cor personalizada", "panel", { Color = Color3.fromRGB(90, 200, 160), CornerRadius = 20 })
   mini("MiniEstados", "Nível", "square", { Size = 65, States = { { Value = "Baixo" }, { Value = "Médio" }, { Value = "Alto" } } })
   mini("MiniPainel", "Painel de ação", "panel", { Size = 64, Action = true, ActionText = "TESTAR", Callback = function() bubble("Painel acionado") end })
-  button(variants, "Alternar formato da mini padrão", function()
+  variants:AddButton("Alternar formato da mini padrão", function()
     common:SetShape(common:GetShape() == "pill" and "square" or "pill")
     common:Show()
   end)
-  button(extras, "Ocultar todas as minis", function()
+  extras:AddButton("Ocultar todas as minis", function()
     for _, item in pairs(Window.Minis) do
       item:Hide()
     end
   end)
+  -- Register before building Config so its dropdown includes every example.
+  ExodusUi:CreateTheme("Papel", { Base = Color3.fromRGB(246, 244, 238) })
+  ExodusUi:CreateTheme("Roxo", {
+    Base = Color3.fromRGB(25, 17, 38),
+    Variation = Color3.fromRGB(180, 120, 255),
+    Contrast = Color3.fromRGB(246, 239, 255),
+  })
   local ConfigTab = Window:AddConfigTab({ FileName = "teste", Minis = true, SectionTitle = "Salvar e restaurar" })
   local themes = ConfigTab:AddSection("Temas personalizados")
+  local themePicker = ExodusUi:GetOption("Config.Theme")
+  local function selectTheme(name)
+    themePicker:SetValue(name)
+    ExodusUi:Notify({ Channel = "toast", Content = "Tema " .. name })
+  end
   themes:AddButton({
-    Title = "Trocar tema",
-    Description = "Cria e aplica um tema de exemplo (só visual).",
-    Callback = function()
-      ExodusUi:CreateTheme("Roxo", { Accent = Color3.fromRGB(180, 120, 255) })
-      ExodusUi:SetTheme("Roxo")
-      ExodusUi:Notify({ Channel = "toast", Content = "Tema Roxo" })
-    end,
+    Title = "Aplicar Papel",
+    Description = "Só a cor de fundo foi definida. A biblioteca escolhe o destaque e o contraste.",
+    Callback = function() selectTheme("Papel") end,
   })
   themes:AddButton({
-    Title = "Voltar ao tema Exodus",
-    Callback = function()
-      ExodusUi:SetTheme("Exodus")
-      ExodusUi:Notify({ Channel = "toast", Content = "Tema Exodus" })
-    end,
+    Title = "Aplicar Roxo",
+    Description = "Usa fundo escuro, destaque lilás e contraste personalizado.",
+    Callback = function() selectTheme("Roxo") end,
   })
+  themes:AddButton("Voltar ao tema Exodus", function() selectTheme("Exodus") end)
 
   -- window actions
   local sizing = ConfigTab:AddSection("Janela")
@@ -530,8 +537,8 @@ local function mount()
     Description = "Restaura o tamanho inicial e centraliza a janela.",
     Callback = function() Window:ResetSize() end,
   })
-  button(sizing, "Maximizar ou restaurar", function() Window:Maximize() end)
-  button(sizing, "Alternar tela cheia", function() Window:SetFullscreen(not Window:IsFullscreen()) end)
+  sizing:AddButton("Maximizar ou restaurar", function() Window:Maximize() end)
+  sizing:AddButton("Alternar tela cheia", function() Window:SetFullscreen(not Window:IsFullscreen()) end)
   Window:AddInfoTab({
     Name = "Exodus UI",
     AboutTitle = "Galeria de componentes",
