@@ -6,7 +6,7 @@ local Backdrop = {}
 
 -- backdrop / prefer native
 function Backdrop.preferNative(config)
-  if config.CameraGlass == false or config.NativeBlur == true then return true end
+  if config.CameraGlass ~= true or config.NativeBlur == true then return true end
   if config.NativeBlur == false then return false end
   local run = game:GetService("RunService")
   return not run or not run.PreRender or (run.IsStudio and run:IsStudio()) or false
