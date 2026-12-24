@@ -15,7 +15,6 @@ function Expand.setExpanded(motion, clip, show, chevron, initial)
   local height = initial and 0 or Layout.height(body)
   local current = clip.Visible and (clip.AutomaticSize == Enum.AutomaticSize.Y and height or clip.Size.Y.Offset) or 0
   local distance = math.abs((show and height or 0) - current)
-  -- Keep short lists quick and cap the extra time for very tall branches.
   local extra = math.clamp((distance - 100) * 0.00045, 0, 0.29)
   local duration = initial and 0 or (show and Motion.Duration.Expand or Motion.Duration.Collapse) + extra
   local easing = Motion.Curve.Responsive
