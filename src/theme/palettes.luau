@@ -57,9 +57,6 @@ local function palette(base, header, card, field, raised, text, muted, accent, a
   end
   return tokens
 end
-
--- Keep the same visual roles in both modes, including controls whose
--- fallback colors would otherwise come from the Exodus palette.
 local function neutral(tokens, selected, danger)
   tokens.CloseButton = danger
   tokens.ReloadButton = tokens.HeaderButtonActive
