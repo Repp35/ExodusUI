@@ -303,7 +303,7 @@ function WindowModule.create(lib, config)
   local launcherLetter = config.LauncherContent == "letter"
   corner(reopen, launcherShape == "square" and (Spec.RADIUS.miniSquare or 12) or (theme.RadiusTable.Pill or 999))
   Motion.outline(reopen, true)
-  Motion.bindScreen(launcher, gui, lifetime)
+  Motion.bindScreen(reopen, gui, lifetime)
   local launcherPress, launcherRelease = Motion.pressScale(motion, launcher, Spec.LAUNCHER_PRESS_SCALE)
   Pointer.watch(reopen, launcherPress, launcherRelease)
   lifetime:connect(reopen.InputBegan, function(input)
