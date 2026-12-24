@@ -33,9 +33,7 @@ local function luminance(color)
   local function linear(v) return v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
   return 0.2126 * linear(color.R) + 0.7152 * linear(color.G) + 0.0722 * linear(color.B)
 end
-local function readable(a, b)
-  return (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05) >= 4.5
-end
+local function readable(a, b) return (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05) >= 4.5 end
 function Theme.ink(background, preferred, inverse)
   local l = luminance(background)
   if preferred and readable(l, luminance(preferred)) then return preferred end
@@ -47,9 +45,6 @@ function Theme.foreground(background, transparency, under)
   if transparency and under then background = Palettes.mix(background, under, transparency) end
   return Theme.ink(background, Theme.current.Contrast or Theme.current.Text, Theme.current.InverseText)
 end
-
--- Keep the palette's text on midtone fills when a small shift toward
--- the panel suffices. Preserve strong inversions and explicit overrides.
 local function harmonize(tokens)
   local text = luminance(tokens.Contrast or tokens.Text)
   local function surface(color)
@@ -119,9 +114,7 @@ function Theme.createTheme(name, tokens)
 end
 Palettes.install(Theme.createTheme)
 local aliases = { Dark = "Escuro", Light = "Claro", Ghost = Theme.defaultName, Exodus = Theme.defaultName, Kwaii = "Kawaii" }
-function Theme.canonical(name)
-  return Theme.themes[name] and name or aliases[name] or name
-end
+function Theme.canonical(name) return Theme.themes[name] and name or aliases[name] or name end
 local accents = {}
 function Theme.setAccent(color)
   if color ~= nil and typeof(color) ~= "Color3" then return nil end
@@ -152,7 +145,11 @@ function Theme.setTheme(name)
   resolved.Style = Palettes.style(name)
   resolved.Contrast = definition.Contrast
   local accent = accents[name]
-  if accent then Palettes.accent(resolved, accent) else harmonize(resolved) end
+  if accent then
+    Palettes.accent(resolved, accent)
+  else
+    harmonize(resolved)
+  end
   resolved.AccentInk = Theme.ink(resolved.Accent, resolved.Contrast or resolved.Text, resolved.InverseText)
   resolved.Checkmark = Theme.ink(resolved.ToggleToggled, resolved.Contrast or resolved.Text, resolved.InverseText)
   resolved.ToggleThumb = Theme.ink(resolved.ToggleSlider, resolved.Contrast or resolved.Text, resolved.InverseText)
