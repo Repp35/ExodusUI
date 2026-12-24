@@ -2,6 +2,7 @@
 --!optimize 2
 -- [[ theme ]]
 
+local Spec = require(script.Parent.Parent.foundation.spec)
 local Palettes = require(script.Parent.palettes)
 local Theme = {}
 local function rgb(r, g, b) return Color3.fromRGB(r, g, b) end
@@ -144,12 +145,12 @@ local Exodus = {
     GradientHueShift = 0.025,
   },
   RadiusTable = {
-    Panel = 20,
+    Panel = Spec.RADIUS.titleBar + Spec.TITLEBAR_INSET,
     Card = 10,
     Control = 8,
     Pill = 999,
     Checkbox = 8,
-    TitleBar = 8,
+    TitleBar = Spec.RADIUS.titleBar,
     HeaderButton = 9,
     CloseButton = 8,
     MiniPanel = 14,
@@ -212,6 +213,10 @@ function Theme.createTheme(name, tokens)
     tokens.TransparencyTable = { Panel = math.clamp(tokens.Transparency, 0, 1) }
   end
   local resolved = resolve(Exodus, tokens)
+  -- Concentric corners leave the same gap around the inset title bar.
+  if not (type(tokens.RadiusTable) == "table" and type(tokens.RadiusTable.Panel) == "number") then
+    resolved.RadiusTable.Panel = resolved.RadiusTable.TitleBar + Spec.TITLEBAR_INSET
+  end
   resolved.Name = name
   Theme.themes[name] = resolved
   return resolved

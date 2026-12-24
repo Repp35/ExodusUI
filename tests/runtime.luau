@@ -1443,7 +1443,17 @@ local optList = dd.Instance:FindFirstChild("Choices"):FindFirstChild("Options")
 assert(optList:FindFirstChildOfClass("UIListLayout").Padding.Offset == 6, "dropdown options have a gap")
 assert(optList:FindFirstChildOfClass("UIPadding").PaddingTop.Offset == 8, "dropdown list has inner padding")
 local topRadius = find(r4win.Instance, "TitleBar"):FindFirstChildOfClass("UICorner").CornerRadius.Offset
-assert(topRadius == 8 and r4win.Instance:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 20)
+do
+  local bar = find(r4win.Instance, "TitleBar")
+  local inset = bar.Position.X.Offset
+  assert(topRadius == 8 and inset == bar.Position.Y.Offset)
+  local outer = r4win.Instance:FindFirstChildOfClass("UICorner")
+  local reflection = find(r4win.Instance, "Reflection"):FindFirstChildOfClass("UICorner")
+  assert(outer.CornerRadius.Offset == topRadius + inset and reflection.CornerRadius.Offset == outer.CornerRadius.Offset)
+  local custom = r4:CreateTheme("Concentric", { RadiusTable = { TitleBar = 11 } })
+  assert(custom.RadiusTable.Panel == 11 + inset)
+  assert(r4:CreateTheme("Explicit", { RadiusTable = { Panel = 18 } }).RadiusTable.Panel == 18)
+end
 assert(find(r4win.Instance, "NavSurface"):FindFirstChildOfClass("UICorner").CornerRadius.Offset == topRadius)
 for _, t in ipairs(r4win._tabs) do
   assert(t.NavButton:FindFirstChildOfClass("UICorner").CornerRadius.Offset == topRadius, "page button radius matches topbar")
