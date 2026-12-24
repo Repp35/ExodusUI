@@ -25,8 +25,6 @@ local function render(channel)
   if value ~= nextValue then node[key] = nextValue end
   channel.last = nextValue
 end
-
--- Keep state changes underneath any active opacity layers.
 function Fade.setBase(node, key, value)
   local channel = channels[node] and channels[node][key]
   if channel then
@@ -38,7 +36,6 @@ function Fade.setBase(node, key, value)
     node[key] = value
   end
 end
-
 function Fade.maskShadow(node, hide)
   local channel = channels[node] and channels[node].Transparency
   if hide then
@@ -49,7 +46,11 @@ function Fade.maskShadow(node, hide)
   elseif masked[node] then
     local base = masked[node]
     masked[node] = nil
-    if channel then render(channel) else node.Transparency = base end
+    if channel then
+      render(channel)
+    else
+      node.Transparency = base
+    end
   end
 end
 

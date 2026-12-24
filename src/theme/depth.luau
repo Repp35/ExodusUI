@@ -6,6 +6,7 @@ local Fade = require(script.Parent.Parent.core.fade)
 local Depth = {}
 local edgeMargin = 16
 
+-- depth / bind screen
 function Depth.bindScreen(root, gui, lifetime)
   local listener
   local masked = setmetatable({}, { __mode = "k" })
@@ -29,7 +30,9 @@ function Depth.bindScreen(root, gui, lifetime)
     if distance <= edgeMargin then
       if listener then return end
       listener = root.DescendantAdded:Connect(hide)
-      for _, node in ipairs(root:GetDescendants()) do hide(node) end
+      for _, node in ipairs(root:GetDescendants()) do
+        hide(node)
+      end
     elseif listener then
       restore()
     end
@@ -40,7 +43,6 @@ function Depth.bindScreen(root, gui, lifetime)
   lifetime:onDestroy(restore)
   update()
 end
-
 local supported, iconTransparency = true, 0.87
 function Depth.iconActive(icon, active)
   local shadow = icon and icon:FindFirstChild("ExodusShadow")
