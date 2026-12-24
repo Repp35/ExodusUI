@@ -702,6 +702,7 @@ assert(find(win.Instance, "Close"), "topbar has a close button")
 assert(not findOpt(win.Instance, "Restart"), "topbar has no restart button")
 local restartBtn = find(win.Instance, "FooterButton_reload")
 assert(restartBtn, "footer has a restart button")
+assert(find(find(restartBtn, "Icon"), "ExodusShadow").Transparency == 1, "primary footer icon has no shadow")
 assert(restartBtn.Text == "Reiniciar", "footer restart button shows its name")
 assert(buttonIconAsset(restartBtn) == "exodus.restart", "restart button uses the restart PNG")
 assert(win.Gui:FindFirstChild("Launcher").ZIndex < win.Instance.ZIndex, "panel above launcher")
@@ -1163,6 +1164,9 @@ do
   win:SelectTab(first)
   deferTweens = true
   win:SelectTab(second)
+  local firstShadow = find(find(first.NavButton, "Icon"), "ExodusShadow")
+  local secondShadow = find(find(second.NavButton, "Icon"), "ExodusShadow")
+  assert(firstShadow.Transparency < 1 and secondShadow.Transparency == 1)
   local slide
   for tween in pairs(pendingTweens) do
     if tween._object.Name == "Opacity" and tween._properties.Value == 1 then slide = tween end
@@ -1173,6 +1177,7 @@ do
   slide._object.Value = 0.5
   assert(second.Instance.Position.Y.Offset == 2, "page opacity and slide use the same progress")
   win:SelectTab(first)
+  assert(firstShadow.Transparency == 1 and secondShadow.Transparency < 1)
   win:SelectTab(second)
   assert(second.Instance.Position.Y.Offset == 2, "rapid navigation resumes without a position jump")
   finishTweens()

@@ -256,7 +256,7 @@ function Elements.addCheckbox(ctx, parent, id, config)
   })
   if not mark then return handle end
   local scoped = Scope.attach(ctx, handle.Instance)
-  local function paintMark() Assets.foreground(mark, Theme.foreground(handle._accent or Theme.current.ToggleToggled)) end
+  local function paintMark() Assets.foreground(mark, Theme.foreground(handle._accent or Theme.current.ToggleToggled), true) end
   scoped.paints[1] = paintMark
   bindAccent(handle, function()
     handle._apply(handle.Value)

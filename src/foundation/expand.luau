@@ -17,6 +17,7 @@ function Expand.clip(motion, clip, show, height, chevron, initial, automatic, do
   local distance = math.abs(target - current)
   local extra = math.clamp((distance - 100) * 0.00045, 0, 0.29)
   local duration = initial and 0 or (show and Motion.Duration.Expand or Motion.Duration.Collapse) + extra
+  if chevron then Assets.setActive(chevron:FindFirstChild("Icon"), show) end
   if chevron then motion:to(chevron, { Rotation = show and Spec.CHEVRON_ROTATION_OPEN or 0 }, duration, nil, Motion.Curve.Spring) end
   clip.AutomaticSize = Enum.AutomaticSize.None
   clip.Size = UDim2.new(width.Scale, width.Offset, 0, current)

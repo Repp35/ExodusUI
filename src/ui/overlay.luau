@@ -583,7 +583,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
         holder.Position = UDim2.fromScale(0.5, 0.5)
       end
       holder.Parent = button
-      Assets.foreground(Assets.createIcon(holder, buttonConfig.Icon), button.TextColor3)
+      Assets.foreground(Assets.createIcon(holder, buttonConfig.Icon), button.TextColor3, style == "primary" or style == "danger")
       if not iconOnly then
         local textPadding = Instance.new("UIPadding")
         Assets.captionIcon(holder, textPadding, Spec.DIALOG_BUTTON_ICON_X, Spec.ICON, Spec.CARD_GAP)

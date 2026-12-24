@@ -405,8 +405,11 @@ function Assets.applyRecolor(imageLabel, icon, motion)
   end
   imageLabel.ImageColor3 = tint(imageLabel, icon)
 end
-function Assets.foreground(label, color)
+Assets.setActive = Depth.iconActive
+
+function Assets.foreground(label, color, active)
   if not label then return end
+  if active ~= nil then Assets.setActive(label, active) end
   foregrounds[label] = color
   label.ImageColor3 = tint(label, label:GetAttribute("ExodusAsset"))
 end

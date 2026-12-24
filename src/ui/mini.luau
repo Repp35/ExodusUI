@@ -180,7 +180,7 @@ function Mini.create(ctx, id, config)
     local ink = Spec.textColor(button, Theme.foreground(tint, transparency, theme.MiniPanel))
     if icon then
       icon.Visible = not invisible
-      Assets.foreground(image, ink)
+      Assets.foreground(image, ink, stateful and enabled and (value == true or selected ~= nil))
     end
     button.Interactable = enabled and shown
     motion:to(button, {

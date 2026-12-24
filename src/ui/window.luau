@@ -678,6 +678,10 @@ function WindowModule.create(lib, config)
       footerButton.Title = text or ""
       button.Text = footerButton.Title
     end
+    local function paintIcon()
+      local holder = button:FindFirstChild("IconHolder")
+      Assets.foreground(holder and holder:FindFirstChild("Icon"), button.TextColor3, token ~= "HeaderButton" and footerButton._enabled)
+    end
     function footerButton:SetIcon(icon)
       local holder = button:FindFirstChild("IconHolder")
       if holder then holder:Destroy() end
@@ -688,7 +692,8 @@ function WindowModule.create(lib, config)
         newHolder.BackgroundTransparency = 1
         Assets.captionIcon(newHolder, padding, Spec.FOOTER_BUTTON_ICON_X, Spec.ICON_SM, Spec.CARD_GAP)
         newHolder.Parent = button
-        Assets.foreground(Assets.createIcon(newHolder, icon, { Size = UDim2.fromScale(1, 1) }), button.TextColor3)
+        Assets.createIcon(newHolder, icon, { Size = UDim2.fromScale(1, 1) })
+        paintIcon()
       end
     end
     footerButton:SetIcon(buttonConfig.Icon)
@@ -700,6 +705,7 @@ function WindowModule.create(lib, config)
       footerButton._enabled = enabled ~= false
       button.Active = footerButton._enabled
       button.Interactable = footerButton._enabled
+      paintIcon()
       button.AutoButtonColor = enabled ~= false
     end
     function footerButton:Destroy()
@@ -732,8 +738,7 @@ function WindowModule.create(lib, config)
       button.BackgroundColor3 = t[token]
       local ink = Theme.foreground(t[token], button.BackgroundTransparency, t.Panel)
       button.TextColor3 = Spec.textColor(button, ink)
-      local holder = button:FindFirstChild("IconHolder")
-      Assets.foreground(holder and holder:FindFirstChild("Icon"), button.TextColor3)
+      paintIcon()
     end
     buttonCtx.paints[1] = paintFooter
     paintFooter()
@@ -1091,7 +1096,7 @@ function WindowModule.create(lib, config)
       local icon = holder and holder:FindFirstChild("Icon")
       local selectedInk = Theme.foreground(t.HeaderButtonActive, 0.24, t.Surface)
       navLabel.TextColor3 = Spec.textColor(navLabel, active and selectedInk or t.Text)
-      Assets.foreground(icon, active and navLabel.TextColor3 or nil)
+      Assets.foreground(icon, active and navLabel.TextColor3 or nil, active)
       local navCorner = navButton:FindFirstChildOfClass("UICorner")
       if navCorner then navCorner.CornerRadius = UDim.new(0, t.RadiusTable.TitleBar or Spec.RADIUS.titleBar) end
     end

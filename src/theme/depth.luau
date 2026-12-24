@@ -4,6 +4,12 @@
 
 local Depth = {}
 local supported = true
+local iconTransparency = 0.87
+
+function Depth.iconActive(icon, active)
+  local shadow = icon and icon:FindFirstChild("ExodusShadow")
+  if shadow then shadow.Transparency = active and 1 or iconTransparency end
+end
 
 -- depth / shadow
 function Depth.shadow(surface, radius, offset, transparency)
@@ -19,7 +25,7 @@ function Depth.shadow(surface, radius, offset, transparency)
     if surface:IsA("ImageLabel") then
       shadow.Spread = UDim2.fromScale(-0.22, -0.22)
       shadow.BlurRadius = UDim.new(0, 5)
-      shadow.Transparency = 0.87
+      shadow.Transparency = iconTransparency
     end
     shadow.Parent = surface
   end)

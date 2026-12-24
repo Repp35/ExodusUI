@@ -803,7 +803,7 @@ local function desktopVisuals()
     assert(find(tab.NavButton, "Icon").ImageColor3 == caption)
     if name == "Claro" then assert(caption.R == 1) end
     if name == "Escuro" then
-      assert(caption == lib:GetTheme().Background and caption.R > 0.1 and caption.R < 0.2)
+      assert(caption == lib:GetTheme().InverseText and caption.R > 0.1 and caption.R < 0.2)
     elseif name ~= "Claro" then
       assert(caption.R > 0.8 and find(toggle.Instance, "Thumb").BackgroundColor3.R > 0.8)
     end
@@ -823,9 +823,9 @@ local function desktopVisuals()
         assert(palette.Accent.R == 0 and palette.Accent.G == 0 and palette.Accent.B == 0)
       else
         assert(palette.Accent.R == 1 and palette.Accent.G == 1 and palette.Accent.B == 1)
-        assert(palette.AccentInk == palette.Background and palette.Checkmark == palette.Background)
-        assert(find(toggle.Instance, "Thumb").BackgroundColor3 == palette.Background)
-        assert(find(tab.NavButton, "Title").TextColor3 == palette.Background)
+        assert(palette.AccentInk == palette.InverseText and palette.Checkmark == palette.InverseText)
+        assert(find(toggle.Instance, "Thumb").BackgroundColor3 == palette.InverseText)
+        assert(find(tab.NavButton, "Title").TextColor3 == palette.InverseText)
       end
       assert(palette.SelectorColors.Toggle == palette.SelectionThumb and palette.CloseButton.R > palette.CloseButton.B)
       assert(not panel:FindFirstChild("Glass").Enabled)
