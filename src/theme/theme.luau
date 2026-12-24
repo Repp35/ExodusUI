@@ -240,6 +240,7 @@ function Theme.setTheme(name)
   local resolved = resolve(Exodus, definition)
   resolved.Name = (requested == "Light" or requested == "Dark") and requested or name
   resolved.Palette = name
+  if name == "Escuro" then resolved.AccentInk = Theme.ink(resolved.Accent) end
   local accent = accents[name]
   if accent then
     for _, key in ipairs({

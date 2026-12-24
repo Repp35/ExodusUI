@@ -327,10 +327,14 @@ function Elements.addToggle(ctx, parent, id, config)
   local handle
   local function apply(value)
     local on = value == true
+    local ink = handle._accentInk or theme.AccentInk
     ctx.motion:to(track, { BackgroundColor3 = on and (handle._accent or theme.ToggleToggled) or theme.ToggleSlider })
     ctx.motion:to(
       thumb,
-      { Position = on and UDim2.new(1, -(Spec.TOGGLE_THUMB_INSET + Spec.TOGGLE_THUMB), 0.5, 0) or UDim2.new(0, Spec.TOGGLE_THUMB_INSET, 0.5, 0) }
+      {
+        BackgroundColor3 = on and ink or theme.ToggleThumb,
+        Position = on and UDim2.new(1, -(Spec.TOGGLE_THUMB_INSET + Spec.TOGGLE_THUMB), 0.5, 0) or UDim2.new(0, Spec.TOGGLE_THUMB_INSET, 0.5, 0),
+      }
     )
     return true, on
   end
@@ -344,7 +348,6 @@ function Elements.addToggle(ctx, parent, id, config)
   connectClick(ctx, background, function()
     if handle._enabled then handle:SetValue(not handle.Value) end
   end)
-  ctx.paints[#ctx.paints + 1] = function() thumb.BackgroundColor3 = currentTheme().ToggleThumb end
   return handle
 end
 

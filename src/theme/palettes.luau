@@ -77,22 +77,10 @@ end
 
 -- palettes / install
 function Palettes.install(register)
-  local dark = palette(
-    rgb(16, 19, 26),
-    rgb(27, 32, 43),
-    rgb(34, 40, 53),
-    rgb(17, 22, 32),
-    rgb(66, 76, 95),
-    rgb(244, 247, 252),
-    rgb(187, 199, 218),
-    rgb(104, 158, 255),
-    rgb(36, 81, 170),
-    rgb(207, 222, 248),
-    rgb(86, 101, 126)
-  )
-  dark.Checkmark = gray(255)
-  dark.ToggleToggled = rgb(45, 104, 214)
-  register("Escuro", neutral(dark, rgb(41, 71, 117), rgb(161, 46, 66)))
+  local dark = palette(gray(15), gray(25), gray(33), gray(19), gray(71), gray(248), gray(193), gray(255), gray(255), gray(226), gray(96))
+  dark.SliderThumb = dark.Accent
+  dark.ToggleThumb = gray(244)
+  register("Escuro", neutral(dark, gray(222), rgb(161, 46, 66)))
   local light = palette(gray(240), gray(252), gray(255), gray(230), gray(193), gray(20), gray(70), gray(0), gray(0), gray(26), gray(168))
   light.SliderThumb = light.Accent
   light.Success = rgb(15, 112, 78)
