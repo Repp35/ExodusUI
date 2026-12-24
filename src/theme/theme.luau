@@ -181,12 +181,10 @@ local function resolve(defaults, overrides)
   end
   return out
 end
-
 local function luminance(color)
   local function linear(v) return v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
   return 0.2126 * linear(color.R) + 0.7152 * linear(color.G) + 0.0722 * linear(color.B)
 end
-
 function Theme.ink(background, preferred)
   local l = luminance(background)
   if preferred then
@@ -196,7 +194,6 @@ function Theme.ink(background, preferred)
   local blackRatio, whiteRatio = (l + 0.05) / 0.05, 1.05 / (l + 0.05)
   return blackRatio >= whiteRatio and rgb(0, 0, 0) or rgb(255, 255, 255)
 end
-
 function Theme.foreground(background, transparency, under)
   if transparency and under then background = Palettes.mix(background, under, transparency) end
   return Theme.ink(background, Theme.current.Contrast)

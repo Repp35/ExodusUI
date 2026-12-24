@@ -43,7 +43,6 @@ function Transition.prepare(objects, animate, panel, motion)
   local before = animate and snapshot(panel, objects)
   for _, object in ipairs(objects) do
     local asset = object:GetAttribute("ExodusAsset")
-    -- The reveal already animates the palette. Its new snapshot needs final tints.
     if asset then Assets.applyRecolor(object, asset, animate and asset == "exodus.logo" and motion) end
   end
   return before
@@ -85,7 +84,6 @@ function Transition.play(before, lifetime, panel)
   corner.Parent = mask
   after.Size = UDim2.fromOffset(w, h)
   after.Parent = mask
-  -- Parenting and automatic canvas sizing can reset cloned scroll views.
   local offsets = {}
   for _, node in ipairs(layer:GetDescendants()) do
     if node:IsA("ScrollingFrame") then

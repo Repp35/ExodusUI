@@ -69,12 +69,7 @@ local function neutral(tokens, selected, danger)
   opacity.PageDescription = 0.06
   return tokens
 end
-
--- Derive surfaces from a single base, keeping the accent independent.
-function Palettes.mix(a, b, amount)
-  return Color3.new(a.R + (b.R - a.R) * amount, a.G + (b.G - a.G) * amount, a.B + (b.B - a.B) * amount)
-end
-
+function Palettes.mix(a, b, amount) return Color3.new(a.R + (b.R - a.R) * amount, a.G + (b.G - a.G) * amount, a.B + (b.B - a.B) * amount) end
 function Palettes.generate(base, variation, contrast)
   local function shade(amount) return Palettes.mix(base, contrast, amount) end
   local tokens = palette(base, shade(0.06), shade(0.10), shade(0.04), shade(0.18), contrast, shade(0.78), variation, variation, contrast, shade(0.28))

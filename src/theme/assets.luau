@@ -7,7 +7,6 @@ local Theme = require(script.Parent.theme)
 local Icons = require(script.Parent.icons)
 local Assets = {}
 local instances = setmetatable({}, { __mode = "k" })
-
 local foregrounds = setmetatable({}, { __mode = "k" })
 
 -- asset subscribers
@@ -406,16 +405,12 @@ function Assets.applyRecolor(imageLabel, icon, motion)
     imageLabel.ImageColor3 = Color3.new(1, 1, 1)
   end
 end
-
--- State colors belong to the control, including when the asset is replaced.
 function Assets.foreground(label, color)
   if not label then return end
   local id = label:GetAttribute("ExodusAsset")
   foregrounds[label] = color
   local entry = registry[id] or CATALOG_BY_ID[id]
-  if entry and entry.Recolorable then
-    label.ImageColor3 = color or (entry.Builtin and Theme.current.Icon or Theme.current.AccentLight)
-  end
+  if entry and entry.Recolorable then label.ImageColor3 = color or (entry.Builtin and Theme.current.Icon or Theme.current.AccentLight) end
 end
 
 -- assets / create icon
