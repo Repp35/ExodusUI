@@ -110,14 +110,15 @@ function Navigation.attach(window, ctx)
       function result:Select()
         if not node.Parent then return end
         tab:Select()
+        local delay = Motion.Duration.Expand
         for _, container in ipairs(route) do
           if container.SetExpanded then
-            container:SetExpanded(true)
+            delay = math.max(delay, container:SetExpanded(true) or 0)
           elseif container.SetCollapsed then
-            container:SetCollapsed(false)
+            delay = math.max(delay, container:SetCollapsed(false) or 0)
           end
         end
-        ctx.lifetime:delay(ctx.animations and Motion.Duration.Expand or 0, function()
+        ctx.lifetime:delay(ctx.animations and delay or 0, function()
           if not node.Parent then return end
           if window._selectedTab ~= tab then return end
           Navigation.scrollTo(ctx, tab.Instance, node)

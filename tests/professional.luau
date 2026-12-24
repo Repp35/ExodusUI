@@ -340,6 +340,17 @@ local function entranceAndComponents()
   end
   local clip = sub.Instance.Parent
   local natural = child.Instance.Size.Y.Offset + 2 * rhythm
+  local original = sub.Instance.AbsoluteSize
+  local previous = 0
+  for _, height in ipairs({ 80, 320, 600, 1600 }) do
+    sub.Instance.AbsoluteSize = Vector2.new(300, height * scale.Scale)
+    local closing = audio:SetExpanded(false)
+    local opening = audio:SetExpanded(true)
+    assert(opening > previous and opening <= 0.561 and math.abs(opening - closing - 0.02) < 0.001)
+    previous = opening
+  end
+  assert(math.abs(previous - 0.56) < 0.001)
+  sub.Instance.AbsoluteSize = original
   assert(clip.Visible and clip.AutomaticSize == Enum.AutomaticSize.Y)
   deferTweens = true
   audio:SetExpanded(false)

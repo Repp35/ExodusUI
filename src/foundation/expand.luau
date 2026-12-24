@@ -11,10 +11,15 @@ local Expand = {}
 
 -- expand / set expanded
 function Expand.setExpanded(motion, clip, show, chevron, initial)
-  local duration = initial and 0 or (show and Motion.Duration.Expand or Motion.Duration.Collapse)
+  local body = clip:FindFirstChildOfClass("Frame")
+  local height = initial and 0 or Layout.height(body)
+  local current = clip.Visible and (clip.AutomaticSize == Enum.AutomaticSize.Y and height or clip.Size.Y.Offset) or 0
+  local distance = math.abs((show and height or 0) - current)
+  -- Keep short lists quick and cap the extra time for very tall branches.
+  local extra = math.clamp((distance - 100) * 0.00045, 0, 0.29)
+  local duration = initial and 0 or (show and Motion.Duration.Expand or Motion.Duration.Collapse) + extra
   local easing = Motion.Curve.Responsive
   if chevron then motion:to(chevron, { Rotation = show and Spec.CHEVRON_ROTATION_OPEN or 0 }, duration, nil, Motion.Curve.Spring) end
-  local body = clip:FindFirstChildOfClass("Frame")
   if clip.AutomaticSize == Enum.AutomaticSize.Y then clip.Size = UDim2.new(1, 0, 0, clip.Visible and Layout.height(body) or 0) end
   clip.AutomaticSize = Enum.AutomaticSize.None
   clip.Interactable = show
@@ -32,6 +37,7 @@ function Expand.setExpanded(motion, clip, show, chevron, initial)
       end
     end,
   })
+  return duration
 end
 
 -- expand / create chevron button
@@ -65,7 +71,7 @@ function Expand.createController(opts)
     show = show == true
     if not force and expanded == show then return end
     expanded = show
-    Expand.setExpanded(opts.motion, opts.container, show, icon, force)
+    return Expand.setExpanded(opts.motion, opts.container, show, icon, force)
   end
   function controller:IsExpanded() return expanded end
   Pointer.activate(opts.lifetime, button, function() controller:SetExpanded(not expanded) end)

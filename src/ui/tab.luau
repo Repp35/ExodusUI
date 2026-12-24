@@ -382,7 +382,7 @@ local function makeAdder(ctx, parent)
         if reserveArrow then reserveArrow() end
         ctx.window._containers[folded.Instance] = handle
         handle._foldedChildren = folded._handles
-        function handle:SetExpanded(show) expandController:SetExpanded(show) end
+        function handle:SetExpanded(show) return expandController:SetExpanded(show) end
         return folded
       end
       function handle:AddChildren(options) return ctx.window:_construct(addChildren, options) end
@@ -543,10 +543,10 @@ function Tab.createGroup(ctx, parent, config, options)
   local collapsed = config.Collapsed == true
   function groupHandle:SetCollapsed(value)
     if expandController then
-      expandController:SetExpanded(value ~= true)
+      return expandController:SetExpanded(value ~= true)
     else
       collapsed = value == true
-      Expand.setExpanded(groupMotion, container, not collapsed, nil)
+      return Expand.setExpanded(groupMotion, container, not collapsed, nil)
     end
   end
   function groupHandle:IsCollapsed()
@@ -618,7 +618,7 @@ function Tab.createSection(ctx, parent, titleText)
   local collapsed = false
   function sectionHandle:SetCollapsed(value)
     collapsed = value == true
-    Expand.setExpanded(sectionMotion, container, not collapsed)
+    return Expand.setExpanded(sectionMotion, container, not collapsed)
   end
   function sectionHandle:IsCollapsed() return collapsed end
   function sectionHandle:SetTextColor(color, role) Spec.setTextColor(section, color, role) end
