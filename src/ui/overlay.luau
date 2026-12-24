@@ -553,7 +553,9 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     local hasText = type(buttonConfig.Title) == "string" and buttonConfig.Title ~= ""
     local iconOnly = hasIcon and not hasText
     local buttonWidth = iconOnly and Spec.DIALOG_BUTTON_ICON_W or Spec.DIALOG_BUTTON_W
-    if hasIcon and hasText then buttonWidth += Spec.ICON + Spec.CARD_GAP end
+    if hasIcon and hasText then
+      buttonWidth += Spec.ICON + Spec.CARD_GAP
+    end
     totalWidth += buttonWidth + (count > 1 and Spec.DIALOG_ACTIONS_GAP or 0)
     local button = Instance.new("TextButton")
     button.Name = "Button"

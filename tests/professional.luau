@@ -345,9 +345,13 @@ local function entranceAndComponents()
   local reveal = panel:FindFirstChild("ThemeReveal")
   local circle = reveal:FindFirstChild("Circle")
   assert(circle.Size.X.Offset == 0 and circle:FindFirstChildOfClass("UICorner").CornerRadius.Scale == 0.5)
-  for _ = 1, 25 do frames:Fire(1 / 60) end
+  for _ = 1, 25 do
+    frames:Fire(1 / 60)
+  end
   assert(circle.Size.X.Offset > 0 and circle.Size.X.Offset == circle.Size.Y.Offset)
-  for _ = 1, 30 do frames:Fire(1 / 60) end
+  for _ = 1, 30 do
+    frames:Fire(1 / 60)
+  end
   assert(not panel:FindFirstChild("ThemeReveal") and frames:Count() == 0)
   local sub = audio:AddChildren({ Expanded = true })
   local child = sub:AddToggle("Normal")

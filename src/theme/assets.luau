@@ -309,7 +309,6 @@ end
 local function preload(source)
   if source then pcall(function() game:GetService("ContentProvider"):PreloadAsync({ source }) end) end
 end
-
 function Assets.artwork(panel, motion)
   local art = Instance.new("ImageLabel")
   art.Name = "ThemeArtwork"
@@ -381,7 +380,6 @@ local function swapLogo(label, source, motion)
     swaps[label] = nil
   end)
 end
-
 function Assets.applyRecolor(imageLabel, icon, motion)
   if not imageLabel or type(icon) ~= "string" then return end
   if icon == "exodus.logo" and registry[icon] and registry[icon].Builtin then
@@ -436,8 +434,6 @@ function Assets.createIcon(parent, icon, properties)
   Assets.applyRecolor(label, icon)
   return label
 end
-
--- UIPadding moves the child origin too. Keep the icon entirely in the reserved gutter.
 function Assets.captionIcon(holder, padding, inset, size, gap)
   local gutter = inset + size + gap
   padding.PaddingLeft = UDim.new(0, gutter)

@@ -7,18 +7,19 @@ local Assets = require(script.Parent.assets)
 local Motion = require(script.Parent.Parent.core.motion)
 local Transition = {}
 
--- Only copy visible UI. Never run scripts or duplicate the native blur in a preview.
+-- snapshot
 local function snapshot(panel, objects)
   local excluded = {}
   for _, node in ipairs(objects) do
-    if node.Archivable and (node:IsA("LuaSourceContainer") or node.ClassName == "UIBlur"
-      or (node:IsA("GuiObject") and not node.Visible)) then
+    if node.Archivable and (node:IsA("LuaSourceContainer") or node.ClassName == "UIBlur" or (node:IsA("GuiObject") and not node.Visible)) then
       node.Archivable = false
       table.insert(excluded, node)
     end
   end
   local ok, copy = pcall(function() return panel:Clone() end)
-  for _, node in ipairs(excluded) do node.Archivable = true end
+  for _, node in ipairs(excluded) do
+    node.Archivable = true
+  end
   if not ok or not copy then return nil end
   for _, child in ipairs(copy:GetChildren()) do
     if child:IsA("UIScale") or child.Name == "ExodusShadow" then child:Destroy() end
@@ -30,6 +31,7 @@ local function snapshot(panel, objects)
   return copy
 end
 
+-- transition / prepare
 function Transition.prepare(objects, animate, panel, motion)
   local before = animate and snapshot(panel, objects)
   for _, object in ipairs(objects) do
@@ -39,8 +41,7 @@ function Transition.prepare(objects, animate, panel, motion)
   return before
 end
 
--- Snapshots share the panel's scale. Move the content opposite the expanding
--- mask so the two layouts stay registered, including near the farthest corner.
+-- transition / play
 function Transition.play(before, lifetime, panel)
   if not before then return end
   local size, origin = panel.AbsoluteSize, panel.AbsolutePosition
@@ -50,10 +51,12 @@ function Transition.play(before, lifetime, panel)
   local point = Pointer.recentPosition()
   local x = point and math.clamp((point.X - origin.X) / factor, 0, w) or w / 2
   local y = point and math.clamp((point.Y - origin.Y) / factor, 0, h) or h / 2
-  local radius = math.sqrt(math.max(x, w - x)^2 + math.max(y, h - y)^2) + 1
+  local radius = math.sqrt(math.max(x, w - x) ^ 2 + math.max(y, h - y) ^ 2) + 1
   local after = snapshot(panel, panel:GetDescendants())
-  if not after then before:Destroy() return end
-
+  if not after then
+    before:Destroy()
+    return
+  end
   local layer = Instance.new("CanvasGroup")
   layer.Name = "ThemeReveal"
   layer.Interactable = false
@@ -76,8 +79,14 @@ function Transition.play(before, lifetime, panel)
   after.Parent = mask
   local stop
   local function finish()
-    if stop then stop() stop = nil end
-    if layer then layer:Destroy() layer = nil end
+    if stop then
+      stop()
+      stop = nil
+    end
+    if layer then
+      layer:Destroy()
+      layer = nil
+    end
   end
   local function draw(progress)
     local r = radius * progress
@@ -87,9 +96,7 @@ function Transition.play(before, lifetime, panel)
   end
   draw(0)
   layer.Parent = panel
-  local function cubic(t)
-    return t < 0.5 and 4 * t ^ 3 or 1 - 4 * (1 - t) ^ 3
-  end
+  local function cubic(t) return t < 0.5 and 4 * t ^ 3 or 1 - 4 * (1 - t) ^ 3 end
   stop = Motion.frames(lifetime, Motion.Duration.Theme, draw, finish, cubic)
   if not stop then finish() end
   return finish
