@@ -1706,7 +1706,7 @@ local function apiTests()
     downloadedUrls[#downloadedUrls + 1] = url
     return "\137PNG\r\n\26\nmock"
   end
-  local dlWin = api:CreateWindow({ Title = "Download", Animations = false })
+  local dlWin = api:CreateWindow({ Logo = true, Title = "Download", Animations = false })
   local dlTab = dlWin:AddTab({ Title = "Main", Icon = "exodus.catalog.back" })
   local dlSection = dlTab:AddSection("S")
   local dlLocked = dlSection:AddToggle("dlLocked", { Title = "Bloqueada", Locked = true })

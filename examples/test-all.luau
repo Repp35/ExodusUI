@@ -37,6 +37,7 @@ local function mount()
     return fetch(latest, "examples/test-all.luau")(latest)
   end
   local Window = ExodusUi:CreateWindow({
+    Logo = true,
     Title = "Exodus",
     SubTitle = "Galeria de componentes",
     OnRestart = reloadScript,

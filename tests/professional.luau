@@ -776,11 +776,35 @@ local function exclusiveTouchAndMobile()
 end
 exclusiveTouchAndMobile()
 print("Exclusive touch, scroll, mobile scale and independent resize checks passed")
+do
+  local lib = loadLibrary()
+  local window = lib:CreateWindow()
+  local holder = find(window.Instance, "LogoHolder")
+  local title = holder.Parent:FindFirstChild("Title")
+  local launcher = find(window.Gui, "Reopen")
+  assert(window.Title == "" and not holder.Visible and not holder:FindFirstChild("Icon"))
+  assert(find(launcher, "Letter").Visible)
+  local left = title.Position.X.Offset
+  window:SetTitle("Teste")
+  window:SetLogo({ Default = "rbxassetid://123", Kawaii = "rbxassetid://456", Claro = false })
+  assert(holder.Visible and title.Position.X.Offset > left and find(holder, "Icon").Image == "rbxassetid://123")
+  lib:SetTheme("Kawaii")
+  assert(find(holder, "Icon").Image == "rbxassetid://456" and find(launcher, "Icon").Image == "rbxassetid://456")
+  lib:SetTheme("Claro")
+  assert(not holder.Visible and title.Position.X.Offset == left and find(launcher, "Letter").Visible)
+  lib:SetLogo("rbxassetid://789")
+  local other = lib:CreateWindow()
+  assert(find(find(other.Instance, "LogoHolder"), "Icon").Image == "rbxassetid://789")
+  lib:SetTheme("Escuro")
+  assert(find(find(other.Instance, "LogoHolder"), "Icon").Image == "rbxassetid://789")
+  lib:Destroy(true)
+end
+
 local function desktopVisuals()
   input.MouseEnabled, input.KeyboardEnabled, input.TouchEnabled = true, true, false
   Instance.nativeBlur = true
   local lib = loadLibrary()
-  local win = lib:CreateWindow({ Title = "Visual", Visible = true, Animations = false })
+  local win = lib:CreateWindow({ Logo = true, Title = "Visual", Visible = true, Animations = false })
   local panel = win.Instance
   win.Gui.AbsoluteSize = Vector2.new(1280, 800)
   win:Fit()
@@ -811,10 +835,11 @@ local function desktopVisuals()
     local artwork = panel:FindFirstChild("ThemeArtwork")
     assert(artwork.Visible == (name == "Kawaii"))
     if name == "Kawaii" then
+      assert(logo.ImageRectSize.X == 218 and logo.ImageRectOffset.X == 19)
       assert(artwork.Image:find("natsuki%-kawaii") and logo.Image:find("ghost%-kawaii"))
       assert(lib:GetTheme().TitleBar.R ~= lib:GetTheme().Element.R)
     elseif name == "Ghost Inc" then
-      assert(logo.Image == original)
+      assert(logo.Image == original and logo.ImageRectSize.X == 0)
     else
       assert(logo.Image:find("ghost%-neutral"))
       local palette = lib:GetTheme()

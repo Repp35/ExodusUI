@@ -65,15 +65,30 @@ som:AddChildren({ Expanded = true }):AddSlider("Volume", { Max = 100 })
 janela:AddButton("Silenciar", function() som:SetValue(false) end)
 ```
 
-`CreateWindow()` usa o título Exodus. A janela aceita um título ou uma tabela. Para uma tela simples, use os métodos `Add*` diretamente na janela. A primeira chamada cria a aba Geral e uma seção sem título. Em uma aba, os mesmos métodos criam uma seção sem título quando necessário.
+### Nome e logo
+
+```lua
+local janela = ExodusUi:CreateWindow({ Title = "Meu hub", Logo = true })
+janela:SetLogo("rbxassetid://123") -- uma imagem para todos os temas
+janela:SetLogo({
+    Default = true,                 -- Ghost integrado nos demais temas
+    Kawaii = "rbxassetid://456",    -- imagem própria
+    ["Ghost Inc"] = "MinhaLogo",   -- asset registrado
+    Claro = false,                  -- sem imagem
+})
+```
+
+`Logo`, `Window:SetLogo` e `ExodusUi:SetLogo` aceitam os mesmos formatos. O último define o padrão das próximas janelas. Use `false` para ocultar a imagem mesmo quando houver um padrão global. Sem `Default`, só aparecem as imagens dos temas indicados. A opção `true` usa a arte original em Ghost Inc, a versão neutra em Claro e Escuro e a ilustração alternativa em Kawaii.
+
+`CreateWindow()` começa sem título e sem logo. Sem imagem, o botão de reabrir mostra ☰. A janela aceita um título ou uma tabela. Para uma tela simples, use os métodos `Add*` diretamente na janela. A primeira chamada cria a aba Geral e uma seção sem título. Em uma aba, os mesmos métodos criam uma seção sem título quando necessário.
 
 Em controles com estado, o ID também serve como título quando você omite `Title`. Passe a função diretamente como segundo argumento ou use a tabela com `Callback`. Também vale `janela:AddToggle({ Id = "Audio", Title = "Som" })`. Para manter os perfis ao renomear controles, defina IDs estáveis e únicos.
 
 ```lua
 ExodusUi:CreateWindow({
-    Title = "Exodus",             -- título padrão
+    Title = "",                   -- opcional
     SubTitle = nil,
-    Logo = nil,                   -- asset registrado ou rbxassetid://...
+    Logo = nil,                   -- herda a configuração da biblioteca
     Font = Enum.Font.Gotham,      -- default; inválido -> Gotham
     Theme = "Ghost Inc",             -- nome ou tabela com Base, Variation e Contrast
     Size = UDim2.fromOffset(580, 460),
@@ -431,7 +446,7 @@ ExodusUi:SetTheme("MeuTema")
 
 `Base` gera as superfícies e `Variation` define os destaques. A UI usa `Contrast` quando a relação de contraste com o fundo chega a 4,5 para 1. A UI prioriza o texto do tema e ajusta fundos intermediários para manter a leitura. Em fundos de contraste invertido, usa a cor inversa da paleta quando disponível ou escolhe preto ou branco. Ícones recoloríveis acompanham o texto nos botões e abas selecionadas. É possível sobrescrever tokens individuais.
 
-Os temas incluídos são `Ghost Inc` (padrão), `Kawaii`, `Claro` e `Escuro`. Os nomes antigos `Exodus`, `Ghost`, `Dark` e `Light` continuam aceitos. O Ghost padrão troca de imagem conforme a paleta e a arte Kawaii usa PNGs em `assets/themes`. Uma logo personalizada é preservada.
+Os temas incluídos são `Ghost Inc` (padrão), `Kawaii`, `Claro` e `Escuro`. Os nomes antigos `Exodus`, `Ghost`, `Dark` e `Light` continuam aceitos. Com `Logo = true`, o Ghost troca de imagem conforme a paleta e a arte Kawaii usa PNGs em `assets/themes`. Uma logo personalizada é preservada.
 
 Com `Acrylic = true`, a janela tenta usar `UIBlur`. Se o cliente não oferecer o modificador, usa vidro projetado diante da câmera e tenta profundidade de campo próxima quando não há outro efeito de profundidade ativo. Esse método aproxima os cantos e pode afetar objetos muito próximos da câmera. A qualidade depende do dispositivo. Use `CameraGlass = false` para desativar a projeção. Nenhum efeito preexistente do jogo é modificado.
 

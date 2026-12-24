@@ -352,10 +352,17 @@ end
 -- assets / apply recolor
 local swaps = setmetatable({}, { __mode = "k" })
 local requests = setmetatable({}, { __mode = "k" })
-local function swapLogo(label, source, motion)
+local function swapLogo(label, source, motion, file)
+  -- The Kawaii PNG has transparent margins on both sides of its 256x199 canvas.
+  local cropped = file == "ghost-kawaii"
+  local function assign()
+    label.ImageRectOffset = cropped and Vector2.new(19, 0) or Vector2.new(0, 0)
+    label.ImageRectSize = cropped and Vector2.new(218, 199) or Vector2.new(0, 0)
+    label.Image = source
+  end
   if label.Image == source then return end
   if not motion then
-    label.Image = source
+    assign()
     return
   end
   local previous = Instance.new("ImageLabel")
@@ -363,6 +370,8 @@ local function swapLogo(label, source, motion)
   previous.BackgroundTransparency = 1
   previous.Size = UDim2.fromScale(1, 1)
   previous.ScaleType = label.ScaleType
+  previous.ImageRectSize = label.ImageRectSize
+  previous.ImageRectOffset = label.ImageRectOffset
   previous.Image = label.Image
   previous.ImageTransparency = label.ImageTransparency
   previous.ZIndex = label.ZIndex + 1
@@ -375,7 +384,7 @@ local function swapLogo(label, source, motion)
     swaps[label] = nil
   end
   label.ImageTransparency = 1
-  label.Image = source
+  assign()
   motion:to(label, { ImageTransparency = target }, 0.42)
   motion:to(previous, { ImageTransparency = 1 }, 0.42, function()
     previous:Destroy()
@@ -396,10 +405,11 @@ function Assets.applyRecolor(imageLabel, icon, motion)
     local name = Theme.current.Palette
     local file = Theme.current.Style.Logo
     task.delay(0, function()
-      local source = (file and Icons.themeImage(file)) or Icons.resolveLogo()
+      local themed = file and Icons.themeImage(file)
+      local source = themed or Icons.resolveLogo()
       if motion and source ~= imageLabel.Image then preload(source) end
       if source and requests[imageLabel] == ticket and Theme.current.Palette == name and imageLabel.Parent and registry[icon] and registry[icon].Builtin then
-        swapLogo(imageLabel, source, motion)
+        swapLogo(imageLabel, source, motion, themed and file)
       end
     end)
   end
@@ -436,6 +446,25 @@ function Assets.createIcon(parent, icon, properties)
   Assets.applyRecolor(label, icon)
   return label
 end
+function Assets.logo(holder, id, motion)
+  local old = holder:FindFirstChild("Icon")
+  if old and old:GetAttribute("ExodusAsset") == id then return end
+  local nextIcon = id and Assets.createIcon(holder, id, { Size = UDim2.fromScale(1, 1) })
+  holder.Visible = not not nextIcon
+  if old then
+    requests[old] = nil
+    if swaps[old] then swaps[old]() end
+    if motion and nextIcon then
+      old.Name = "PreviousLogo"
+      nextIcon.ImageTransparency = 1
+      motion:to(nextIcon, { ImageTransparency = 0 }, 0.42)
+      motion:to(old, { ImageTransparency = 1 }, 0.42, function() old:Destroy() end)
+    else
+      old:Destroy()
+    end
+  end
+end
+
 function Assets.captionIcon(holder, padding, inset, size, gap)
   local gutter = inset + size + gap
   padding.PaddingLeft = UDim.new(0, gutter)

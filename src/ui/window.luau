@@ -36,7 +36,7 @@ function WindowModule.create(lib, config)
   end
   config = table.clone(config or {})
   if config.AllowOffscreen == nil then config.AllowOffscreen = true end
-  if type(config.Title) ~= "string" or config.Title == "" then config.Title = "Exodus" end
+  if type(config.Title) ~= "string" then config.Title = "" end
   if config.OnRestart ~= nil and type(config.OnRestart) ~= "function" then
     warn("[ExodusUi] CreateWindow: OnRestart precisa ser uma função.")
     config.OnRestart = nil
@@ -62,7 +62,8 @@ function WindowModule.create(lib, config)
   local navLimit = math.floor(State.clampNumber(config.NavLimit, 1, 100, 8))
   local footerLimit = math.floor(State.clampNumber(config.FooterLimit, 1, 20, 4))
   local font = Spec.resolveFont(config.Font or lib._defaultFont or Enum.Font.Gotham)
-  local logo = config.Logo or lib._defaultLogo or "exodus.logo"
+  local logo = config.Logo
+  if logo == nil then logo = lib._defaultLogo end
   if config.Folder then lib:SetConfigFolder(config.Folder) end
   local folder = lib._configFolder
   local minimizeKey = config.MinimizeKey or Enum.KeyCode.LeftControl
@@ -164,6 +165,10 @@ function WindowModule.create(lib, config)
   logoHolder.Position = UDim2.new(0, Spec.INSET, 0.5, 0)
   logoHolder.Size = UDim2.fromOffset(metrics.LOGO_SIZE, metrics.LOGO_SIZE)
   logoHolder.Parent = titleBar
+  local function titleInset()
+    return Spec.INSET + (logoHolder.Visible and metrics.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP or 0)
+  end
+
   local titleLabel = Instance.new("TextLabel")
   titleLabel.Name = "Title"
   titleLabel.BackgroundTransparency = 1
@@ -173,8 +178,6 @@ function WindowModule.create(lib, config)
   titleLabel.Font = Enum.Font.GothamBold
   titleLabel.TextSize = Spec.TITLE_TEXT_SIZE
   titleLabel.TextXAlignment = Enum.TextXAlignment.Left
-  titleLabel.Position =
-    UDim2.fromOffset(Spec.INSET + metrics.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, config.SubTitle and metrics.TITLEBAR_TITLE_Y_SUB or metrics.TITLEBAR_TITLE_Y)
   titleLabel.Size = UDim2.new(1, -Spec.TITLEBAR_TITLE_RIGHT, 0, Spec.TITLEBAR_TITLE_H)
   titleLabel.Parent = titleBar
   local heart = Instance.new("Frame")
@@ -203,7 +206,6 @@ function WindowModule.create(lib, config)
     subtitleLabel.Font = Enum.Font.Gotham
     subtitleLabel.TextSize = Spec.TEXT.small
     subtitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-    subtitleLabel.Position = UDim2.fromOffset(Spec.INSET + metrics.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, metrics.TITLEBAR_TITLE_Y_SUB + Spec.TITLEBAR_TITLE_H)
     subtitleLabel.Size = UDim2.new(1, -Spec.TITLEBAR_TITLE_RIGHT, 0, Spec.TITLEBAR_SUB_H)
     subtitleLabel.Parent = titleBar
   end
@@ -314,18 +316,6 @@ function WindowModule.create(lib, config)
   reopenLetter.TextYAlignment = Enum.TextYAlignment.Center
   reopenLetter.Parent = reopen
   local launcherLetter = config.LauncherContent == "letter"
-  local function applyLauncherContent()
-    if launcherLetter then
-      local title = config.Title or ""
-      reopenLetter.Text = title ~= "" and title:sub(1, 1):upper() or "E"
-      reopenLogo.Visible = false
-      reopenLetter.Visible = true
-    else
-      reopenLetter.Visible = false
-      reopenLogo.Visible = true
-    end
-  end
-  applyLauncherContent()
   corner(reopen, launcherShape == "square" and (Spec.RADIUS.miniSquare or 12) or (theme.RadiusTable.Pill or 999))
   Motion.outline(reopen, true)
   local launcherPress, launcherRelease = Motion.pressScale(motion, launcher, Spec.LAUNCHER_PRESS_SCALE)
@@ -398,19 +388,32 @@ function WindowModule.create(lib, config)
   }
   Navigation.attach(window, ctx)
   Shortcuts.attach(window, lifetime, Overlay.busy)
-  local function applyLogo()
-    for _, child in ipairs(logoHolder:GetChildren()) do
-      child:Destroy()
+  local function layoutBrand()
+    local title = window.Title
+    local inset = titleInset()
+    titleLabel.Position = UDim2.fromOffset(inset, subtitleLabel and metrics.TITLEBAR_TITLE_Y_SUB or metrics.TITLEBAR_TITLE_Y)
+    if subtitleLabel then
+      subtitleLabel.Position = UDim2.fromOffset(inset, title == "" and metrics.TITLEBAR_TITLE_Y or metrics.TITLEBAR_TITLE_Y_SUB + Spec.TITLEBAR_TITLE_H)
     end
-    if logo then Assets.createIcon(logoHolder, logo, { Size = UDim2.fromScale(1, 1) }) end
-    if not launcherLetter then
-      for _, child in ipairs(reopenLogo:GetChildren()) do
-        child:Destroy()
-      end
-      Assets.createIcon(reopenLogo, logo, { Size = UDim2.fromScale(1, 1) })
-    end
+    heart.Visible = title ~= "" and theme.Style.Heart == true
+    if heart.Visible and not heart:FindFirstChild("Icon") then Assets.createIcon(heart, "exodus.catalog.heart", { Size = UDim2.fromOffset(11, 11) }) end
+    reopenLetter.Text = launcherLetter and title ~= "" and title:sub(1, utf8.offset(title, 2) - 1):upper() or "☰"
+    reopenLetter.TextColor3 = Spec.textColor(reopenLetter, theme.Text)
+    reopenLetter.Visible = not reopenLogo.Visible
+    if window._headers then window:_headers() end
+    alignHeart()
   end
-  applyLogo()
+  local function applyLogo(animated)
+    local id = logo
+    if type(id) == "table" then
+      id = logo[theme.Palette]
+      if id == nil then id = logo.Default end
+    end
+    if id == true then id = "exodus.logo" end
+    Assets.logo(logoHolder, id, animated and motion)
+    Assets.logo(reopenLogo, not launcherLetter and id, animated and motion)
+    layoutBrand()
+  end
   local pendingBarAction
   local function cancelBarAction()
     local pending = pendingBarAction
@@ -460,10 +463,7 @@ function WindowModule.create(lib, config)
     titleBar:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, t.RadiusTable.TitleBar)
     reopen.BackgroundTransparency = t.TransparencyTable.FloatingButton
     titleBar.BackgroundColor3 = t.TitleBar
-    heart.Visible = t.Style.Heart == true
-    if heart.Visible and not heart:FindFirstChild("Icon") then Assets.createIcon(heart, "exodus.catalog.heart", { Size = UDim2.fromOffset(11, 11) }) end
-    if window._headers then window:_headers() end
-    alignHeart()
+    applyLogo(animated)
     titleLabel.TextColor3 = Spec.textColor(titleLabel, t.Text)
     if subtitleLabel then
       subtitleLabel.TextColor3 = Spec.textColor(subtitleLabel, t.TextMuted)
@@ -1196,7 +1196,7 @@ function WindowModule.create(lib, config)
     text = text or ""
     window.Title = text
     titleLabel.Text = text
-    if launcherLetter then reopenLetter.Text = text ~= "" and text:sub(1, 1):upper() or "E" end
+    layoutBrand()
   end
   function window:SetSubTitle(text)
     if text == nil or text == "" then
@@ -1204,7 +1204,7 @@ function WindowModule.create(lib, config)
         subtitleLabel:Destroy()
         subtitleLabel = nil
       end
-      titleLabel.Position = UDim2.fromOffset(Spec.INSET + metrics.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, metrics.TITLEBAR_TITLE_Y)
+      layoutBrand()
       return
     end
     if not subtitleLabel then
@@ -1217,12 +1217,11 @@ function WindowModule.create(lib, config)
       subtitleLabel.Font = Enum.Font.Gotham
       subtitleLabel.TextSize = Spec.TEXT.small
       subtitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-      subtitleLabel.Position = UDim2.fromOffset(Spec.INSET + metrics.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, metrics.TITLEBAR_TITLE_Y_SUB + Spec.TITLEBAR_TITLE_H)
       subtitleLabel.Size = UDim2.new(1, -Spec.TITLEBAR_TITLE_RIGHT, 0, Spec.TITLEBAR_SUB_H)
       subtitleLabel.Parent = titleBar
     end
     subtitleLabel.Text = text
-    titleLabel.Position = UDim2.fromOffset(Spec.INSET + metrics.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP, metrics.TITLEBAR_TITLE_Y_SUB)
+    layoutBrand()
   end
   function window:IsMinimized() return window._minimized == true end
   function window:SetLogo(image)
