@@ -362,6 +362,13 @@ local function entranceAndComponents()
     assert(panel.Size.X.Offset == originalSize.X.Offset and panel.Position == originalPosition)
     deferTweens = false
   end
+  local viewport = window:GetTabs()[1].Instance
+  viewport.CanvasPosition = Vector2.new(0, 192)
+  local nested = Instance.new("ScrollingFrame")
+  nested.Name = "NestedScroll"
+  nested.CanvasPosition = Vector2.new(31, 16)
+  nested.Parent = viewport
+  Instance.cloneTree = true
   local image = star.Image
   local border = rating.Instance:FindFirstChildOfClass("UIStroke")
   for _, theme in ipairs({ "Light", "Dark", "Exodus" }) do
@@ -374,12 +381,27 @@ local function entranceAndComponents()
     rating:SetVisible(true)
     assert(border.Transparency < 1 and star.Image == image and find(star, "Fill").Image ~= image)
   end
+  Instance.cloneTree = false
   local reveal = panel:FindFirstChild("ThemeReveal")
+  local views = {}
+  for _, node in ipairs(reveal:GetDescendants()) do
+    if node.Name == "NestedScroll" then
+      assert(node.CanvasPosition.X == 31 and node.Parent.CanvasPosition.Y == 192)
+      node.CanvasPosition = Vector2.new(0, 0)
+      table.insert(views, node)
+    end
+  end
+  assert(#views == 2 and not viewport:GetAttribute("ExodusSnapshotOffset"))
   local circle = reveal:FindFirstChild("Circle")
   assert(circle.Size.X.Offset == 0 and circle:FindFirstChildOfClass("UICorner").CornerRadius.Scale == 0.5)
   for _ = 1, 25 do
     frames:Fire(1 / 60)
   end
+  for _, node in ipairs(views) do
+    assert(node.CanvasPosition.Y == 16 and node.Parent.CanvasPosition.Y == 192)
+  end
+  assert(viewport.CanvasPosition.Y == 192)
+  nested:Destroy()
   assert(circle.Size.X.Offset > 0 and circle.Size.X.Offset == circle.Size.Y.Offset)
   for _ = 1, 30 do
     frames:Fire(1 / 60)
@@ -743,7 +765,7 @@ local function desktopVisuals()
   local blur = panel:FindFirstChild("ExodusBlur")
   assert(blur and blur.Enabled and blur.Strength == Enum.UIBlurStrength.Heavy)
   assert(panel:FindFirstChild("Reflection") and panel:FindFirstChild("ExodusShadow"))
-  local tab = win:AddTab("Principal")
+  local tab = win:AddTab({ Title = "Principal", Icon = "exodus.settings" })
   local row = tab:AddSubPage("Visual"):AddRow()
   local left = row:AddSection("Tema")
   local right = row:AddGroup("Preferências", { Default = false })
@@ -754,6 +776,10 @@ local function desktopVisuals()
   for _, name in ipairs({ "Kawaii", "Escuro", "Claro", "Ghost Inc" }) do
     assert(lib:SetTheme(name))
     assert(toggle.Value and lib.Options.keep == toggle)
+    local caption = find(tab.NavButton, "Title").TextColor3
+    assert(find(tab.NavButton, "Icon").ImageColor3 == caption)
+    if name == "Claro" then assert(caption.R == 1) end
+    if name == "Escuro" then assert(caption.R == 0) end
     assert(panel:FindFirstChild("ExodusBlur") == blur)
     local artwork = panel:FindFirstChild("ThemeArtwork")
     assert(artwork.Visible == (name == "Kawaii"))
@@ -804,6 +830,15 @@ local function desktopVisuals()
   assert(fill.BackgroundColor3 == gold)
   lib:SetAccent(nil)
   assert(picker.Value.R == 0 and track.BackgroundColor3.R == 0 and fill.BackgroundColor3.R == 0)
+  local mint = Color3.fromRGB(170, 255, 210)
+  lib:CreateTheme("Mint", { Base = Color3.new(0, 0, 0), Variation = Color3.new(1, 1, 1), Contrast = mint })
+  local palette = lib:SetTheme("Mint")
+  assert(palette.Text == mint and palette.InputText == mint and palette.Icon == mint)
+  assert(palette.Checkmark.R == 0 and palette.HeaderButtonActive.R == 1)
+  tab:SetIcon("exodus.catalog.back")
+  assert(find(tab.NavButton, "Icon").ImageColor3.R == 0)
+  lib:SetAccent(Color3.new(0, 0, 0))
+  assert(find(tab.NavButton, "Icon").ImageColor3 == mint)
   lib:CreateTheme("Flat", { Blur = { Enabled = false } })
   lib:SetTheme("Flat")
   assert(not panel:FindFirstChild("ExodusBlur"))

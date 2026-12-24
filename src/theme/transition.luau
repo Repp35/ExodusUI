@@ -9,14 +9,21 @@ local Transition = {}
 
 -- snapshot
 local function snapshot(panel, objects)
-  local excluded = {}
+  local excluded, saved = {}, {}
   for _, node in ipairs(objects) do
+    if node:IsA("ScrollingFrame") and node.CanvasPosition then
+      table.insert(saved, { node, node:GetAttribute("ExodusSnapshotOffset") })
+      node:SetAttribute("ExodusSnapshotOffset", node.CanvasPosition)
+    end
     if node.Archivable and (node:IsA("LuaSourceContainer") or node.ClassName == "UIBlur" or (node:IsA("GuiObject") and not node.Visible)) then
       node.Archivable = false
       table.insert(excluded, node)
     end
   end
   local ok, copy = pcall(function() return panel:Clone() end)
+  for _, item in ipairs(saved) do
+    item[1]:SetAttribute("ExodusSnapshotOffset", item[2])
+  end
   for _, node in ipairs(excluded) do
     node.Archivable = true
   end
@@ -36,7 +43,8 @@ function Transition.prepare(objects, animate, panel, motion)
   local before = animate and snapshot(panel, objects)
   for _, object in ipairs(objects) do
     local asset = object:GetAttribute("ExodusAsset")
-    if asset then Assets.applyRecolor(object, asset, animate and motion) end
+    -- The reveal already animates the palette. Its new snapshot needs final tints.
+    if asset then Assets.applyRecolor(object, asset, animate and asset == "exodus.logo" and motion) end
   end
   return before
 end
@@ -77,6 +85,17 @@ function Transition.play(before, lifetime, panel)
   corner.Parent = mask
   after.Size = UDim2.fromOffset(w, h)
   after.Parent = mask
+  -- Parenting and automatic canvas sizing can reset cloned scroll views.
+  local offsets = {}
+  for _, node in ipairs(layer:GetDescendants()) do
+    if node:IsA("ScrollingFrame") then
+      local offset = node:GetAttribute("ExodusSnapshotOffset")
+      if offset then
+        offsets[node] = offset
+        node:SetAttribute("ExodusSnapshotOffset", nil)
+      end
+    end
+  end
   local stop
   local function finish()
     if stop then
@@ -84,6 +103,7 @@ function Transition.play(before, lifetime, panel)
       stop = nil
     end
     if layer then
+      table.clear(offsets)
       layer:Destroy()
       layer = nil
     end
@@ -92,10 +112,16 @@ function Transition.play(before, lifetime, panel)
     local r = radius * progress
     mask.Size = UDim2.fromOffset(2 * r, 2 * r)
     after.Position = UDim2.fromOffset(r - x, r - y)
-    layer.GroupTransparency = progress ^ 5
+    local ready = true
+    for node, offset in pairs(offsets) do
+      if node.CanvasPosition ~= offset then node.CanvasPosition = offset end
+      if node.CanvasPosition ~= offset then ready = false end
+    end
+    layer.GroupTransparency = ready and progress ^ 5 or 1
   end
-  draw(0)
+  layer.GroupTransparency = 1
   layer.Parent = panel
+  draw(0)
   local function cubic(t) return t < 0.5 and 4 * t ^ 3 or 1 - 4 * (1 - t) ^ 3 end
   stop = Motion.frames(lifetime, Motion.Duration.Theme, draw, finish, cubic)
   if not stop then finish() end

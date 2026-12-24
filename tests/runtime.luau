@@ -183,6 +183,15 @@ function methods:Clone()
   for _, key in ipairs({ "Text", "Size", "Color", "Orientation" }) do
     copy[key] = self[key]
   end
+  if Instance.cloneTree then
+    copy.Name = self.Name
+    for key, value in pairs(self._attributes) do
+      copy:SetAttribute(key, value)
+    end
+    for _, child in ipairs(self:GetChildren()) do
+      if child.Archivable ~= false then child:Clone().Parent = copy end
+    end
+  end
   return copy
 end
 function methods:IsA(class)
@@ -1693,8 +1702,8 @@ local function apiTests()
   assert(dlTabIcon and dlTabIcon.Image == "rbxasset://ExodusUi/ui_catalog_1_back.png", "catalog icon uses the GitHub raw download")
   assert(table.find(downloadedUrls, "https://raw.githubusercontent.com/Repp35/ExodusUi/main/assets/catalog/back.png"), "back.png downloads from assets/catalog")
   local dlTint = dlTabIcon.ImageColor3
-  local dlAccent = api:GetTheme().AccentLight
-  assert(dlTint.R == dlAccent.R and dlTint.G == dlAccent.G and dlTint.B == dlAccent.B, "catalog Recolorable icon gets AccentLight")
+  local dlAccent = dlTab.NavButton:FindFirstChild("Title").TextColor3
+  assert(dlTint.R == dlAccent.R and dlTint.G == dlAccent.G and dlTint.B == dlAccent.B, "selected catalog icon matches its title")
   local dlLogo = find(dlWin.Instance, "LogoHolder"):FindFirstChildOfClass("ImageLabel")
   assert(dlLogo and dlLogo.Image:match("^rbxasset://ExodusUi/ui_logo_ghost_%d+%.png$"), "logo uses the downloaded ghost PNG")
   assert(table.find(downloadedUrls, "https://raw.githubusercontent.com/Repp35/ExodusUi/main/assets/ghost-logo.png"), "ghost logo downloads from assets")

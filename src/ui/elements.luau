@@ -100,7 +100,6 @@ local function bindAccent(handle, repaint)
   function handle:SetAccent(color)
     if self._destroyed or (color ~= nil and typeof(color) ~= "Color3") then return false end
     self._accent = color
-    self._accentInk = color and Theme.ink(color)
     if repaint then
       repaint()
     else
@@ -329,7 +328,7 @@ function Elements.addToggle(ctx, parent, id, config)
   local handle
   local function apply(value)
     local on = value == true
-    local ink = handle._accentInk or theme.AccentInk
+    local ink = Theme.foreground(handle._accent or theme.ToggleToggled)
     ctx.motion:to(track, { BackgroundColor3 = on and (handle._accent or theme.ToggleToggled) or theme.ToggleSlider })
     ctx.motion:to(thumb, {
       BackgroundColor3 = on and ink or theme.ToggleThumb,
@@ -712,7 +711,7 @@ function Elements.addDropdown(ctx, parent, id, config)
     for item, option in pairs(options) do
       local selected = option == value or (multi and table.find(value, option))
       ctx.motion:to(item, { BackgroundColor3 = selected and (handle._accent or theme.DropdownSelected) or theme.DropdownOption })
-      item.TextColor3 = Spec.textColor(item, selected and (handle._accentInk or theme.AccentInk) or theme.DropdownOptionText)
+      item.TextColor3 = Spec.textColor(item, selected and Theme.foreground(handle._accent or theme.DropdownSelected) or theme.DropdownOptionText)
     end
     buttonLabel.Text = displayText(value)
     return true, value
@@ -809,7 +808,7 @@ local function addSegments(ctx, parent, id, config, withNumber)
     if not index then return #values == 0 end
     local colors = config.Colors or {}
     local selected = handle._accent or colors[value] or theme.SelectorColors[value] or theme.SelectionThumb
-    local ink = handle._accentInk or (colors[value] and Theme.ink(selected)) or theme.AccentInk or theme.Text
+    local ink = Theme.foreground(selected)
     ctx.motion:to(indicator, {
       Position = UDim2.new((index - 1) / count, Spec.SEGMENTED_PAD, 0, Spec.SEGMENTED_PAD),
       BackgroundColor3 = selected,
@@ -1071,7 +1070,7 @@ function Elements.addKeybind(ctx, parent, id, config)
   local pressedKey
   local function paintHeld()
     ctx.motion:to(button, { BackgroundColor3 = held and (handle._accent or theme.ToggleToggled) or theme.Keybind })
-    button.TextColor3 = Spec.textColor(button, held and (handle._accentInk or Theme.ink(handle._accent or theme.ToggleToggled)) or theme.Text)
+    button.TextColor3 = Spec.textColor(button, held and Theme.foreground(handle._accent or theme.ToggleToggled) or theme.Text)
   end
   bindAccent(handle, paintHeld)
   apply(handle.Value)
@@ -1499,13 +1498,13 @@ function Elements.addCheckbox(ctx, parent, id, config)
   })
   if not mark then return handle end
   local scoped = Scope.attach(ctx, handle.Instance)
-  local function paintMark() mark.ImageColor3 = handle._accentInk or Theme.current.Checkmark end
+  local function paintMark() Assets.foreground(mark, Theme.foreground(handle._accent or Theme.current.ToggleToggled)) end
   scoped.paints[1] = paintMark
   bindAccent(handle, function()
     handle._apply(handle.Value)
     paintMark()
   end)
-  mark.ImageColor3 = Theme.current.Checkmark
+  paintMark()
   local motion = Motion.new(scoped.lifetime, ctx.animations)
   local markScale = Instance.new("UIScale")
   markScale.Scale = handle.Value and 1 or Spec.CHECKBOX_MARK_SCALE_OFF

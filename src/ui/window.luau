@@ -482,7 +482,7 @@ function WindowModule.create(lib, config)
     reopen.BackgroundColor3 = t.FloatingButton
     reopen.TextColor3 = Spec.textColor(reopen, t.Text)
     for _, paint in pairs(window._paints) do
-      pcall(paint)
+      pcall(paint, true)
     end
     finishTransition = Transition.play(changes, lifetime, panel)
   end
@@ -601,7 +601,7 @@ function WindowModule.create(lib, config)
   if restoreMark then restoreMark.Visible = false end
   window._paints[#window._paints + 1] = function()
     border.Color = theme.Icon
-    if restoreMark then restoreMark.ImageColor3 = theme.Icon end
+    Assets.foreground(restoreMark, theme.Icon)
   end
   maximize.Visible = config.Maximizable ~= false
   headerAction("Close", "exodus.close", 5, askClose)
@@ -697,7 +697,7 @@ function WindowModule.create(lib, config)
         newHolder.BackgroundTransparency = 1
         Assets.captionIcon(newHolder, padding, Spec.FOOTER_BUTTON_ICON_X, Spec.ICON_SM, Spec.CARD_GAP)
         newHolder.Parent = button
-        Assets.createIcon(newHolder, icon, { Size = UDim2.fromScale(1, 1) })
+        Assets.foreground(Assets.createIcon(newHolder, icon, { Size = UDim2.fromScale(1, 1) }), button.TextColor3)
       end
     end
     footerButton:SetIcon(buttonConfig.Icon)
@@ -739,15 +739,10 @@ function WindowModule.create(lib, config)
       button.BackgroundTransparency = t.TransparencyTable[token]
       button:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, t.RadiusTable.HeaderButton)
       button.BackgroundColor3 = t[token]
-      local ink = t.Text
-      if id == "close" or id == "reload" then
-        if t.Palette == "Claro" or t.Palette == "Escuro" then ink = Color3.new(1, 1, 1) end
-        if id == "reload" and t.AccentInk then ink = t.AccentInk end
-        local holder = button:FindFirstChild("IconHolder")
-        local image = holder and holder:FindFirstChild("Icon")
-        if image and (t.AccentInk or t.Palette == "Claro" or t.Palette == "Escuro") then image.ImageColor3 = ink end
-      end
+      local ink = Theme.foreground(t[token], button.BackgroundTransparency, t.Panel)
       button.TextColor3 = Spec.textColor(button, ink)
+      local holder = button:FindFirstChild("IconHolder")
+      Assets.foreground(holder and holder:FindFirstChild("Icon"), button.TextColor3)
     end
     buttonCtx.paints[1] = paintFooter
     paintFooter()
@@ -1361,10 +1356,10 @@ function WindowModule.create(lib, config)
     end
     window._tabs[#window._tabs + 1] = tab
     window:_headers()
-    tab._paint = function()
+    tab._paint = function(repainting)
       local t = Theme.current
       local active = window._selectedTab == tab
-      motion:to(navButton, { BackgroundColor3 = active and t.HeaderButtonActive or t.PageButton })
+      motion:to(navButton, { BackgroundColor3 = active and t.HeaderButtonActive or t.PageButton }, repainting and 0 or nil)
       motion:to(navButton, { BackgroundTransparency = active and 0.24 or 0.96 })
       local opacity = active and 0.55 or 0.91
       navButton:SetAttribute("RestingEdge", opacity)
@@ -1372,13 +1367,9 @@ function WindowModule.create(lib, config)
       navLabel.TextTransparency = active and 0 or 0.12
       local holder = navButton:FindFirstChild("IconHolder")
       local icon = holder and holder:FindFirstChild("Icon")
-      local selectedInk = t.AccentInk or (t.Palette == "Claro" and Color3.new(1, 1, 1))
-      if icon and selectedInk then
-        local id = icon:GetAttribute("ExodusAsset")
-        Assets.applyRecolor(icon, id)
-        if active and icon.ImageColor3 ~= Color3.new(1, 1, 1) then icon.ImageColor3 = selectedInk end
-      end
+      local selectedInk = Theme.foreground(t.HeaderButtonActive, 0.24, t.Surface)
       navLabel.TextColor3 = Spec.textColor(navLabel, active and selectedInk or t.Text)
+      Assets.foreground(icon, active and navLabel.TextColor3 or nil)
       local navCorner = navButton:FindFirstChildOfClass("UICorner")
       if navCorner then navCorner.CornerRadius = UDim.new(0, t.RadiusTable.TitleBar or Spec.RADIUS.titleBar) end
     end

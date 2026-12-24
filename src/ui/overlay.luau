@@ -566,8 +566,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
     button.Text = hasText and buttonConfig.Title or (hasIcon and "" or "OK")
     button.TextColor3 = buttonConfig.TextColor
       or config.TextColor
-      or (style == "primary" and theme.AccentInk)
-      or ((style == "danger" or style == "primary") and Color3.new(1, 1, 1) or theme.Text)
+      or Theme.foreground(button.BackgroundColor3)
     button.TextTruncate = Enum.TextTruncate.AtEnd
     button.Font = Enum.Font.GothamMedium
     button.TextSize = Spec.TEXT.control
@@ -586,7 +585,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
         holder.Position = UDim2.fromScale(0.5, 0.5)
       end
       holder.Parent = button
-      Assets.createIcon(holder, buttonConfig.Icon)
+      Assets.foreground(Assets.createIcon(holder, buttonConfig.Icon), button.TextColor3)
       if not iconOnly then
         local textPadding = Instance.new("UIPadding")
         Assets.captionIcon(holder, textPadding, Spec.DIALOG_BUTTON_ICON_X, Spec.ICON, Spec.CARD_GAP)

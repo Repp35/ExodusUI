@@ -859,6 +859,7 @@ function Tab.create(ctx, pageParent, navButton, config, parentTab)
       label.Position = UDim2.fromOffset(inset, 0)
       label.Size = UDim2.new(1, -inset - Spec.NAV_LABEL_RIGHT, 1, 0)
     end
+    if tab._paint then tab._paint() end
   end
   function tab:SetVisible(visible)
     if destroyed then return end

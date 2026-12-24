@@ -182,6 +182,26 @@ local function resolve(defaults, overrides)
   return out
 end
 
+local function luminance(color)
+  local function linear(v) return v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
+  return 0.2126 * linear(color.R) + 0.7152 * linear(color.G) + 0.0722 * linear(color.B)
+end
+
+function Theme.ink(background, preferred)
+  local l = luminance(background)
+  if preferred then
+    local p = luminance(preferred)
+    if (math.max(l, p) + 0.05) / (math.min(l, p) + 0.05) >= 4.5 then return preferred end
+  end
+  local blackRatio, whiteRatio = (l + 0.05) / 0.05, 1.05 / (l + 0.05)
+  return blackRatio >= whiteRatio and rgb(0, 0, 0) or rgb(255, 255, 255)
+end
+
+function Theme.foreground(background, transparency, under)
+  if transparency and under then background = Palettes.mix(background, under, transparency) end
+  return Theme.ink(background, Theme.current.Contrast)
+end
+
 -- theme / create theme
 function Theme.createTheme(name, tokens)
   if type(name) ~= "string" or name == "" then
@@ -193,6 +213,15 @@ function Theme.createTheme(name, tokens)
     return nil
   end
   tokens = table.clone(tokens)
+  local contrast = typeof(tokens.Contrast) == "Color3" and tokens.Contrast or nil
+  if typeof(tokens.Base) == "Color3" then
+    local base = tokens.Base
+    local variation = typeof(tokens.Variation) == "Color3" and tokens.Variation or Theme.ink(base)
+    local generated = Palettes.generate(base, variation, Theme.ink(base, contrast))
+    for key, value in pairs(generated) do
+      if tokens[key] == nil then tokens[key] = value end
+    end
+  end
   local aliases = {
     Text = { "PageTitle", "TextMuted" },
     Background = { "Panel" },
@@ -216,6 +245,7 @@ function Theme.createTheme(name, tokens)
   if not (type(tokens.RadiusTable) == "table" and type(tokens.RadiusTable.Panel) == "number") then
     resolved.RadiusTable.Panel = resolved.RadiusTable.TitleBar + Spec.TITLEBAR_INSET
   end
+  resolved.Contrast = contrast
   resolved.Name = name
   Theme.themes[name] = resolved
   return resolved
@@ -223,11 +253,6 @@ end
 Palettes.install(Theme.createTheme)
 local aliases = { Dark = "Escuro", Light = "Claro", Ghost = "Exodus", ["Ghost Inc"] = "Exodus", Kwaii = "Kawaii" }
 local accents = {}
-function Theme.ink(color)
-  local function linear(v) return v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
-  local luminance = 0.2126 * linear(color.R) + 0.7152 * linear(color.G) + 0.0722 * linear(color.B)
-  return luminance > 0.179 and rgb(0, 0, 0) or rgb(255, 255, 255)
-end
 function Theme.setAccent(color)
   if color ~= nil and typeof(color) ~= "Color3" then return nil end
   accents[Theme.currentName] = color
@@ -244,7 +269,7 @@ function Theme.setTheme(name)
   local resolved = resolve(Exodus, definition)
   resolved.Name = (requested == "Light" or requested == "Dark") and requested or name
   resolved.Palette = name
-  if name == "Escuro" then resolved.AccentInk = Theme.ink(resolved.Accent) end
+  resolved.Contrast = definition.Contrast
   local accent = accents[name]
   if accent then
     for _, key in ipairs({
@@ -272,9 +297,12 @@ function Theme.setTheme(name)
     for key in pairs(resolved.SelectorColors) do
       resolved.SelectorColors[key] = accent
     end
-    resolved.AccentInk = Theme.ink(accent)
-    resolved.Checkmark = resolved.AccentInk
   end
+  resolved.AccentInk = Theme.ink(resolved.Accent, resolved.Contrast)
+  resolved.Checkmark = Theme.ink(resolved.ToggleToggled, resolved.Contrast)
+  resolved.ToggleThumb = Theme.ink(resolved.ToggleSlider, resolved.Contrast)
+  resolved.Icon = Theme.ink(resolved.Surface, resolved.Contrast or resolved.Icon)
+  resolved.AccentLight = Theme.ink(resolved.Surface, resolved.Contrast or resolved.AccentLight)
   local base, ink, opacity = resolved.Background, resolved.Element, 1 - resolved.TransparencyTable.Element
   resolved.NestedElement = Color3.new(base.R + (ink.R - base.R) * opacity, base.G + (ink.G - base.G) * opacity, base.B + (ink.B - base.B) * opacity)
   table.clear(Theme.current)

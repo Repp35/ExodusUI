@@ -408,10 +408,14 @@ Notificações e diálogos aceitam `TextColor`, `TitleColor` e `ContentColor`. O
 
 ```lua
 ExodusUi:CreateTheme("MeuTema", {
-    Background, Surface, Accent, AccentLight, Text, TextMuted,
-    Outline, Success, Warning, Error, Radius, Transparency,
+    Base = Color3.fromRGB(18, 16, 28),
+    Variation = Color3.fromRGB(178, 145, 255),
+    Contrast = Color3.fromRGB(245, 240, 255), -- opcional
 })
+ExodusUi:SetTheme("MeuTema")
 ```
+
+`Base` gera as superfícies e `Variation` define os destaques. A UI usa `Contrast` quando a relação de contraste com o fundo chega a 4,5 para 1. Se a cor for omitida ou ficar pouco legível, a UI escolhe preto ou branco por estado. Ícones recoloríveis acompanham o texto nos botões e abas selecionadas. É possível sobrescrever tokens individuais.
 
 Os temas incluídos são `Exodus` (padrão), `Kawaii`, `Claro` e `Escuro`. Os nomes antigos `Dark` e `Light` continuam aceitos. O Ghost padrão troca de imagem conforme a paleta e a arte Kawaii usa PNGs em `assets/themes`. Uma logo personalizada é preservada.
 

@@ -50,11 +50,6 @@ local function palette(base, header, card, field, raised, text, muted, accent, a
     "ReloadButton",
     "AccentPink",
   })
-  if text.R > 0.8 and accent.R > 0.75 then
-    tokens.ToggleThumb = field
-    tokens.SliderThumb = field
-    tokens.Checkmark = field
-  end
   return tokens
 end
 local function neutral(tokens, selected, danger)
@@ -72,6 +67,24 @@ local function neutral(tokens, selected, danger)
   opacity.Navigation = 0.14
   opacity.SecondaryText = 0.04
   opacity.PageDescription = 0.06
+  return tokens
+end
+
+-- Derive surfaces from a single base, keeping the accent independent.
+function Palettes.mix(a, b, amount)
+  return Color3.new(a.R + (b.R - a.R) * amount, a.G + (b.G - a.G) * amount, a.B + (b.B - a.B) * amount)
+end
+
+function Palettes.generate(base, variation, contrast)
+  local function shade(amount) return Palettes.mix(base, contrast, amount) end
+  local tokens = palette(base, shade(0.06), shade(0.10), shade(0.04), shade(0.18), contrast, shade(0.78), variation, variation, contrast, shade(0.28))
+  tokens.SliderThumb = variation
+  tokens.DropdownSelected = variation
+  tokens.SelectionTrack = tokens.Input
+  tokens.SelectorColors = {}
+  for _, key in ipairs({ "CPS", "CPF", "MS", "Auto", "Toggle", "Hold" }) do
+    tokens.SelectorColors[key] = variation
+  end
   return tokens
 end
 
