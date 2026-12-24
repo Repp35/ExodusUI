@@ -119,10 +119,10 @@ function Controls.slider(parent, life, motion, spec)
     motion:to(thumb, { Position = UDim2.fromScale(value, 0.5) }, duration)
   end
   function slider:OnChanged(callback) onChange = callback end
-  function slider:Paint()
+  function slider:Paint(accent)
     rail.BackgroundColor3 = theme.SliderRail
-    fill.BackgroundColor3 = theme.SliderFill
-    thumb.BackgroundColor3 = theme.SliderThumb
+    fill.BackgroundColor3 = accent or theme.SliderFill
+    thumb.BackgroundColor3 = accent or theme.SliderThumb
   end
   return slider
 end

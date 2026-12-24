@@ -11,6 +11,7 @@ local Elements = require(script.Parent.elements)
 local Scope = require(script.Parent.Parent.core.scope)
 local Motion = require(script.Parent.Parent.core.motion)
 local Expand = require(script.Parent.Parent.foundation.expand)
+local Depth = require(script.Parent.Parent.theme.depth)
 local Tab = {}
 
 -- corner
@@ -230,6 +231,7 @@ local function makeAdder(ctx, parent)
       if type(config) == "table" and config.Locked and handle.SetLocked then handle:SetLocked(true) end
       function handle:SetTextColor(color, role) Spec.setTextColor(card, color, role) end
       if type(config) == "table" then
+        if config.Accent and handle.SetAccent then handle:SetAccent(config.Accent) end
         if config.TextColor then handle:SetTextColor(config.TextColor) end
         if config.TitleColor then handle:SetTextColor(config.TitleColor, "Title") end
         if config.DescriptionColor then handle:SetTextColor(config.DescriptionColor, "Description") end
@@ -270,6 +272,7 @@ local function makeAdder(ctx, parent)
         clip.Visible = alwaysVisible
         local containerHandles = {}
         local childCtx = table.clone(branch)
+        childCtx.nested = true
         if not Spec.CHILD_OUTLINE then childCtx.noCardOutline = true end
         if not alwaysVisible then
           childCtx.registerCallback = function(childHandle)
@@ -312,6 +315,11 @@ local function makeAdder(ctx, parent)
             local cardEdge = card:FindFirstChildOfClass("UIStroke")
             if cardEdge then cardEdge.Transparency = 1 end
           end
+          -- Only the outer branch casts a shadow. A transparent card
+          -- still casts its own shadow over the parent background.
+          local shadow = card:FindFirstChild("ExodusShadow")
+          if shadow then shadow:Destroy() end
+          if not ctx.nested then Depth.shadow(wrapper, 9, 3, 0.84) end
           card:SetAttribute("CombinedCard", true)
           card.BackgroundTransparency = 1
           local cardEdge = card:FindFirstChildOfClass("UIStroke")

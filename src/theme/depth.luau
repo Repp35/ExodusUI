@@ -47,7 +47,7 @@ function Depth.edge(surface, edge, outer)
     Depth.shadow(surface, 24, 8, 0.68)
   elseif surface.Name == "TitleBar" then
     Depth.shadow(surface, 9, 3, 0.84)
-  elseif surface.Name == "Card" or surface.Name == "Group" then
+  elseif (surface.Name == "Card" or surface.Name == "Group") and not surface:GetAttribute("NestedCard") then
     Depth.shadow(surface, 9, 3, 0.84)
   elseif surface.Name == "Thumb" or surface.Name == "Track" then
     Depth.shadow(surface, 4, 1, 0.8)

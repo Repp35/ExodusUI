@@ -218,6 +218,19 @@ function Theme.createTheme(name, tokens)
 end
 Palettes.install(Theme.createTheme)
 local aliases = { Dark = "Escuro", Light = "Claro", Ghost = "Exodus", ["Ghost Inc"] = "Exodus", Kwaii = "Kawaii" }
+local accents = {}
+function Theme.ink(color)
+  local function linear(v) return v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
+  local luminance = 0.2126 * linear(color.R) + 0.7152 * linear(color.G) + 0.0722 * linear(color.B)
+  return luminance > 0.179 and rgb(0, 0, 0) or rgb(255, 255, 255)
+end
+
+function Theme.setAccent(color)
+  if color ~= nil and typeof(color) ~= "Color3" then return nil end
+  accents[Theme.currentName] = color
+  return Theme.setTheme(Theme.current.Name)
+end
+
 function Theme.setTheme(name)
   local requested = name
   if not Theme.themes[name] then name = aliases[name] or name end
@@ -229,6 +242,20 @@ function Theme.setTheme(name)
   local resolved = resolve(Exodus, definition)
   resolved.Name = (requested == "Light" or requested == "Dark") and requested or name
   resolved.Palette = name
+  local accent = accents[name]
+  if accent then
+    for _, key in ipairs({
+      "Accent", "HeaderButtonActive", "ToggleToggled", "SliderFill", "SliderThumb", "Scrollbar",
+      "FocusRing", "SectionAccent", "ActiveIndicator", "ProgressFill", "InputIndicator",
+      "CheckboxOn", "MiniAccentLine", "DialogScrollbar", "ReloadButton", "DialogButtonPrimary",
+      "DropdownSelected", "SelectionThumb",
+    }) do
+      resolved[key] = accent
+    end
+    for key in pairs(resolved.SelectorColors) do resolved.SelectorColors[key] = accent end
+    resolved.AccentInk = Theme.ink(accent)
+    resolved.Checkmark = resolved.AccentInk
+  end
   table.clear(Theme.current)
   for key, value in pairs(resolved) do
     Theme.current[key] = value

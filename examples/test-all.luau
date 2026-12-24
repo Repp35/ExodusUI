@@ -426,6 +426,11 @@ local function mount()
   -- configuration tab
   local ConfigTab = Window:AddTab({ Title = "Config", Description = "Configurações e aparência", Icon = "exodus.settings" })
   local Cfg = ConfigTab:AddSection("Config")
+  Cfg:AddColorpicker("MenuAccent", {
+    Title = "Cor principal",
+    Default = ExodusUi:GetTheme().Accent,
+    Callback = function(color) ExodusUi:SetAccent(color) end,
+  })
   Cfg:AddColorpicker("MenuTextColor", {
     Title = "Cor dos textos",
     Default = Color3.fromRGB(233, 240, 255),

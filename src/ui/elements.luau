@@ -33,6 +33,7 @@ local function makeCard(ctx, parent, config)
   pcall(function() inRow = parent:GetAttribute("InRow") == true end)
   local card = Instance.new("Frame")
   card.Name = "Card"
+  if ctx.nested then card:SetAttribute("NestedCard", true) end
   card.BackgroundColor3 = theme.Element
   card.BackgroundTransparency = theme.TransparencyTable.Element or 0.1
   card.BorderSizePixel = 0
@@ -92,6 +93,16 @@ local function makeCard(ctx, parent, config)
     end
   end
   return card, title, description, ctx
+end
+
+local function bindAccent(handle, repaint)
+  function handle:SetAccent(color)
+    if self._destroyed or (color ~= nil and typeof(color) ~= "Color3") then return false end
+    self._accent = color
+    self._accentInk = color and Theme.ink(color)
+    if repaint then repaint() else self._apply(self.Value) end
+    return true
+  end
 end
 
 -- new handle
@@ -249,6 +260,10 @@ local function registerOrWarn(ctx, id, handle, card)
     if card then pcall(function() card:Destroy() end) end
     return nil
   end
+  if handle.Kind == "Toggle" or handle.Kind == "Dropdown" or handle.Kind == "Segmented"
+    or handle.Kind == "RateSelector" or handle.Kind == "Rate" then
+    bindAccent(handle)
+  end
   local ok, accepted, normalized = pcall(handle._apply, handle.Value)
   if ok and accepted ~= false and normalized ~= nil then handle.Value = normalized end
   ctx.paints[#ctx.paints + 1] = function()
@@ -310,7 +325,7 @@ function Elements.addToggle(ctx, parent, id, config)
   local handle
   local function apply(value)
     local on = value == true
-    ctx.motion:to(track, { BackgroundColor3 = on and theme.ToggleToggled or theme.ToggleSlider })
+    ctx.motion:to(track, { BackgroundColor3 = on and (handle._accent or theme.ToggleToggled) or theme.ToggleSlider })
     ctx.motion:to(
       thumb,
       { Position = on and UDim2.new(1, -(Spec.TOGGLE_THUMB_INSET + Spec.TOGGLE_THUMB), 0.5, 0) or UDim2.new(0, Spec.TOGGLE_THUMB_INSET, 0.5, 0) }
@@ -382,8 +397,9 @@ function Elements.addSlider(ctx, parent, id, config)
   slider:OnChanged(function(fraction) handle:SetValue(rangeMin + fraction * (rangeMax - rangeMin)) end)
   ctx.paints[1] = function()
     valueLabel.TextColor3 = Spec.textColor(valueLabel, currentTheme().Text)
-    slider:Paint()
+    slider:Paint(handle._accent)
   end
+  bindAccent(handle, function() slider:Paint(handle._accent) end)
   return handle
 end
 
@@ -691,8 +707,8 @@ function Elements.addDropdown(ctx, parent, id, config)
     end
     for item, option in pairs(options) do
       local selected = option == value or (multi and table.find(value, option))
-      ctx.motion:to(item, { BackgroundColor3 = selected and theme.DropdownSelected or theme.DropdownOption })
-      item.TextColor3 = Spec.textColor(item, theme.DropdownOptionText)
+      ctx.motion:to(item, { BackgroundColor3 = selected and (handle._accent or theme.DropdownSelected) or theme.DropdownOption })
+      item.TextColor3 = Spec.textColor(item, selected and (handle._accentInk or theme.AccentInk) or theme.DropdownOptionText)
     end
     buttonLabel.Text = displayText(value)
     return true, value
@@ -783,17 +799,20 @@ local function addSegments(ctx, parent, id, config, withNumber)
   stroke(indicator)
   indicator.Parent = row
   local buttons = {}
+  local handle
   local function apply(value)
     local index = table.find(values, value)
     if not index then return #values == 0 end
     local colors = config.Colors or {}
+    local selected = handle._accent or colors[value] or theme.SelectorColors[value] or theme.SelectionThumb
+    local ink = handle._accentInk or (colors[value] and Theme.ink(selected)) or theme.AccentInk or theme.Text
     ctx.motion:to(indicator, {
       Position = UDim2.new((index - 1) / count, Spec.SEGMENTED_PAD, 0, Spec.SEGMENTED_PAD),
-      BackgroundColor3 = colors[value] or theme.SelectorColors[value] or theme.SelectionThumb,
+      BackgroundColor3 = selected,
     })
     for i, button in ipairs(buttons) do
       ctx.motion:to(button, {
-        TextColor3 = Spec.textColor(button, i == index and theme.Text or theme.TextMuted),
+        TextColor3 = Spec.textColor(button, i == index and ink or theme.TextMuted),
         TextTransparency = i == index and 0 or theme.TransparencyTable.SecondaryText,
       })
     end
@@ -801,7 +820,7 @@ local function addSegments(ctx, parent, id, config, withNumber)
   end
   local initial = config.Default
   if not table.find(values, initial) then initial = values[1] end
-  local handle = newHandle(ctx, id, withNumber and "RateSelector" or "Segmented", initial, apply, card, title)
+  handle = newHandle(ctx, id, withNumber and "RateSelector" or "Segmented", initial, apply, card, title)
   if not registerOrWarn(ctx, id, handle, card) then return nil end
   for index, option in ipairs(values) do
     local button = Instance.new("TextButton")
@@ -908,10 +927,10 @@ function Elements.addRate(ctx, parent, id, config)
     for index, star in ipairs(stars) do
       local active = index <= number
       ctx.motion:to(star, {
-        ImageColor3 = active and currentTheme().Accent or currentTheme().TextMuted,
+        ImageColor3 = active and (handle._accent or currentTheme().Accent) or currentTheme().TextMuted,
       }, Motion.Duration.Control, nil, Motion.Curve.Enter)
       ctx.motion:to(star:FindFirstChild("Fill"), {
-        ImageColor3 = currentTheme().Accent,
+        ImageColor3 = handle._accent or currentTheme().Accent,
         ImageTransparency = active and 0 or 1,
       }, Motion.Duration.Control, nil, Motion.Curve.Enter)
     end
@@ -1046,7 +1065,11 @@ function Elements.addKeybind(ctx, parent, id, config)
   if not registerOrWarn(ctx, id, handle, card) then return nil end
   function handle:GetState() return held end
   local pressedKey
-  local function paintHeld() ctx.motion:to(button, { BackgroundColor3 = held and currentTheme().ToggleToggled or currentTheme().Keybind }) end
+  local function paintHeld()
+    ctx.motion:to(button, { BackgroundColor3 = held and (handle._accent or theme.ToggleToggled) or theme.Keybind })
+    button.TextColor3 = Spec.textColor(button, held and (handle._accentInk or Theme.ink(handle._accent or theme.ToggleToggled)) or theme.Text)
+  end
+  bindAccent(handle, paintHeld)
   apply(handle.Value)
   local function change(active)
     held = active
@@ -1074,10 +1097,7 @@ function Elements.addKeybind(ctx, parent, id, config)
   connectClick(ctx, button, function()
     if handle._enabled and capture() then Motion.text(ctx.motion, button, "...", 0) end
   end)
-  ctx.paints[#ctx.paints + 1] = function()
-    button.BackgroundColor3 = held and currentTheme().ToggleToggled or currentTheme().Keybind
-    button.TextColor3 = Spec.textColor(button, currentTheme().Text)
-  end
+  ctx.paints[1] = paintHeld
   return handle
 end
 
@@ -1161,8 +1181,9 @@ function Elements.addProgressBar(ctx, parent, id, config)
   apply(handle.Value)
   ctx.paints[#ctx.paints + 1] = function()
     bar.BackgroundColor3 = currentTheme().SliderRail
-    fill.BackgroundColor3 = currentTheme().ProgressFill
+    fill.BackgroundColor3 = handle._accent or currentTheme().ProgressFill
   end
+  bindAccent(handle, function() fill.BackgroundColor3 = handle._accent or theme.ProgressFill end)
   return handle
 end
 
@@ -1474,7 +1495,12 @@ function Elements.addCheckbox(ctx, parent, id, config)
   })
   if not mark then return handle end
   local scoped = Scope.attach(ctx, handle.Instance)
-  scoped.paints[1] = function() mark.ImageColor3 = Theme.current.Checkmark end
+  local function paintMark() mark.ImageColor3 = handle._accentInk or Theme.current.Checkmark end
+  scoped.paints[1] = paintMark
+  bindAccent(handle, function()
+    handle._apply(handle.Value)
+    paintMark()
+  end)
   mark.ImageColor3 = Theme.current.Checkmark
   local motion = Motion.new(scoped.lifetime, ctx.animations)
   local markScale = Instance.new("UIScale")

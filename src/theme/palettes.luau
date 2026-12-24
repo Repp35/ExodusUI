@@ -90,27 +90,27 @@ function Palettes.install(register)
     rgb(207, 222, 248),
     rgb(86, 101, 126)
   )
-  dark.Checkmark = dark.Input
+  dark.Checkmark = gray(255)
   dark.ToggleToggled = rgb(45, 104, 214)
   register("Escuro", neutral(dark, rgb(41, 71, 117), rgb(161, 46, 66)))
   local light = palette(
-    rgb(230, 236, 245),
-    rgb(250, 252, 255),
-    rgb(255, 255, 255),
-    rgb(228, 235, 246),
-    rgb(188, 201, 220),
-    rgb(19, 31, 51),
-    rgb(62, 79, 104),
-    rgb(36, 87, 192),
-    rgb(22, 68, 164),
-    rgb(35, 58, 94),
-    rgb(153, 173, 202)
+    gray(240),
+    gray(252),
+    gray(255),
+    gray(230),
+    gray(193),
+    gray(20),
+    gray(70),
+    gray(0),
+    gray(0),
+    gray(26),
+    gray(168)
   )
   light.SliderThumb = light.Accent
   light.Success = rgb(15, 112, 78)
   light.Warning = rgb(146, 83, 8)
   light.Error = rgb(173, 37, 59)
-  register("Claro", neutral(light, rgb(196, 218, 255), light.Error))
+  register("Claro", neutral(light, gray(213), light.Error))
   register(
     "Kawaii",
     palette(

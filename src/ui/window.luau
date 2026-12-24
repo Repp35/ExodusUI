@@ -728,9 +728,10 @@ function WindowModule.create(lib, config)
       local ink = t.Text
       if id == "close" or id == "reload" then
         if t.Palette == "Claro" or t.Palette == "Escuro" then ink = Color3.new(1, 1, 1) end
+        if id == "reload" and t.AccentInk then ink = t.AccentInk end
         local holder = button:FindFirstChild("IconHolder")
         local image = holder and holder:FindFirstChild("Icon")
-        if image and (t.Palette == "Claro" or t.Palette == "Escuro") then image.ImageColor3 = ink end
+        if image and (t.AccentInk or t.Palette == "Claro" or t.Palette == "Escuro") then image.ImageColor3 = ink end
       end
       button.TextColor3 = Spec.textColor(button, ink)
     end
@@ -1312,12 +1313,13 @@ function WindowModule.create(lib, config)
       navLabel.TextTransparency = active and 0 or 0.12
       local holder = navButton:FindFirstChild("IconHolder")
       local icon = holder and holder:FindFirstChild("Icon")
-      if icon and t.Palette == "Claro" then
+      local selectedInk = t.AccentInk or (t.Palette == "Claro" and Color3.new(1, 1, 1))
+      if icon and selectedInk then
         local id = icon:GetAttribute("ExodusAsset")
         Assets.applyRecolor(icon, id)
-        if active and icon.ImageColor3 ~= Color3.new(1, 1, 1) then icon.ImageColor3 = Color3.new(1, 1, 1) end
+        if active and icon.ImageColor3 ~= Color3.new(1, 1, 1) then icon.ImageColor3 = selectedInk end
       end
-      navLabel.TextColor3 = Spec.textColor(navLabel, window._selectedTab == tab and t.Palette == "Claro" and Color3.new(1, 1, 1) or t.Text)
+      navLabel.TextColor3 = Spec.textColor(navLabel, active and selectedInk or t.Text)
       local navCorner = navButton:FindFirstChildOfClass("UICorner")
       if navCorner then navCorner.CornerRadius = UDim.new(0, t.RadiusTable.TitleBar or Spec.RADIUS.titleBar) end
     end
@@ -1641,6 +1643,20 @@ function WindowModule.create(lib, config)
         prefix .. ".Theme",
         { Title = "Tema", Values = lib:GetThemes(), Default = theme.Palette, Callback = function(name) lib:SetTheme(name) end }
       )
+      local accentPicker = appearance:AddColorpicker(prefix .. ".Accent", {
+        Title = "Cor principal",
+        IgnoreConfig = true,
+        Default = theme.Accent,
+        Callback = function(color) lib:SetAccent(color) end,
+      })
+      if accentPicker then
+        local pickerCtx = Scope.attach(ctx, accentPicker.Instance)
+        pickerCtx.paints[1] = function()
+          accentPicker.Value = theme.Accent
+          accentPicker._apply(theme.Accent)
+        end
+        appearance:AddButton({ Title = "Restaurar cor principal", Callback = function() lib:SetAccent(nil) end })
+      end
       appearance:AddColorpicker(prefix .. ".TextColor", {
         Title = "Cor dos textos",
         IgnoreConfig = true,

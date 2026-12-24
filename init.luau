@@ -110,14 +110,15 @@ end
 function ExodusUi:CreateTheme(name, tokens) return Theme.createTheme(name, tokens) end
 
 -- exodus ui / set theme
-function ExodusUi:SetTheme(name)
-  local applied = Theme.setTheme(name)
+local function repaint(applied)
   if not applied then return nil end
   for _, window in ipairs(ExodusUi._windows) do
     if window._applyTheme then window._applyTheme(true) end
   end
   return applied
 end
+function ExodusUi:SetTheme(name) return repaint(Theme.setTheme(name)) end
+function ExodusUi:SetAccent(color) return repaint(Theme.setAccent(color)) end
 function ExodusUi:GetTheme() return Theme.getTheme() end
 
 -- assets

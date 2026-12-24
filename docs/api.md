@@ -10,6 +10,7 @@ ExodusUi.Options                  -- { [Id] = elementHandle }
 
 ExodusUi:CreateWindow(config)     -- -> Window
 ExodusUi:CreateTheme(name, tokens) -- registra tema, não aplica
+ExodusUi:SetAccent(color)         -- Color3 ou nil para restaurar a cor principal do tema atual
 ExodusUi:SetTheme(name)           -- aplica a todas as janelas abertas -> Theme
 ExodusUi:GetTheme()               -- -> Theme (nome + tokens)
 ExodusUi:RegisterAsset(name, image, opts) -- opts = { Recolorable = false }
@@ -43,6 +44,14 @@ ExodusUi:Destroy()                -- fecha tudo, desconecta tudo, limpa Options
 | `UI:LoadAutoloadConfig()` | Aplica o perfil aos controles já criados. |
 | `UI:ExportConfig()` e `UI:ImportConfig(json)` | Exporta os valores atuais ou aplica uma string JSON. |
 | `UI:ResetConfig()` | Restaura os controles que permitem reset. |
+
+A cor principal é independente por tema e dura até encerrar a sessão. A opção **Cor principal** fica em **Config → Aparência**. Para personalizar apenas um controle, use `Accent` na criação ou `controle:SetAccent(cor)`. Isso funciona em Toggle, Checkbox, Slider, Dropdown, Segmented, RateSelector, Rate, Keybind e ProgressBar. Use `controle:SetAccent(nil)` para voltar a seguir o tema.
+
+```luau
+ExodusUi:SetAccent(Color3.fromRGB(40, 98, 215))
+local destaque = tab:AddToggle("Detalhes", { Title = "Detalhes", Accent = Color3.fromRGB(10, 152, 92) })
+destaque:SetAccent(nil)
+```
 
 Use `IgnoreConfig = true` para excluir um controle da persistência. Em `AddConfigTab`, use `Profiles = false` para ocultar a gestão de perfis ou `Minis = true` para incluir os ajustes globais das minis.
 
@@ -190,7 +199,7 @@ local Config = Window:AddConfigTab({
 })
 ```
 
-`AddInfoTab` cria a aba "Info" (ícone `exodus.information`, atalho na topbar) com a seção "Sobre": Display "UI" (nome), Display "Versão" e Paragraph com o texto. Defaults: nome `"ExodusUi"`, versão `ExodusUi.Version`. `AddConfigTab` cria a aba "Config" (ícone `exodus.settings`, atalho na topbar) com salvar/carregar (usa `SaveConfig`/`LoadConfig` com o `FileName`) e uma seção "Aparência" com a cor dos textos. `SaveButton = false`, `LoadButton = false` ou `Appearance = false` desliga cada padrão. O `FileName` e o `IdPrefix` são da página — crie duas páginas Config com `IdPrefix` diferente para não repetir o Id do colorpicker.
+`AddInfoTab` cria a aba "Info" (ícone `exodus.information`, atalho na topbar) com a seção "Sobre": Display "UI" (nome), Display "Versão" e Paragraph com o texto. Defaults: nome `"ExodusUi"`, versão `ExodusUi.Version`. `AddConfigTab` cria a aba "Config" (ícone `exodus.settings`, atalho na topbar) com salvar/carregar (usa `SaveConfig`/`LoadConfig` com o `FileName`) e uma seção "Aparência" com a cor principal, a opção de restaurá-la e a cor dos textos. `SaveButton = false`, `LoadButton = false` ou `Appearance = false` desliga cada padrão. O `FileName` e o `IdPrefix` são da página — crie duas páginas Config com `IdPrefix` diferente para não repetir o Id do colorpicker.
 
 ### Instância e estado
 
