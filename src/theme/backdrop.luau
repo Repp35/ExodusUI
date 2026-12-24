@@ -3,7 +3,8 @@
 -- [[ backdrop ]]
 
 local Backdrop = {}
--- A live client can construct UIBlur before it can render it.
+
+-- backdrop / prefer native
 function Backdrop.preferNative(config)
   if config.CameraGlass == false or config.NativeBlur == true then return true end
   if config.NativeBlur == false then return false end
@@ -112,7 +113,6 @@ function Backdrop.bind(panel, lifetime)
       for i = 1, 7 do
         strips[i] = createStrip(folder)
       end
-      -- Own only this effect. Never edit Lighting or disable game effects.
       focus = Instance.new("DepthOfFieldEffect")
       focus.Name = "ExodusNear"
       focus.FarIntensity = 0

@@ -930,7 +930,7 @@ local function cameraFallback()
   camera.CFrame = CFrame.new(0, 0, 0)
   camera.ViewportSize, camera.NearPlaneZ, camera.FieldOfView = Vector2.new(1280, 720), -0.5, 70
   world.CurrentCamera = camera
-  Instance.nativeBlur = true -- constructible does not mean rendered on live clients
+  Instance.nativeBlur = true
   local lib = loadLibrary()
   local w = lib:CreateWindow({ Visible = true, Animations = false })
   local visible = w.Instance:GetPropertyChangedSignal("Visible")
