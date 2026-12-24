@@ -40,7 +40,6 @@ function Depth.edge(surface, edge, outer)
   if card or surface.Name == "TitleBar" or surface.Name == "NavButton" or surface.Name == "Track" then
     local wash = Instance.new("UIGradient")
     wash.Name = "GlassWash"
-    -- CSS 145deg starts at the top. UIGradient measures from the right.
     wash.Rotation = 55
     wash.Transparency = NumberSequence.new(0, 0.10)
     wash.Parent = surface

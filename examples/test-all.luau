@@ -36,25 +36,22 @@ local function mount()
     local latest = latestRef()
     return fetch(latest, "examples/test-all.luau")(latest)
   end
-
   local Window = ExodusUi:CreateWindow({
-    Title = "Exodus", SubTitle = "Galeria de componentes", OnRestart = reloadScript, NavLimit = 12,
+    Title = "Exodus",
+    SubTitle = "Galeria de componentes",
+    OnRestart = reloadScript,
+    NavLimit = 12,
   })
-  local function tab(title, icon, description)
-    return Window:AddTab({ Title = title, Icon = "exodus." .. icon, Description = description })
-  end
-  local function button(section, title, callback, icon)
-    return section:AddButton({ Title = title, Icon = icon, Callback = callback })
-  end
-  local function bubble(text)
-    ExodusUi:Notify({ Channel = "bubble", Content = text, Duration = 2 })
-  end
+  local function tab(title, icon, description) return Window:AddTab({ Title = title, Icon = "exodus." .. icon, Description = description }) end
+  local function button(section, title, callback, icon) return section:AddButton({ Title = title, Icon = icon, Callback = callback }) end
+  local function bubble(text) ExodusUi:Notify({ Channel = "bubble", Content = text, Duration = 2 }) end
 
   -- Controles básicos e entrada de dados
   local controls = tab("Controles", "catalog.sliders-horizontal", "Interruptores, valores e atalhos")
   local switches = controls:AddSection("Preferências")
   local parent = switches:AddToggle("Highlights", {
-    Title = "Destaques", Description = "Abra a seta para ajustar os detalhes.",
+    Title = "Destaques",
+    Description = "Abra a seta para ajustar os detalhes.",
   })
   local children = parent:AddChildren()
   children:AddToggle("Nested", { Title = "Mostrar legenda" })
@@ -70,7 +67,9 @@ local function mount()
   local fields = controls:AddSection("Entrada de texto")
   fields:AddInput("PlayerName", { Title = "Nome", Placeholder = "Digite um nome…" })
   fields:AddInput("ShortCode", {
-    Title = "Código", Description = "Até oito letras ou números.", Placeholder = "Ex. EX24",
+    Title = "Código",
+    Description = "Até oito letras ou números.",
+    Placeholder = "Ex. EX24",
     Validate = function(value) return #value <= 8 and value:match("^%w*$") ~= nil end,
   })
   local shortcuts = controls:AddSection("Atalhos e cores")
@@ -86,19 +85,32 @@ local function mount()
     Callback = function(active) ExodusUi.Options.Status:SetValue(active and "ON" or "OFF") end,
   })
   shortcuts:AddReadout("Status", { Title = "Status", Default = "Pronto" })
-
-  shortcuts:AddKeybind("HoldKey", { Title = "Manter pressionado", Default = Enum.KeyCode.H, Mode = "Hold",
-    Callback = function(active) ExodusUi.Options.Status:SetValue(active and "Pressionado" or "Solto") end })
+  shortcuts:AddKeybind("HoldKey", {
+    Title = "Manter pressionado",
+    Default = Enum.KeyCode.H,
+    Mode = "Hold",
+    Callback = function(active) ExodusUi.Options.Status:SetValue(active and "Pressionado" or "Solto") end,
+  })
   shortcuts:AddColorpicker("GlassTint", { Title = "Cor translúcida", Default = Color3.fromRGB(134, 214, 202), Transparency = 0.5 })
-
   local choices = tab("Seleção", "catalog.mouse", "Listas, opções exclusivas e avaliações")
   local lists = choices:AddSection("Listas suspensas")
   lists:AddDropdown("Target", { Title = "Distância", Values = { "Perto", "Médio", "Longe" }, Default = "Perto" })
   lists:AddDropdown("Modes", { Title = "Categorias", Values = { "Arte", "Foto", "Vídeo", "Evento" }, Multi = true, Default = { "Arte" } })
-  lists:AddDropdown("Language", { Title = "Idioma", Searchable = true, Values = { "Português", "Inglês", "Espanhol", "Francês" },
-    Default = "Português", DisabledValues = { "Francês" } })
-  lists:AddDropdown("Tags", { Title = "Tags com busca", Multi = true, Searchable = true, Values = { "Novo", "Favorito", "Recente", "Privado" },
-    DisabledValues = { "Privado" }, Default = { "Novo", "Recente" } })
+  lists:AddDropdown("Language", {
+    Title = "Idioma",
+    Searchable = true,
+    Values = { "Português", "Inglês", "Espanhol", "Francês" },
+    Default = "Português",
+    DisabledValues = { "Francês" },
+  })
+  lists:AddDropdown("Tags", {
+    Title = "Tags com busca",
+    Multi = true,
+    Searchable = true,
+    Values = { "Novo", "Favorito", "Recente", "Privado" },
+    DisabledValues = { "Privado" },
+    Default = { "Novo", "Recente" },
+  })
   local segments = choices:AddSection("Segmentos")
   segments:AddSegmented("Team", {
     Title = "Time",
@@ -126,16 +138,13 @@ local function mount()
     },
     Default = "A",
   })
-
   segments:AddSegmented("Quality", { Title = "Qualidade", Values = { "Baixa", "Média", "Alta", "Máxima" }, Default = "Alta" })
   local exclusive = choices:AddSection("Escolha única")
   exclusive:AddRadio("Alignment", { Title = "Alinhamento", Values = { "Esquerda", "Centro", "Direita" }, Default = "Centro" })
   local ratings = choices:AddSection("Avaliações")
   ratings:AddRate("Rating", { Title = "Avaliação", Default = 4, Max = 5 })
   ratings:AddRate("BigRating", { Title = "Avaliação longa", Default = 7, Max = 12 })
-
   ratings:AddRate("EmptyRating", { Title = "Sem avaliação", Default = 0, Max = 5 })
-
   local layout = tab("Estrutura", "catalog.layers", "Filhos, linhas, pares e grupos")
   local nesting = layout:AddSection("Hierarquia")
   local tree = nesting:AddToggle("Tree", { Title = "Lista expansível", Description = "Compare a abertura de listas curtas e longas." })
@@ -152,7 +161,6 @@ local function mount()
   local locked = access:AddToggle("LockedFeature", { Title = "Opção bloqueada", Locked = true })
   locked:AddChildren():AddToggle("UnlockedChild", { Title = "Herda o bloqueio" })
   locked:AddChildren({ AlwaysVisible = true, Parents = { triggerMode } }):AddReadout("SharedChild", { Title = "Filho compartilhado", Default = "Visível" })
-
   local line = layout:AddSection("Controles na mesma linha")
   local row = line:AddRow()
   row:AddToggle("RowA", { Title = "Imagem", Default = true })
@@ -172,7 +180,6 @@ local function mount()
   pair4.Right:AddRate("PairStars", { Title = "Nota", Default = 3, Max = 5 })
   local grupo = layout:AddGroup({ Title = "Grupo recolhido", Collapsible = true, Collapsed = true })
   grupo:AddSlider("Precision", { Title = "Precisão", Default = 50, Min = 0, Max = 100 })
-
   layout:AddGroup({ Title = "Grupo fixo" }):AddCheckbox("GroupCheck", { Title = "Exibir detalhes" })
   layout:AddGroup({ Title = "Grupo aberto", Collapsible = true }):AddToggle("GroupToggle", { Title = "Exibir resumo" })
   local dynamic = layout:AddSection("Controles dinâmicos")
@@ -183,30 +190,39 @@ local function mount()
   end, "exodus.check")
   button(dynamic, "Remover última opção", function()
     local item = table.remove(added)
-    if item then item:Destroy() else bubble("Nenhuma opção criada") end
+    if item then
+      item:Destroy()
+    else
+      bubble("Nenhuma opção criada")
+    end
   end)
-  dynamic:AddToggle("ShowRating", { Title = "Exibir avaliação na aba Seleção", Default = true,
-    Callback = function(value) ExodusUi.Options.Rating:SetVisible(value) end })
+  dynamic:AddToggle(
+    "ShowRating",
+    { Title = "Exibir avaliação na aba Seleção", Default = true, Callback = function(value) ExodusUi.Options.Rating:SetVisible(value) end }
+  )
   local disabled = dynamic:AddButton({ Title = "Ação desativada", Callback = function() bubble("Ação liberada") end })
   disabled:SetEnabled(false)
-  dynamic:AddCheckbox("AllowAction", { Title = "Habilitar ação", Callback = function(v)
-    disabled:SetEnabled(v)
-    disabled:SetTitle(v and "Ação disponível" or "Ação desativada")
-  end })
-
+  dynamic:AddCheckbox("AllowAction", {
+    Title = "Habilitar ação",
+    Callback = function(v)
+      disabled:SetEnabled(v)
+      disabled:SetTitle(v and "Ação disponível" or "Ação desativada")
+    end,
+  })
   local pages = layout:AddSubTab({ Title = "Páginas", Icon = "exodus.document" })
   pages:AddPage({ Title = "Antes", Position = "Before" }):AddLabel("Esta página vem antes do conteúdo principal.")
   pages:AddLabel("Conteúdo principal")
   local after = pages:AddPage({ Title = "Depois", Position = "After" })
   after:AddDisplay({ Title = "Posição", Content = "Após o conteúdo principal" })
   after:AddSubPage("Página interna"):AddLabel("Página aninhada")
-
   local data = tab("Dados", "catalog.chart", "Indicadores e valores em tempo real")
   local display = data:AddSection("Progresso")
   local progress = display:AddProgressBar("Progress", { Title = "Conclusão", Default = 70, Min = 0, Max = 100 })
   display:AddSlider("ProgressInput", { Title = "Ajustar progresso", Default = 70, Suffix = "%", Callback = function(v) progress:SetValue(v) end })
-  local graph = display:AddChart("History", { Title = "Últimas amostras", Samples = 12, Height = 88, Min = 0, Max = 100,
-    Default = { 15, 37, 28, 55, 74, 39, 62, 46, 82, 94, 53, 70 } })
+  local graph = display:AddChart(
+    "History",
+    { Title = "Últimas amostras", Samples = 12, Height = 88, Min = 0, Max = 100, Default = { 15, 37, 28, 55, 74, 39, 62, 46, 82, 94, 53, 70 } }
+  )
   button(display, "Registrar valor atual", function() graph:Push(progress.Value) end, "exodus.catalog.chart")
   display:AddReadout("ValorLongo", { Title = "Caminho", Default = "Exodus / Galeria / Dados / Histórico / Amostras recentes" })
   local rates = data:AddSection("Taxas")
@@ -220,11 +236,16 @@ local function mount()
       { Value = "Auto", ReadOnly = true },
     },
   })
-
   local live = data:AddSection("Filtro ao digitar")
   local results
-  live:AddInput("Search", { Title = "Filtrar", Live = true, Placeholder = "Digite volume ou quantidade…",
-    Callback = function(query) if results then results:SetFilter(query) end end })
+  live:AddInput("Search", {
+    Title = "Filtrar",
+    Live = true,
+    Placeholder = "Digite volume ou quantidade…",
+    Callback = function(query)
+      if results then results:SetFilter(query) end
+    end,
+  })
   results = data:AddSection("Resultados")
   for _, id in ipairs({ "Volume", "Amount", "Delay" }) do
     local source = ExodusUi.Options[id]
@@ -233,10 +254,11 @@ local function mount()
     source:OnChanged(function(value) result:SetValue(tostring(value)) end)
   end
   button(data, "Restaurar valores", function()
-    for _, id in ipairs({ "Volume", "Amount", "Delay", "ProgressInput" }) do ExodusUi.Options[id]:Reset() end
+    for _, id in ipairs({ "Volume", "Amount", "Delay", "ProgressInput" }) do
+      ExodusUi.Options[id]:Reset()
+    end
     bubble("Valores restaurados")
   end)
-
   local media = tab("Mídia", "catalog.image", "Texto, imagens, vídeo e objetos 3D")
   local text = media:AddSection("Tipografia")
   text:AddLabel("Exemplo de texto simples")
@@ -252,20 +274,28 @@ local function mount()
   part.Color = Color3.fromRGB(152, 124, 252)
   part.Orientation = Vector3.new(22, 36, 0)
   local object = preview:AddViewport("Preview3D", { Title = "Objeto", Default = part, Height = 150 })
-  preview:AddColorpicker("ObjectColor", { Title = "Cor do objeto", Default = part.Color, Callback = function(color)
-    local model = object.Viewport:FindFirstChildOfClass("Part")
-    if model then model.Color = color end
-  end })
+  preview:AddColorpicker("ObjectColor", {
+    Title = "Cor do objeto",
+    Default = part.Color,
+    Callback = function(color)
+      local model = object.Viewport:FindFirstChildOfClass("Part")
+      if model then model.Color = color end
+    end,
+  })
   part:Destroy()
   local video = media:AddSection("Vídeo")
   local player = video:AddVideo("Player", { Title = "Prévia", Default = "", Height = 148, Playing = false, Volume = 0, Looped = false })
-  video:AddInput("ClipId", { Title = "ID do vídeo", Description = "Use um vídeo permitido na experiência.", Placeholder = "ID numérico",
-    IgnoreConfig = true, Validate = function(v) return v == "" or v:match("^%d+$") ~= nil end,
-    Callback = function(v) player:SetValue(v == "" and "" or "rbxassetid://" .. v) end })
+  video:AddInput("ClipId", {
+    Title = "ID do vídeo",
+    Description = "Use um vídeo permitido na experiência.",
+    Placeholder = "ID numérico",
+    IgnoreConfig = true,
+    Validate = function(v) return v == "" or v:match("^%d+$") ~= nil end,
+    Callback = function(v) player:SetValue(v == "" and "" or "rbxassetid://" .. v) end,
+  })
   video:AddToggle("Play", { Title = "Reproduzir", IgnoreConfig = true, Callback = function(v) player.Video.Playing = v end })
   video:AddToggle("Loop", { Title = "Repetir", Callback = function(v) player.Video.Looped = v end })
   video:AddSlider("Sound", { Title = "Volume", Default = 0, Suffix = "%", Callback = function(v) player.Video.Volume = v / 100 end })
-
   local custom = media:AddSection("Componentes personalizados")
   local sample = Instance.new("TextLabel")
   sample.Text = "Texto de uma instância clonada"
@@ -283,9 +313,9 @@ local function mount()
   end
   ExodusUi:RegisterComponent("ThemeSample", swatch)
   custom:AddCustom("Registered", { Title = "Cor do tema", Type = "ThemeSample", Height = 30, IgnoreConfig = true })
-  local localSample = custom:AddCustom("Local", { Title = "Cor personalizada", Build = swatch, Height = 30, Default = ExodusUi.Options.Tint.Value, IgnoreConfig = true })
+  local localSample =
+    custom:AddCustom("Local", { Title = "Cor personalizada", Build = swatch, Height = 30, Default = ExodusUi.Options.Tint.Value, IgnoreConfig = true })
   ExodusUi.Options.Tint:OnChanged(function(color) localSample:SetValue(color) end)
-
   local feedback = tab("Avisos", "catalog.bell-outline", "Notificações, alertas e diálogos")
   local messages = feedback:AddSection("Posição e estilo")
   for _, item in ipairs({
@@ -295,10 +325,20 @@ local function mount()
     { "Canto esquerdo", "left", "error", "Falha na sincronização" },
     { "Cartão com ícone", "corner", "success", "Toque para confirmar" },
   }) do
-    messages:AddButton({ Title = item[1], Description = item[4], Callback = function()
-      ExodusUi:Notify({ Channel = item[2], Type = item[3], Content = item[4], Duration = item[2] == "corner" and 0 or 3,
-        Icon = item[2] == "corner" and "exodus.check" or nil, Callback = item[2] == "corner" and function() bubble("Confirmado") end or nil })
-    end })
+    messages:AddButton({
+      Title = item[1],
+      Description = item[4],
+      Callback = function()
+        ExodusUi:Notify({
+          Channel = item[2],
+          Type = item[3],
+          Content = item[4],
+          Duration = item[2] == "corner" and 0 or 3,
+          Icon = item[2] == "corner" and "exodus.check" or nil,
+          Callback = item[2] == "corner" and function() bubble("Confirmado") end or nil,
+        })
+      end,
+    })
   end
   local alerts = feedback:AddSection("Alertas na página")
   alerts:AddAlert({ Title = "Informação", Content = "Seu perfil está atualizado.", Type = "info" })
@@ -364,15 +404,18 @@ local function mount()
           local group = dialog:AddGroup({ Title = "Detalhes", Collapsible = true })
           group:AddCheckbox("ModalDetails", { Title = "Mostrar detalhes", Default = true })
           group:AddParagraph({ Title = "Rolagem", Content = "Role para alcançar o fim do conteúdo." })
-          dialog:AddButton({ Title = "Confirmar", Icon = "exodus.check", Style = "primary",
+          dialog:AddButton({
+            Title = "Confirmar",
+            Icon = "exodus.check",
+            Style = "primary",
             Validate = function() return ExodusUi.Options.ModalSize.Value > 0 end,
-            Callback = function() bubble("Preferências aplicadas") end })
+            Callback = function() bubble("Preferências aplicadas") end,
+          })
           dialog:AddButton({ Title = "Fechar" })
         end,
       })
     end,
   })
-
   local Minis = tab("Minis", "catalog.monitor", "Ative cada exemplo para testar na tela")
   local variants = Minis:AddSection("Formatos e estilos")
   local extras = Minis:AddSection("Ações e vínculos")
@@ -422,7 +465,6 @@ local function mount()
     Default = false,
     Position = UDim2.fromOffset(16, 290),
   })
-
   local miniIndex = 0
   local function mini(id, title, shape, options)
     local column, row = math.floor(miniIndex / 4), miniIndex % 4
@@ -433,10 +475,12 @@ local function mount()
     options.Position = UDim2.fromOffset(16 + column * 180, 84 + row * 84)
     return Window:AddMini(id, options)
   end
-  local common = mini("MiniComum", "Padrão", "square", { AlwaysVisible = true,
+  local common = mini("MiniComum", "Padrão", "square", {
+    AlwaysVisible = true,
     BuildSettings = function(children, target)
       children:AddInput("MiniCaption", { Title = "Rótulo", Default = "Padrão", Callback = function(value) target:SetText(value) end })
-    end })
+    end,
+  })
   mini("MiniQuadrada", "Quadrada", "square", { Size = 64, Default = true })
   mini("MiniCirculo", "Círculo", "circle", { Size = 56 })
   mini("MiniPilula", "Pílula", "pill", { Default = true })
@@ -449,11 +493,11 @@ local function mount()
     common:SetShape(common:GetShape() == "pill" and "square" or "pill")
     common:Show()
   end)
-
   button(extras, "Ocultar todas as minis", function()
-    for _, item in pairs(Window.Minis) do item:Hide() end
+    for _, item in pairs(Window.Minis) do
+      item:Hide()
+    end
   end)
-
   local ConfigTab = Window:AddConfigTab({ FileName = "teste", Minis = true, SectionTitle = "Salvar e restaurar" })
   local themes = ConfigTab:AddSection("Temas personalizados")
   themes:AddButton({
@@ -485,11 +529,13 @@ local function mount()
     Description = "Restaura o tamanho inicial e centraliza a janela.",
     Callback = function() Window:ResetSize() end,
   })
-
   button(sizing, "Maximizar ou restaurar", function() Window:Maximize() end)
   button(sizing, "Alternar tela cheia", function() Window:SetFullscreen(not Window:IsFullscreen()) end)
-  Window:AddInfoTab({ Name = "Exodus UI", AboutTitle = "Galeria de componentes",
-    About = "Use a lupa para localizar um controle. Abra as setas para comparar níveis de conteúdo e arraste o canto inferior direito para testar larguras menores." })
+  Window:AddInfoTab({
+    Name = "Exodus UI",
+    AboutTitle = "Galeria de componentes",
+    About = "Use a lupa para localizar um controle. Abra as setas para comparar níveis de conteúdo e arraste o canto inferior direito para testar larguras menores.",
+  })
   Window:AddFooterButton({
     Id = "reload",
     Title = "Reiniciar",

@@ -180,7 +180,9 @@ end
 Vector3 = { new = function(x, y, z) return { X = x, Y = y, Z = z } end }
 function methods:Clone()
   local copy = Instance.new(self.ClassName)
-  for _, key in ipairs({ "Text", "Size", "Color", "Orientation" }) do copy[key] = self[key] end
+  for _, key in ipairs({ "Text", "Size", "Color", "Orientation" }) do
+    copy[key] = self[key]
+  end
   return copy
 end
 function methods:IsA(class)
