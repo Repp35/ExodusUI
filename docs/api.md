@@ -448,7 +448,9 @@ ExodusUi:SetTheme("MeuTema")
 
 Os temas incluídos são `Ghost Inc` (padrão), `Kawaii`, `Claro` e `Escuro`. Os nomes antigos `Exodus`, `Ghost`, `Dark` e `Light` continuam aceitos. Com `Logo = true`, o Ghost troca de imagem conforme a paleta e a arte Kawaii usa PNGs em `assets/themes`. Uma logo personalizada é preservada.
 
-Com `Acrylic = true`, a janela usa vidro projetado e profundidade de campo no jogo. No Studio, tenta primeiro `UIBlur`. Use `NativeBlur = true` em clientes com suporte nativo ou `NativeBlur = false` para testar a projeção no Studio. Com `CameraGlass = false`, somente o efeito nativo é tentado. Use `Acrylic = false` para desligar ambos.
+Com `Acrylic = true`, a janela tenta usar `UIBlur`. Sem suporte nativo, o painel mantém a transparência do tema sem projetar vidro na câmera. O tema Exodus usa 10% de transparência. Use `Acrylic = false` para desligar o efeito.
+
+A projeção experimental exige `CameraGlass = true`. Nesse modo, o Studio prioriza o efeito nativo e o jogo usa a câmera. Use `NativeBlur = true` para priorizar o efeito nativo ou `NativeBlur = false` para forçar a projeção. Em alguns aparelhos, o vidro pode produzir reflexos sem desfoque visível.
 
 A projeção desfoca o cenário 3D. Outras interfaces 2D e a ilustração do tema permanecem nítidas. No tema, `Blur.Strength` (0 a 1) controla a intensidade da projeção e `Blur.Transparency` reduz o efeito. A projeção pode atingir objetos muito próximos da câmera e interagir com efeitos do jogo, sem alterar suas propriedades. A renderização depende do dispositivo.
 

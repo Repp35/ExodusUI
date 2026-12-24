@@ -442,7 +442,7 @@ function WindowModule.create(lib, config)
       local native = Backdrop.preferNative(config) and Theme.blur(panel, lifetime)
       if not native and blur and blur.Parent then blur:Destroy() end
       local opacity = 1 - math.clamp(tonumber(t.Blur.Transparency) or 0, 0, 1)
-      backdrop(not native and config.CameraGlass ~= false, (tonumber(t.Blur.Strength) or 1) * opacity)
+      backdrop(not native and config.CameraGlass == true, (tonumber(t.Blur.Strength) or 1) * opacity)
     else
       backdrop(false)
       if blur then blur:Destroy() end
