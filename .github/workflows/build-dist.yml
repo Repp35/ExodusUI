@@ -41,7 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers libvulkan1 libegl1 libxkbcommon0
+          sudo apt-get install -y --no-install-recommends imagemagick mesa-vulkan-drivers libvulkan1 libegl1 libxkbcommon0
           bin="$(mktemp -d)"
           curl --retry 3 -fsSL https://github.com/Anime-Vanguards/r-interface/releases/download/v0.32.0/r-interface-0.32.0-linux-x86_64.zip -o "$bin/renderer.zip"
           echo "4a2bb933de6ec4fac0f801da79c388af6ef7167acacf7b3ac0ecea40375e655b  $bin/renderer.zip" | sha256sum -c -
