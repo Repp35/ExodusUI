@@ -210,6 +210,7 @@ local function mount()
     end,
   })
   local pages = layout:AddSubTab({ Title = "Páginas", Icon = "exodus.document" })
+  pages:SetTitle("Páginas")
   pages:AddPage({ Title = "Antes", Position = "Before" }):AddLabel("Esta página vem antes do conteúdo principal.")
   pages:AddLabel("Conteúdo principal")
   local after = pages:AddPage({ Title = "Depois", Position = "After" })

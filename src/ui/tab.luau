@@ -167,7 +167,7 @@ local function makeAdder(ctx, parent)
   function adder:AddPair()
     local pair = Instance.new("Frame")
     pair.Name = "Pair"
-    pair.BackgroundColor3 = Theme.current.Element
+    pair.BackgroundColor3 = ctx.nested and Theme.current.NestedElement or Theme.current.Element
     pair.BackgroundTransparency = Theme.current.TransparencyTable.Element or 0.1
     pair.BorderSizePixel = 0
     pair.AutomaticSize = Enum.AutomaticSize.Y
@@ -193,7 +193,7 @@ local function makeAdder(ctx, parent)
     local left = makeAdder(slotCtx, slot(0, 0))
     local right = makeAdder(slotCtx, slot(0.5, Spec.CARD_GAP / 2))
     local pairScope = Scope.attach(ctx, pair)
-    pairScope.paints[1] = function() pair.BackgroundColor3 = Theme.current.Element end
+    pairScope.paints[1] = function() pair.BackgroundColor3 = ctx.nested and Theme.current.NestedElement or Theme.current.Element end
     local pairLayout = Instance.new("UIListLayout")
     pairLayout.Padding = UDim.new(0, Spec.CARD_GAP)
     pairLayout.Parent = pair
@@ -301,14 +301,14 @@ local function makeAdder(ctx, parent)
         if not combinedStyled then
           combinedStyled = true
           if ctx.nested then wrapper:SetAttribute("NestedCard", true) end
-          wrapper.BackgroundColor3 = Theme.current.Element
+          wrapper.BackgroundColor3 = ctx.nested and Theme.current.NestedElement or Theme.current.Element
           wrapper.BackgroundTransparency = Theme.current.TransparencyTable.Element
           corner(wrapper, Theme.current.RadiusTable.Card)
           local edge
           if not ctx.noCardOutline then edge = stroke(wrapper) end
           branch.paints[1] = function()
             local locked = card:GetAttribute("Locked") == true
-            wrapper.BackgroundColor3 = Theme.current.Element
+            wrapper.BackgroundColor3 = ctx.nested and Theme.current.NestedElement or Theme.current.Element
             wrapper.BackgroundTransparency = Theme.current.TransparencyTable.Element
             if edge then edge.Transparency = locked and Spec.OUTLINE_TRANSPARENCY_LOCKED or Spec.OUTLINE_TRANSPARENCY end
             card.BackgroundTransparency = 1

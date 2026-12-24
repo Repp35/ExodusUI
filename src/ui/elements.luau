@@ -34,7 +34,7 @@ local function makeCard(ctx, parent, config)
   local card = Instance.new("Frame")
   card.Name = "Card"
   if ctx.nested then card:SetAttribute("NestedCard", true) end
-  card.BackgroundColor3 = theme.Element
+  card.BackgroundColor3 = ctx.nested and theme.NestedElement or theme.Element
   card.BackgroundTransparency = theme.TransparencyTable.Element or 0.1
   card.BorderSizePixel = 0
   card.AutomaticSize = Enum.AutomaticSize.None
@@ -77,7 +77,7 @@ local function makeCard(ctx, parent, config)
     ctx.paints[#ctx.paints + 1] = function()
       local t = currentTheme()
       local alert = card:GetAttribute("ExodusAlert")
-      card.BackgroundColor3 = alert == "warn" and t.Warning or (alert == "error" and t.Error or (alert and t.ToastInfo or t.Element))
+      card.BackgroundColor3 = alert == "warn" and t.Warning or (alert == "error" and t.Error or (alert and t.ToastInfo or (ctx.nested and t.NestedElement or t.Element)))
       card.BackgroundTransparency = card:GetAttribute("CombinedCard") and 1 or (alert and 0.85 or t.TransparencyTable.Element)
       card:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, t.RadiusTable.Card)
       if cardStroke then

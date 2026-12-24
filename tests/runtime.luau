@@ -602,6 +602,9 @@ assert(opts.Clone.Content.Text == "Texto de uma instância clonada" and opts.Reg
 assert(opts.Tree:IsExpanded() and not opts.LongTree:IsExpanded())
 assert(opts.Tree.Instance.Parent:FindFirstChild("ExodusShadow"))
 assert(opts.TreeLevel.Instance.Parent:FindFirstChild("ExodusShadow"))
+assert(opts.TreeLevel.Instance.Parent.BackgroundColor3 == demoUi:GetTheme().NestedElement)
+assert(opts.InlineColor.Instance.BackgroundColor3 == demoUi:GetTheme().NestedElement)
+assert(opts.Highlights.Instance.Parent.BackgroundColor3 == opts.Enabled.Instance.BackgroundColor3)
 win.Gui:FindFirstChild("Launcher"):FindFirstChild("Reopen").Activated:Fire()
 assert(win.Instance.Visible and not win:IsMinimized(), "launcher opens the mounted panel")
 for _, node in ipairs(win.Gui:GetDescendants()) do
@@ -632,7 +635,7 @@ local function findIconButton(parent, asset)
 end
 local function control(id, name) return find(opts[id].Instance, name) end
 do
-  for index, title in ipairs({ "Controles", "Seleção", "Estrutura", "Estrutura / Páginas", "Dados", "Mídia", "Avisos", "Minis", "Config", "Info" }) do
+  for index, title in ipairs({ "Controles", "Seleção", "Estrutura", "Páginas", "Dados", "Mídia", "Avisos", "Minis", "Config", "Info" }) do
     assert(win._tabs[index].Title == title, "unexpected gallery order")
   end
   click(find(win.Instance, "Button", "Adicionar opção"))
