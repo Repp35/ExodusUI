@@ -184,10 +184,14 @@ local function mount()
   layout:AddGroup({ Title = "Grupo aberto", Collapsible = true }):AddToggle("GroupToggle", { Title = "Exibir resumo" })
   local dynamic = layout:AddSection("Controles dinâmicos")
   local added = {}
-  dynamic:AddButton({ Title = "Adicionar opção", Icon = "exodus.check", Callback = function()
-    local index = #added + 1
-    added[index] = dynamic:AddToggle("Dynamic" .. index, { Title = "Opção " .. index, IgnoreConfig = true })
-  end })
+  dynamic:AddButton({
+    Title = "Adicionar opção",
+    Icon = "exodus.check",
+    Callback = function()
+      local index = #added + 1
+      added[index] = dynamic:AddToggle("Dynamic" .. index, { Title = "Opção " .. index, IgnoreConfig = true })
+    end,
+  })
   dynamic:AddButton("Remover última opção", function()
     local item = table.remove(added)
     if item then
@@ -499,7 +503,6 @@ local function mount()
       item:Hide()
     end
   end)
-  -- Register before building Config so its dropdown includes every example.
   ExodusUi:CreateTheme("Papel", { Base = Color3.fromRGB(246, 244, 238) })
   ExodusUi:CreateTheme("Roxo", {
     Base = Color3.fromRGB(25, 17, 38),
