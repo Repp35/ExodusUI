@@ -434,7 +434,7 @@ function WindowModule.create(lib, config)
     local t = Theme.current
     panel.BackgroundColor3 = t.Panel
     panel.BackgroundTransparency = t.TransparencyTable.Panel
-    sheen.Enabled = config.Acrylic ~= false
+    sheen.Enabled = config.Acrylic ~= false and t.Palette ~= "Claro" and t.Palette ~= "Escuro"
     reflection.Visible = sheen.Enabled
     reflection.BackgroundColor3 = t.AccentLight
     reflectionCorner.CornerRadius = UDim.new(0, t.RadiusTable.Panel)
@@ -727,11 +727,7 @@ function WindowModule.create(lib, config)
       button.BackgroundColor3 = t[token]
       local ink = t.Text
       if id == "close" or id == "reload" then
-        if t.Palette == "Claro" then
-          ink = Color3.new(1, 1, 1)
-        elseif id == "reload" and t.Palette == "Escuro" then
-          ink = Color3.new(0, 0, 0)
-        end
+        if t.Palette == "Claro" or t.Palette == "Escuro" then ink = Color3.new(1, 1, 1) end
         local holder = button:FindFirstChild("IconHolder")
         local image = holder and holder:FindFirstChild("Icon")
         if image and (t.Palette == "Claro" or t.Palette == "Escuro") then image.ImageColor3 = ink end

@@ -823,7 +823,10 @@ local function addSegments(ctx, parent, id, config, withNumber)
       if handle._enabled then handle:SetValue(option) end
     end)
   end
-  ctx.paints[1] = function() row.BackgroundColor3 = theme.SelectionTrack end
+  ctx.paints[1] = function()
+    row.BackgroundColor3 = theme.SelectionTrack
+    apply(handle.Value)
+  end
   apply(handle.Value)
   if type(config.Callback) == "function" then handle:OnChanged(config.Callback) end
   return handle, ctx

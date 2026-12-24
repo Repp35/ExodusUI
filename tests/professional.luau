@@ -651,6 +651,10 @@ local function desktopVisuals()
       assert(logo.Image == original)
     else
       assert(logo.Image:find("ghost%-neutral"))
+      local palette = lib:GetTheme()
+      assert(palette.Accent.B > palette.Accent.R and palette.ReloadButton == palette.HeaderButtonActive)
+      assert(palette.SelectorColors.Toggle == palette.SelectionThumb and palette.CloseButton.R > palette.CloseButton.B)
+      assert(not panel:FindFirstChild("Glass").Enabled)
     end
   end
   lib:CreateTheme("Flat", { Blur = { Enabled = false } })

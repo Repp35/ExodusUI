@@ -63,7 +63,7 @@ def capture(work):
         story.write_text(STORY % (bundle, demo, theme))
         out = work / name
         subprocess.run(
-            ["r-interface", "render", "--offline", "--scale", "1", "--project", str(project),
+            ["r-interface", "render", "--offline", "--background", "transparent", "--scale", "1", "--project", str(project),
              "--story", str(story), "--dir", str(out), "--viewport", "1024x640", "--time", "2"],
             env={**os.environ, "R_INTERFACE_ROBLOX_CONTENT": str(content)},
             check=True, timeout=120, stdout=subprocess.DEVNULL,
