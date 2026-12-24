@@ -81,6 +81,7 @@ local function getNotifyRoot(lifetime, channel)
     root.AnchorPoint = Vector2.new(0.5, 0.5)
     root.Position = UDim2.fromScale(0.5, 0.5)
     layout.VerticalAlignment = Enum.VerticalAlignment.Center
+    layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
   elseif channel == "banner" then
     root.Name = "Banners"
     root.AnchorPoint = Vector2.new(0.5, 0)
@@ -90,13 +91,86 @@ local function getNotifyRoot(lifetime, channel)
     root.Name = "LeftNotifications"
     root.AnchorPoint = Vector2.new(0, 1)
     root.Position = UDim2.new(0, Spec.NOTIFY_MARGIN, 1, -Spec.NOTIFY_MARGIN)
-  elseif channel == "toast" then
-    root.Name = "Toasts"
-    root.AnchorPoint = Vector2.new(0.5, 1)
-    root.Position = UDim2.new(0.5, 0, 1, -Spec.NOTIFY_MARGIN)
   end
   roots[channel] = root
   return root
+end
+
+local function bubble(parent, root, config, font)
+  local theme = Theme.current
+  local card = Instance.new("TextButton")
+  card.Name = "Bubble"
+  card.Text = ""
+  card.AutoButtonColor = false
+  card.BackgroundColor3 = theme.Notification
+  card.BackgroundTransparency = theme.TransparencyTable.Notification or 0.2
+  card.BorderSizePixel = 0
+  card.Visible = false
+  card.Parent = root
+  local life = own(parent, card, font)
+  local motion = Motion.new(life, config.Animations)
+  local corner = Instance.new("UICorner")
+  corner.CornerRadius = UDim.new(0, 18)
+  corner.Parent = card
+  Motion.outline(card, true)
+  Theme.blur(card, life)
+  local inset = config.Icon and Spec.ICON + Spec.CARD_GAP or 0
+  if config.Icon then
+    local holder = Instance.new("Frame")
+    holder.BackgroundTransparency = 1
+    holder.Position = UDim2.new(0, 12, 0.5, -Spec.ICON / 2)
+    holder.Size = UDim2.fromOffset(Spec.ICON, Spec.ICON)
+    holder.Parent = card
+    Assets.createIcon(holder, config.Icon)
+  end
+  local label = Instance.new("TextLabel")
+  label.Name = "Content"
+  label.BackgroundTransparency = 1
+  label.Font = Enum.Font.GothamMedium
+  label.TextSize = Spec.TEXT.control
+  label.TextWrapped = true
+  label.Position = UDim2.fromOffset(12 + inset, 0)
+  label.Size = UDim2.new(1, -24 - inset, 1, 0)
+  local tint = ({ success = theme.Success, warning = theme.Warning, error = theme.Error, info = theme.Accent })[config.Type]
+  label.TextColor3 = config.TextColor or config.ContentColor or config.TitleColor or tint or theme.NotificationText
+  label.Parent = card
+  local title, body = config.Title or "", config.Content or ""
+  local service = game:GetService("TextService")
+  local function refresh()
+    label.Text = title .. (title ~= "" and body ~= "" and " · " or "") .. body
+    local maxWidth = math.max(1, math.min(280, root.Size.X.Offset))
+    local limit = math.max(1, maxWidth - 24 - inset)
+    local face = label.Font == Enum.Font.Unknown and Enum.Font.GothamMedium or label.Font
+    local bounds = service and service:GetTextSize(label.Text, label.TextSize, face, Vector2.new(limit, 10000)) or Vector2.new(limit, 18)
+    card.Size = UDim2.fromOffset(math.min(maxWidth, math.max(80, math.ceil(bounds.X) + 26 + inset)), math.max(34, math.ceil(bounds.Y) + 16))
+  end
+  refresh()
+  life:connect(root:GetPropertyChangedSignal("Size"), refresh)
+  local closed = false
+  local function close()
+    if closed or life._destroyed then return end
+    closed = true
+    Motion.reveal(motion, card, false, function() life:destroy() end)
+  end
+  Pointer.activate(life, card, function()
+    if closed then return end
+    close()
+    if type(config.Callback) == "function" then config.Callback() end
+  end)
+  Motion.reveal(motion, card, true, nil, Motion.Curve.Responsive)
+  local duration = tonumber(config.Duration) or 5
+  if duration > 0 then life:delay(duration, close) end
+  local note = { Close = close, Instance = card }
+  function note:SetText(text)
+    body = text or ""
+    refresh()
+  end
+  function note:SetTitle(text)
+    title = text or ""
+    refresh()
+  end
+  function note:SetTextColor(color) label.TextColor3 = color end
+  return note
 end
 
 -- overlay / notify
@@ -104,8 +178,10 @@ function Overlay.notify(lifetime, config, font)
   config = config or {}
   local channel = config.Channel or "corner"
   if not table.find({ "corner", "toast", "bubble", "banner", "left" }, channel) then channel = "corner" end
+  if channel == "toast" then channel = "corner" end
   local root = getNotifyRoot(lifetime, channel)
   if not root then return nil end
+  if channel == "bubble" then return bubble(lifetime, root, config, font) end
   local theme = Theme.current
   local title = config.Title or "ExodusUi"
   local content = config.Content or ""
@@ -163,16 +239,6 @@ function Overlay.notify(lifetime, config, font)
     Assets.createIcon(iconHolder, config.Icon)
   end
   titleLabel.TextTruncate = Enum.TextTruncate.AtEnd
-  if channel == "bubble" then
-    corner.CornerRadius = UDim.new(0, Spec.CONTROL_H)
-    titleLabel.TextXAlignment = Enum.TextXAlignment.Center
-    contentLabel.TextXAlignment = Enum.TextXAlignment.Center
-    if content == "" then
-      contentLabel.Visible = false
-      card.Size = UDim2.new(1, 0, 0, Spec.CARD_H)
-      titleLabel.Position = UDim2.fromOffset(titleLabel.Position.X.Offset, (Spec.CARD_H - Spec.CARD_TITLE_H) / 2)
-    end
-  end
   local destroyed = false
   local motion = Motion.new(lifetime, config.Animations)
   card.Visible = false

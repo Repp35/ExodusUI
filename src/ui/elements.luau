@@ -332,7 +332,7 @@ function Elements.addToggle(ctx, parent, id, config)
     ctx.motion:to(thumb, {
       BackgroundColor3 = on and ink or theme.ToggleThumb,
       Position = on and UDim2.new(1, -(Spec.TOGGLE_THUMB_INSET + Spec.TOGGLE_THUMB), 0.5, 0) or UDim2.new(0, Spec.TOGGLE_THUMB_INSET, 0.5, 0),
-    })
+    }, Motion.Duration.Surface, nil, Motion.Curve.Spring)
     return true, on
   end
   handle = newHandle(ctx, id, "Toggle", config.Default == true, apply, card, title)
@@ -597,12 +597,12 @@ function Elements.addDropdown(ctx, parent, id, config)
     opened = show
     local height =
       math.min(Spec.DROPDOWN_MAX_H, Layout.span(#currentValues + (config.Searchable and 1 or 0), Spec.CONTROL_H, Spec.CARD_GAP, Spec.DROPDOWN_LIST_PAD))
-    local easing = Motion.Curve.Smooth
+    local duration = opened and Motion.Duration.Expand or Motion.Duration.Collapse
     if opened then list.Visible = true end
     list.Interactable = opened
-    ctx.motion:to(chevronHolder, { Rotation = opened and Spec.CHEVRON_ROTATION_OPEN or 0 }, Motion.Duration.Expand, nil, easing)
-    ctx.motion:fade(listSurface, opened, Motion.Duration.Expand, {
-      easing = easing,
+    ctx.motion:to(chevronHolder, { Rotation = opened and Spec.CHEVRON_ROTATION_OPEN or 0 }, duration, nil, Motion.Curve.Spring)
+    ctx.motion:fade(listSurface, opened, duration, {
+      easing = Motion.Curve.Responsive,
       step = function(alpha)
         local h = math.round(alpha * (height + 2 * Spec.DROPDOWN_LIST_INSET))
         listSurface.Size = UDim2.new(1, -2 * Spec.DROPDOWN_SURFACE_INSET, 0, h)

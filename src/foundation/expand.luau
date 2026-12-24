@@ -11,16 +11,21 @@ local Expand = {}
 
 -- expand / set expanded
 function Expand.setExpanded(motion, clip, show, chevron, initial)
-  local duration = initial and 0 or Motion.Duration.Expand
-  local easing = Motion.Curve.Smooth
-  if chevron then motion:to(chevron, { Rotation = show and Spec.CHEVRON_ROTATION_OPEN or 0 }, duration, nil, easing) end
+  local duration = initial and 0 or (show and Motion.Duration.Expand or Motion.Duration.Collapse)
+  local easing = Motion.Curve.Responsive
+  if chevron then motion:to(chevron, { Rotation = show and Spec.CHEVRON_ROTATION_OPEN or 0 }, duration, nil, Motion.Curve.Spring) end
   local body = clip:FindFirstChildOfClass("Frame")
   if clip.AutomaticSize == Enum.AutomaticSize.Y then clip.Size = UDim2.new(1, 0, 0, clip.Visible and Layout.height(body) or 0) end
   clip.AutomaticSize = Enum.AutomaticSize.None
   clip.Interactable = show
   motion:fade(clip, show, duration, {
     easing = easing,
-    step = function(alpha) clip.Size = UDim2.new(1, 0, 0, math.round(Layout.height(body) * alpha)) end,
+    step = function(alpha)
+      local height = Layout.height(body)
+      -- The same path in both directions keeps mid-animation reversals continuous.
+      local lift = math.min(10, height * 0.12) * math.sin(math.pi * alpha) * alpha
+      clip.Size = UDim2.new(1, 0, 0, math.round(height * alpha + lift + math.min(7, height * 0.09) * math.sin(math.pi * alpha ^ 6)))
+    end,
     done = function()
       if show then
         clip.AutomaticSize = Enum.AutomaticSize.Y

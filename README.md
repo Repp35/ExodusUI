@@ -12,6 +12,18 @@ UI lib em Luau para executores.
 local UI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Repp35/ExodusUi/main/dist/main.luau"))()
 ```
 
+## Test All
+
+A cada execução e reinício, o exemplo e a biblioteca usam o mesmo commit da `main`. Se a consulta falhar, o exemplo interrompe a execução.
+
+```luau
+local http = game:GetService("HttpService")
+local url = "https://api.github.com/repos/Repp35/ExodusUI/commits/main?t=" .. DateTime.now().UnixTimestampMillis
+local sha = http:JSONDecode(game:HttpGet(url)).sha
+assert(type(sha) == "string" and #sha == 40 and sha:match("^%x+$"), "Commit inválido")
+assert(loadstring(game:HttpGet("https://raw.githubusercontent.com/Repp35/ExodusUI/" .. sha .. "/examples/test-all.luau")))(sha)
+```
+
 ## Documentação
 
 [API](docs/api.md) · [Exemplos](docs/examples.md) · [Ícones](docs/assets.md) · [Desenvolvimento](docs/development.md)

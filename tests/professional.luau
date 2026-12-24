@@ -141,7 +141,14 @@ local function integration()
   assert(window.Instance.Position.X.Offset == -200)
   for _, channel in ipairs({ "bubble", "banner", "left", "toast", "corner" }) do
     local note = lib:Notify({ Channel = channel, Duration = 0, Title = "OK", Type = "success" })
-    if channel == "bubble" then assert(note.Instance.Parent.Name == "Bubbles") end
+    if channel == "bubble" then
+      assert(note.Instance.Parent.Name == "Bubbles" and note.Instance.Name == "Bubble")
+      note:SetText("Pronto")
+      assert(find(note.Instance, "Content").Text == "OK · Pronto")
+    elseif channel == "toast" or channel == "corner" then
+      local pos = note.Instance.Parent.Position
+      assert(pos.X.Scale == 1 and pos.Y.Scale == 1 and pos.X.Offset < 0 and pos.Y.Offset < 0)
+    end
     note:Close()
   end
   local counter = 0
@@ -341,12 +348,13 @@ local function entranceAndComponents()
     if tween._object.Name == "Opacity" then collapse = tween end
   end
   assert(clip.Visible and clip.Size.Y.Offset == natural and collapse and collapse._properties.Value == 0)
-  assert(collapse._info[1] == 0.2 and collapse._info[3] == Enum.EasingDirection.InOut)
+  assert(collapse._info[1] == 0.25 and collapse._info[3] == Enum.EasingDirection.Out)
   local before = child.Instance.BackgroundTransparency
   collapse._object.Value = 0.5
   assert(math.abs(child.Instance.BackgroundTransparency - (1 + before) / 2) < 0.001)
+  local midway = clip.Size.Y.Offset
   audio:SetExpanded(true)
-  assert(clip.Visible and clip.Size.Y.Offset == natural / 2)
+  assert(clip.Visible and clip.Size.Y.Offset == midway and midway > natural / 2 and midway < natural)
   finishTweens()
   assert(clip.Visible and child.Instance.BackgroundTransparency == before and clip.AutomaticSize == Enum.AutomaticSize.Y)
   audio:SetExpanded(false)
@@ -505,14 +513,21 @@ local function exclusiveTouchAndMobile()
   local window = lib:CreateWindow({ Visible = true, Animations = false })
   local scale = window.Instance:FindFirstChildOfClass("UIScale").Scale
   local size, view = window.Instance.Size, window.Gui.AbsoluteSize
-  assert(math.abs(size.X.Offset * 1.1 - 840) < 1e-6 and math.abs(size.Y.Offset * 1.1 - 520) < 1e-6)
+  assert(math.abs(size.X.Offset * 1.24 - 840) < 1e-6 and math.abs(size.Y.Offset * 1.24 - 520) < 1e-6)
   assert(size.X.Offset * scale <= view.X * 0.78 + 0.01 and size.Y.Offset * scale <= view.Y * 0.78 + 0.01)
+  window:ResetSize(0.75)
+  assert(math.abs(window.Instance.Size.X.Offset / size.X.Offset - 0.75) < 0.001)
+  assert(math.abs(window.Instance.Size.Y.Offset / size.Y.Offset - 0.75) < 0.001)
+  assert(window.Instance:FindFirstChildOfClass("UIScale").Scale == scale)
+  window:ResetSize()
+  assert(window.Instance.Size.X.Offset == size.X.Offset and window.Instance.Size.Y.Offset == size.Y.Offset)
   local tab = window:AddTab("Touch")
   local slider = tab:AddSlider("Slider", { Min = 0, Max = 100, Default = 0 })
   local toggle = tab:AddToggle("Toggle", { Default = false })
   local hit = find(slider.Instance, "SliderHit")
   local switch = find(toggle.Instance, "Click")
   local scroll = tab.Instance
+  assert(scroll.ElasticBehavior == Enum.ElasticBehavior.WhenScrollable)
   hit.AbsolutePosition = Vector2.new(100, 100)
   hit.AbsoluteSize = Vector2.new(200, 30)
   switch.AbsolutePosition = Vector2.new(100, 150)
@@ -619,7 +634,7 @@ local function exclusiveTouchAndMobile()
   input.TouchEnabled, input.KeyboardEnabled, input.MouseEnabled = nil, nil, nil
 end
 exclusiveTouchAndMobile()
-print("Exclusive touch, scroll, mobile scale and proportional resize checks passed")
+print("Exclusive touch, scroll, mobile scale and independent resize checks passed")
 local function desktopVisuals()
   input.MouseEnabled, input.KeyboardEnabled, input.TouchEnabled = true, true, false
   Instance.nativeBlur = true
@@ -707,7 +722,7 @@ local function desktopVisuals()
   local scale = panel:FindFirstChildOfClass("UIScale")
   beginPointer(grip, { UserInputType = Enum.UserInputType.MouseButton1, Position = Vector2.new(445, 200) })
   gripMove(Vector2.new(445, 252))
-  assert(math.abs(scale.Scale - 1.1) < 1e-6 and panel.Size.X.Offset == 840 and panel.Size.Y.Offset == 520)
+  assert(scale.Scale == 1 and panel.Size.X.Offset == 840 and panel.Size.Y.Offset == 572)
   gripRelease()
   assert(not win:IsFullscreen())
   lib:Destroy(true)
@@ -757,3 +772,31 @@ local function cameraFallback()
 end
 cameraFallback()
 print("Camera fallback lifecycle and existing effects passed")
+
+local function stagedBuild()
+  local lib = loadLibrary()
+  local window = lib:CreateWindow({ DeferMount = true, Visible = true })
+  local waits = 0
+  local previous = task.wait
+  task.wait = function()
+    waits += 1
+    assert(window._mountPending)
+    coroutine.yield()
+  end
+  local thread = coroutine.create(function()
+    local tab = window:AddTab("Build")
+    for i = 1, 15 do
+      tab:AddToggle("Batch" .. i, { Title = "Item " .. i })
+    end
+    window:Mount()
+  end)
+  while coroutine.status(thread) ~= "dead" do
+    local ok, err = coroutine.resume(thread)
+    assert(ok, err)
+  end
+  task.wait = previous
+  assert(waits >= 2 and not window._mountPending and lib.Options.Batch15)
+  lib:Destroy(true)
+end
+stagedBuild()
+print("Staged component construction checks passed")

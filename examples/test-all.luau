@@ -2,39 +2,37 @@
 --!optimize 2
 -- [[ test all ]]
 
--- latest ref
+local http = game:GetService("HttpService")
 local function latestRef()
-  local ok, sha = pcall(function() return game:HttpGet("https://api.github.com/repos/Repp35/ExodusUi/commits/main"):match("\"sha\"%s*:%s*\"(%x+)\"") end)
-  if ok and type(sha) == "string" and sha ~= "" then return sha end
-  return nil
+  local url = "https://api.github.com/repos/Repp35/ExodusUI/commits/main?t=" .. DateTime.now().UnixTimestampMillis
+  local sha = http:JSONDecode(game:HttpGet(url)).sha
+  assert(type(sha) == "string" and #sha == 40 and sha:match("^%x+$"), "ExodusUI: commit inválido")
+  return sha
 end
-local REF = latestRef()
-local function rawUrl(path)
-  if REF then return "https://raw.githubusercontent.com/Repp35/ExodusUi/" .. REF .. "/" .. path end
-  return "https://raw.githubusercontent.com/Repp35/ExodusUi/main/" .. path .. "?v=" .. os.time()
+
+local function fetch(ref, path)
+  local source = game:HttpGet("https://raw.githubusercontent.com/Repp35/ExodusUI/" .. ref .. "/" .. path)
+  return assert(loadstring(source, "@" .. path))
 end
+
+local ref = ...
+local localBuild = not ref and script and script.Parent and script.Parent.Parent and script.Parent.Parent:FindFirstChild("dist")
 local function loadLibrary()
-  if script and script.Parent and script.Parent.Parent and script.Parent.Parent:FindFirstChild("dist") then return require(script.Parent.Parent.dist.main) end
-  return loadstring(game:HttpGet(rawUrl("dist/main.luau")))()
+  if localBuild then return require(localBuild.main) end
+  if type(ref) ~= "string" or #ref ~= 40 or not ref:match("^%x+$") then ref = latestRef() end
+  return fetch(ref, "dist/main.luau")()
 end
 local ExodusUi = loadLibrary()
 
 -- mount
 local function mount()
   local function reloadScript()
-    local ref
-    local ok, sha = pcall(function() return game:HttpGet("https://api.github.com/repos/Repp35/ExodusUi/commits/main"):match("\"sha\"%s*:%s*\"(%x+)\"") end)
-    if ok and type(sha) == "string" and sha ~= "" then ref = sha end
-    local url
-    if ref then
-      url = "https://raw.githubusercontent.com/Repp35/ExodusUi/" .. ref .. "/examples/test-all.luau"
-    else
-      url = "https://raw.githubusercontent.com/Repp35/ExodusUi/main/examples/test-all.luau?v=" .. os.time()
+    if localBuild then
+      ExodusUi = loadLibrary()
+      return mount()
     end
-    local okSrc, src = pcall(function() return game:HttpGet(url) end)
-    if okSrc and type(src) == "string" and src ~= "" then return loadstring(src)() end
-    ExodusUi = loadLibrary()
-    mount()
+    local latest = latestRef()
+    return fetch(latest, "examples/test-all.luau")(latest)
   end
 
   -- demo window
@@ -278,8 +276,13 @@ local function mount()
   })
   Visual:AddButton({
     Title = "Notificar",
-    Description = "Dispara um Notify de exemplo.",
-    Callback = function() ExodusUi:Notify({ Title = "Exodus", Content = "Isto é uma notificação.", Duration = 4 }) end,
+    Description = "Exibe um toast no canto inferior direito.",
+    Callback = function() ExodusUi:Notify({ Channel = "toast", Title = "Exodus", Content = "Isto é uma notificação.", Duration = 4 }) end,
+  })
+
+  Visual:AddButton({
+    Title = "Bolha central",
+    Callback = function() ExodusUi:Notify({ Channel = "bubble", Content = "Alterações salvas", Duration = 3 }) end,
   })
 
   -- rows and groups
@@ -323,13 +326,13 @@ local function mount()
   local Janela = Teste:AddSection("Janela")
   Janela:AddButton({
     Title = "Janela pequena",
-    Description = "Redimensiona para 400x300 — o conteúdo se adapta.",
-    Callback = function() Window:SetSize(UDim2.fromOffset(400, 300)) end,
+    Description = "Usa 75% da largura e da altura iniciais.",
+    Callback = function() Window:ResetSize(0.75) end,
   })
   Janela:AddButton({
     Title = "Janela normal",
-    Description = "Volta para 580x460.",
-    Callback = function() Window:SetSize(UDim2.fromOffset(580, 460)) end,
+    Description = "Restaura o tamanho inicial e centraliza a janela.",
+    Callback = function() Window:ResetSize() end,
   })
 
   -- minis and script actions

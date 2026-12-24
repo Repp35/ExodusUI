@@ -124,15 +124,16 @@ Window:Destroy()                  -- sai com fade e depois desmonta (não é ime
 
 ### Janela e interação
 
-A janela usa a base de 840 × 520 no PC e no celular. No celular, o tamanho inicial ocupa até 78% de cada dimensão da tela e os componentes recebem 10% de escala extra. Um tamanho explícito substitui esse limite inicial. Um clique duplo no título alterna entre maximizar e restaurar.
+A janela usa a base de 840 × 520 no PC e no celular. No celular, o tamanho inicial ocupa até 78% de cada dimensão da tela e os componentes recebem 24% de escala extra. Um tamanho explícito substitui esse limite inicial. Um clique duplo no título alterna entre maximizar e restaurar.
 
-Arraste o canto inferior direito para ajustar largura e altura juntas, mantendo as proporções de todo o conteúdo. Use `Resizable = false` para ocultar a alça. `MoveBands = true` habilita faixas para mover a janela. `SmoothDrag = false` desativa a suavização do movimento. `SetViewportMode` é um alias de `SetFullscreen`.
+Arraste o canto inferior direito para ajustar cada eixo separadamente. Na diagonal, a largura e a altura mudam juntas. A escala dos controles se mantém. Use `window:ResetSize()` para restaurar a janela inicial ou `window:ResetSize(0.75)` para a versão compacta. Use `Resizable = false` para ocultar a alça. `MoveBands = true` habilita faixas para mover a janela. `SmoothDrag = false` desativa a suavização do movimento. `SetViewportMode` é um alias de `SetFullscreen`.
 
 ### Montagem, busca e atalhos
 
 O painel inicia recolhido por padrão. O launcher e as minis marcadas como visíveis aparecem após a montagem; os estados dos controles permanecem ativos. Com `Visible = true`, o fade inicial usa `IntroDuration` e começa depois da construção dos componentes. A minimização e a reabertura têm duração própria. O painel tem prioridade sobre as minis e o lançador da janela.
 
 - `Build = function(window) ... end` agrupa a criação dos controles. `Autoload = true` aplica o perfil ao terminar a montagem.
+- Durante a montagem, a criação de controles pode ceder um quadro a cada seis chamadas ou após 3 ms de trabalho, entre chamadas.
 - `EnterDelay` define a espera inicial em segundos. Use `DeferMount = true` e `window:Mount()` quando precisar aguardar dados externos.
 - `window:Destroy()` fecha com animação. `UI:Destroy()` aguarda as janelas antes de liberar o estado compartilhado. `UI:Destroy(true)` encerra imediatamente.
 - `AllowOffscreen` aceita `false` (retorna à tela ao soltar), `"partial"` (mantém parte da janela acessível) ou `true`. Use `window:SetAllowOffscreen(valor)` e `window:Fit()` em runtime.
@@ -395,7 +396,7 @@ Dialog:Close()
 Notification.Close()              -- handle retornado por Notify
 ```
 
-Canais disponíveis são `bubble` (centro), `banner` (topo), `toast` (centro inferior), `left` (inferior esquerdo) e `corner` (inferior direito). `Type` aceita `info`, `success`, `warning` ou `error`. `Callback` responde ao toque no cartão. `Duration = 0` mantém o cartão até o fechamento manual.
+Os canais `toast` e `corner` compartilham a pilha inferior direita. O canal `bubble` exibe uma bolha central ajustada ao texto, que fecha ao tocar. Também há `banner` (topo) e `left` (inferior esquerdo). `Type` aceita `info`, `success`, `warning` ou `error`. `Callback` responde ao toque no cartão. `Duration = 0` mantém o cartão até o fechamento manual.
 
 `Window:Dialog` aceita `Width`, `Height` e `Build(dialog)`. Use `dialog:AddSection(title)` e `dialog:AddGroup(config)` para colocar controles da página no conteúdo rolável. IDs criados no diálogo ficam em `Options` até ele fechar. Um seletor de cor dentro do diálogo retorna ao diálogo pai.
 

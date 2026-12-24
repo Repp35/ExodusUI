@@ -835,9 +835,9 @@ function WindowModule.create(lib, config)
   end)
   local scale = Instance.new("UIScale")
   scale.Parent = panel
-  local targetScale, zoom = 1, 1
-  local baseFit, minZoom, maxZoom = 1, 0.35, 2.5
-  local mobileFactor = inputService.TouchEnabled and not inputService.KeyboardEnabled and not inputService.MouseEnabled and Spec.MOBILE_CONTENT_SCALE or 1
+  local targetScale, manualFit = 1, nil
+  local touchLayout = inputService.TouchEnabled and (not inputService.MouseEnabled or inputService.PreferredInput == Enum.PreferredInput.Touch)
+  local mobileFactor = touchLayout and Spec.MOBILE_CONTENT_SCALE or 1
   local manualSize, restore, mode = nil, nil, "Window"
   local logicalWidth, logicalHeight
 
@@ -863,14 +863,11 @@ function WindowModule.create(lib, config)
     pages.Size = UDim2.new(1, -widthForNav, 1, -contentTop - Spec.FOOTER_H)
     local margin = manualSize and 0 or metrics.WINDOW_EDGE_MARGIN
     local limit = math.max(0.1, math.min((viewport.X - margin) / width, (viewport.Y - margin) / height))
-    baseFit = forcedScale or (config.AutoScale == false and 1 or math.min(1, limit))
+    local baseFit = forcedScale or (config.AutoScale == false and 1 or math.min(manualFit or 1, limit))
     if mobileFactor > 1 and not forcedScale and not manualSize and not config.Size and config.AutoScale ~= false then
       baseFit = math.min(baseFit, Spec.MOBILE_VIEWPORT_FRACTION * math.min(viewport.X / width, viewport.Y / height))
     end
-    maxZoom = math.max(1, math.min(2.5, limit / baseFit))
-    minZoom = 0.35
-    zoom = math.clamp(zoom, minZoom, maxZoom)
-    targetScale = baseFit * mobileFactor * zoom
+    targetScale = baseFit * mobileFactor
     motion:to(scale, { Scale = targetScale }, 0)
   end
   fit()
@@ -918,11 +915,10 @@ function WindowModule.create(lib, config)
   local function setMode(nextMode)
     if window._closing or nextMode == mode then return end
     Pointer.cancelInside(panel)
-    if mode == "Window" then restore = { size = manualSize, zoom = zoom, position = panel.Position } end
+    if mode == "Window" then restore = { size = manualSize, position = panel.Position } end
     mode = nextMode
-    zoom = 1
     if mode == "Window" then
-      manualSize, zoom = restore.size, restore.zoom
+      manualSize = restore.size
       motion:to(panel, { Position = restore.position }, 0)
       restore = nil
     end
@@ -942,9 +938,19 @@ function WindowModule.create(lib, config)
   end
   window.SetViewportMode = window.SetFullscreen
   function window:Center() motion:to(panel, { Position = UDim2.fromScale(0.5, 0.5) }, 0) end
-  function window:ResetSize()
+  function window:ResetSize(fraction)
     window:Restore()
-    manualSize, zoom = nil, 1
+    manualSize, manualFit = nil, nil
+    if type(fraction) == "number" and fraction > 0 and fraction < 1 then
+      fit()
+      if logicalWidth then
+        manualFit = targetScale / mobileFactor
+        manualSize = UDim2.fromOffset(
+          math.max(Spec.WINDOW_MIN_W, logicalWidth * fraction) * mobileFactor,
+          math.max(Spec.WINDOW_MIN_H, logicalHeight * fraction) * mobileFactor
+        )
+      end
+    end
     window:Center()
     window:Fit()
   end
@@ -1144,24 +1150,29 @@ function WindowModule.create(lib, config)
       panel.Position = UDim2.new(0.5, center.X - viewport.X * 0.5, 0.5, center.Y - viewport.Y * 0.5)
     end
     local function resizeCorner(handle)
-      local startCursor, startCenter, startWidth, startHeight, startZoom
+      local startCursor, startCenter, startWidth, startHeight, startFit
       Controls.drag(lifetime, handle, function(event)
         if mode ~= "Window" or Overlay.busy() or not logicalWidth then return false end
-        startCursor, startCenter, startZoom = event.Position, panelCenter(), zoom
+        startCursor, startCenter, startFit = event.Position, panelCenter(), targetScale / mobileFactor
         startWidth, startHeight = logicalWidth * targetScale, logicalHeight * targetScale
+        local page = window._selectedTab and window._selectedTab.Instance
+        if page and page.ClearInertialScrolling then page:ClearInertialScrolling() end
         motion:to(panel, { Position = panel.Position }, 0)
       end, function(event)
-        local dx = (event.Position.X - startCursor.X) / startWidth
-        local dy = (event.Position.Y - startCursor.Y) / startHeight
-        local factor = 1 + (dx * dy < 0 and dx + dy or (math.abs(dx) >= math.abs(dy) and dx or dy))
-        local nextZoom = math.clamp(startZoom * factor, minZoom, maxZoom)
-        if nextZoom == zoom then return end
-        zoom = nextZoom
-        targetScale = baseFit * mobileFactor * zoom
-        scale.Scale = targetScale
-        local ratio = zoom / startZoom
-        setPanelCenter(Vector2.new(startCenter.X + startWidth * (ratio - 1) / 2, startCenter.Y + startHeight * (ratio - 1) / 2))
-        clampPanelPosition()
+        local view = gui.AbsoluteSize
+        local bounded = config.AllowOffscreen ~= true and config.AllowOffscreen ~= "partial"
+        local right = bounded and view.X - startCenter.X + startWidth / 2 or view.X
+        local bottom = bounded and view.Y - startCenter.Y + startHeight / 2 or view.Y
+        local function dimension(start, delta, minimum, available)
+          local low = math.min(start, minimum * targetScale)
+          return math.clamp(start + delta, low, math.max(low, available))
+        end
+        local width = dimension(startWidth, event.Position.X - startCursor.X, Spec.WINDOW_MIN_W, right)
+        local height = dimension(startHeight, event.Position.Y - startCursor.Y, Spec.WINDOW_MIN_H, bottom)
+        manualSize = UDim2.fromOffset(width / startFit, height / startFit)
+        manualFit = startFit
+        fit()
+        setPanelCenter(Vector2.new(startCenter.X + (width - startWidth) / 2, startCenter.Y + (height - startHeight) / 2))
       end, function() clampPanelPosition(true) end)
     end
     local function edgeMove(handle)
@@ -1453,9 +1464,7 @@ function WindowModule.create(lib, config)
       return
     end
     window:Restore()
-    manualSize = size
-    zoom = 1
-    panel.Size = size
+    manualSize, manualFit = size, nil
     window:Fit()
   end
   function window:IsMinimized() return window._minimized == true end
@@ -1705,6 +1714,7 @@ function WindowModule.create(lib, config)
   end
   window:_headers()
   local building, due = 0, false
+  local batchStart, batchCount = os.clock(), 0
 
   -- automatic mounting
   local function autoMount()
@@ -1715,8 +1725,20 @@ function WindowModule.create(lib, config)
     window:Mount()
   end
   function window:_construct(create, ...)
-    if not window._mountPending or config.DeferMount then return create(...) end
+    if not window._mountPending then return create(...) end
     building += 1
+    -- Keep autoMount pending while a constructor yields between batches.
+    if building == 1 and task.wait and coroutine.isyieldable() then
+      if batchCount >= 6 or os.clock() - batchStart >= 0.003 then
+        task.wait()
+        batchStart, batchCount = os.clock(), 0
+        if window._closing or window._destroyed then
+          building -= 1
+          error("ExodusUi: window closed during construction", 0)
+        end
+      end
+      batchCount += 1
+    end
     local result = table.pack(pcall(create, ...))
     building -= 1
     if building == 0 and due then

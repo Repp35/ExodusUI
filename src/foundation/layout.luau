@@ -23,7 +23,7 @@ end
 function Layout.width(object) return object.AbsoluteSize.X / Layout.scale(object) end
 function Layout.scrollList(life, frame, list, padding, horizontal)
   frame.AutomaticCanvasSize = Enum.AutomaticSize.None
-  frame.ElasticBehavior = Enum.ElasticBehavior.Never
+  frame.ElasticBehavior = horizontal and Enum.ElasticBehavior.Never or Enum.ElasticBehavior.WhenScrollable
   local function refresh()
     local content = list.AbsoluteContentSize
     if not content then return end
