@@ -71,16 +71,16 @@ local function getNotifyRoot(lifetime, channel)
     local available = gui.AbsoluteSize.X
     if available > 0 then
       local max = channel == "banner" and Spec.PANEL_W or Spec.NOTIFY_W
-      root.Size = UDim2.fromOffset(math.max(1, math.min(max, available - 2 * Spec.NOTIFY_MARGIN)), 0)
+      local margin = channel == "bubble" and 12 or Spec.NOTIFY_MARGIN
+      root.Size = UDim2.fromOffset(math.max(1, math.min(max, available - 2 * margin)), 0)
     end
   end
   resize()
   lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"), resize)
   if channel == "bubble" then
     root.Name = "Bubbles"
-    root.AnchorPoint = Vector2.new(0.5, 0.5)
-    root.Position = UDim2.fromScale(0.5, 0.5)
-    layout.VerticalAlignment = Enum.VerticalAlignment.Center
+    root.AnchorPoint = Vector2.new(0.5, 1)
+    root.Position = UDim2.new(0.5, 0, 1, -24)
     layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
   elseif channel == "banner" then
     root.Name = "Banners"
@@ -101,7 +101,7 @@ local function bubble(parent, root, config, font)
   card.Name = "Bubble"
   card.Text = ""
   card.AutoButtonColor = false
-  card.BackgroundColor3 = theme.Notification
+  card.BackgroundColor3 = theme.Panel
   card.BackgroundTransparency = theme.TransparencyTable.Notification or 0.2
   card.BorderSizePixel = 0
   card.Visible = false
@@ -109,7 +109,7 @@ local function bubble(parent, root, config, font)
   local life = own(parent, card, font)
   local motion = Motion.new(life, config.Animations)
   local corner = Instance.new("UICorner")
-  corner.CornerRadius = UDim.new(0, 18)
+  corner.CornerRadius = UDim.new(0, 8)
   corner.Parent = card
   Motion.outline(card, true)
   Theme.blur(card, life)
@@ -117,34 +117,55 @@ local function bubble(parent, root, config, font)
   if config.Icon then
     local holder = Instance.new("Frame")
     holder.BackgroundTransparency = 1
-    holder.Position = UDim2.new(0, 12, 0.5, -Spec.ICON / 2)
+    holder.Position = UDim2.new(0, 10, 0.5, -Spec.ICON / 2)
     holder.Size = UDim2.fromOffset(Spec.ICON, Spec.ICON)
     holder.Parent = card
     Assets.createIcon(holder, config.Icon)
   end
+  local scroll = Instance.new("ScrollingFrame")
+  scroll.Name = "Body"
+  scroll.Position = UDim2.fromOffset(10 + inset, 6)
+  scroll.Size = UDim2.new(1, -20 - inset, 1, -12)
+  scroll.BackgroundTransparency = 1
+  scroll.BorderSizePixel = 0
+  scroll.CanvasSize = UDim2.fromOffset(0, 0)
+  scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+  scroll.ScrollingDirection = Enum.ScrollingDirection.Y
+  scroll.ScrollBarThickness = 0
+  scroll.Active = false
+  scroll.ClipsDescendants = true
+  scroll.Parent = card
   local label = Instance.new("TextLabel")
   label.Name = "Content"
   label.BackgroundTransparency = 1
   label.Font = Enum.Font.GothamMedium
-  label.TextSize = Spec.TEXT.control
+  label.TextSize = 11
   label.TextWrapped = true
-  label.Position = UDim2.fromOffset(12 + inset, 0)
-  label.Size = UDim2.new(1, -24 - inset, 1, 0)
+  label.TextXAlignment = Enum.TextXAlignment.Center
+  label.TextYAlignment = Enum.TextYAlignment.Center
+  label.Size = UDim2.new(1, 0, 0, 0)
+  label.AutomaticSize = Enum.AutomaticSize.Y
   local tint = ({ success = theme.Success, warning = theme.Warning, error = theme.Error, info = theme.Accent })[config.Type]
   label.TextColor3 = config.TextColor or config.ContentColor or config.TitleColor or tint or theme.NotificationText
-  label.Parent = card
+  label.Parent = scroll
   local title, body = config.Title or "", config.Content or ""
   local service = game:GetService("TextService")
   local function refresh()
     label.Text = title .. (title ~= "" and body ~= "" and " · " or "") .. body
     local maxWidth = math.max(1, math.min(280, root.Size.X.Offset))
-    local limit = math.max(1, maxWidth - 24 - inset)
+    local limit = math.max(1, maxWidth - 20 - inset)
     local face = label.Font == Enum.Font.Unknown and Enum.Font.GothamMedium or label.Font
-    local bounds = service and service:GetTextSize(label.Text, label.TextSize, face, Vector2.new(limit, 10000)) or Vector2.new(limit, 18)
-    card.Size = UDim2.fromOffset(math.min(maxWidth, math.max(80, math.ceil(bounds.X) + 26 + inset)), math.max(34, math.ceil(bounds.Y) + 16))
+    local function measure(width)
+      return service and service:GetTextSize(label.Text, label.TextSize, face, Vector2.new(width, 100000)) or Vector2.new(width, 12)
+    end
+    local width = math.min(maxWidth, math.max(80, math.ceil(measure(limit).X) + 22 + inset))
+    local bounds = measure(math.max(1, width - 20 - inset))
+    local height = math.max(26, math.ceil(bounds.Y) + 14)
+    card.Size = UDim2.fromOffset(width, math.min(height, math.max(26, root.Parent.AbsoluteSize.Y - 48)))
   end
   refresh()
   life:connect(root:GetPropertyChangedSignal("Size"), refresh)
+  life:connect(root.Parent:GetPropertyChangedSignal("AbsoluteSize"), refresh)
   local closed = false
   local function close()
     if closed or life._destroyed then return end

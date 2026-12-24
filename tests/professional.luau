@@ -143,6 +143,13 @@ local function integration()
     local note = lib:Notify({ Channel = channel, Duration = 0, Title = "OK", Type = "success" })
     if channel == "bubble" then
       assert(note.Instance.Parent.Name == "Bubbles" and note.Instance.Name == "Bubble")
+      local card = note.Instance
+      local stack = card.Parent
+      assert(stack.AnchorPoint.X == 0.5 and stack.AnchorPoint.Y == 1)
+      assert(stack.Position.X.Scale == 0.5 and stack.Position.Y.Scale == 1 and stack.Position.Y.Offset == -24)
+      assert(stack:FindFirstChildOfClass("UIListLayout").VerticalAlignment == Enum.VerticalAlignment.Bottom)
+      assert(card:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 8)
+      assert(card.Size.X.Offset <= 280 and card.Size.Y.Offset == 26 and find(card, "Content").TextSize == 11)
       note:SetText("Pronto")
       assert(find(note.Instance, "Content").Text == "OK · Pronto")
     elseif channel == "toast" or channel == "corner" then

@@ -321,7 +321,7 @@ local function mount()
   local messages = feedback:AddSection("Posição e estilo")
   for _, item in ipairs({
     { "Notificar", "toast", "info", "Canto inferior direito" },
-    { "Bolha central", "bubble", "success", "Alterações salvas" },
+    { "Bolha inferior central", "bubble", "success", "Alterações salvas" },
     { "Faixa superior", "banner", "warning", "Atualização disponível" },
     { "Canto esquerdo", "left", "error", "Falha na sincronização" },
     { "Cartão com ícone", "corner", "success", "Toque para confirmar" },

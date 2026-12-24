@@ -396,7 +396,7 @@ Dialog:Close()
 Notification.Close()              -- handle retornado por Notify
 ```
 
-Os canais `toast` e `corner` compartilham a pilha inferior direita. O canal `bubble` exibe uma bolha central ajustada ao texto, que fecha ao tocar. Também há `banner` (topo) e `left` (inferior esquerdo). `Type` aceita `info`, `success`, `warning` ou `error`. `Callback` responde ao toque no cartão. `Duration = 0` mantém o cartão até o fechamento manual.
+Os canais `toast` e `corner` compartilham a pilha inferior direita. O canal `bubble` exibe uma bolha retangular ajustada ao texto, centralizada a 24 px da borda inferior, que fecha ao tocar. Também há `banner` (topo) e `left` (inferior esquerdo). `Type` aceita `info`, `success`, `warning` ou `error`. `Callback` responde ao toque no cartão. `Duration = 0` mantém o cartão até o fechamento manual.
 
 `Window:Dialog` aceita `Width`, `Height` e `Build(dialog)`. Use `dialog:AddSection(title)` e `dialog:AddGroup(config)` para colocar controles da página no conteúdo rolável. IDs criados no diálogo ficam em `Options` até ele fechar. Um seletor de cor dentro do diálogo retorna ao diálogo pai.
 
