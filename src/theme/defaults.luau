@@ -8,7 +8,7 @@ local ACCENT_LIGHT = Color3.fromRGB(214, 228, 255)
 
 -- default theme
 local Exodus = {
-  Name = "Exodus",
+  Name = "Ghost Inc",
   Background = rgb(17, 12, 30),
   Surface = rgb(42, 33, 61),
   Accent = rgb(143, 113, 247),

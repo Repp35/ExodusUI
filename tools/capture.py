@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-THEMES = {"ghost": "Exodus", "kawaii": "Kawaii", "claro": "Claro", "escuro": "Escuro"}
+THEMES = {"ghost": "Ghost Inc", "kawaii": "Kawaii", "claro": "Claro", "escuro": "Escuro"}
 WIDTH, HEIGHT = 840, 520
 PAD = 56
 

@@ -97,10 +97,13 @@ local function integration()
   assert(closeIcon.Image == "rbxassetid://43")
   local profiles = window:AddConfigTab({ Minis = true })
   assert(profiles and lib.Options["Config.Profiles"])
-  for _, name in ipairs({ "Dark", "Light", "Exodus" }) do
+  for _, name in ipairs({ "Dark", "Light", "Ghost Inc" }) do
     assert(lib:SetTheme(name).Name == name)
     assert(window.Instance.BackgroundColor3 == lib:GetTheme().Background)
   end
+  local picker = lib:GetOption("Config.Theme")
+  picker:SetValue("Claro")
+  assert(picker:SetValue("Exodus") and picker.Value == "Ghost Inc" and lib:GetTheme().Name == "Ghost Inc")
   local listeners = input.InputBegan:Count()
   local pick = section:AddDropdown("pick", { Title = "List", Values = { "abc", "def" }, Searchable = true })
   assert(input.InputBegan:Count() == listeners, "dropdown reuses the pointer dispatcher")
@@ -799,7 +802,11 @@ local function desktopVisuals()
     local caption = find(tab.NavButton, "Title").TextColor3
     assert(find(tab.NavButton, "Icon").ImageColor3 == caption)
     if name == "Claro" then assert(caption.R == 1) end
-    if name == "Escuro" then assert(caption.R == 0) end
+    if name == "Escuro" then
+      assert(caption == lib:GetTheme().Background and caption.R > 0.1 and caption.R < 0.2)
+    elseif name ~= "Claro" then
+      assert(caption.R > 0.8 and find(toggle.Instance, "Thumb").BackgroundColor3.R > 0.8)
+    end
     assert(panel:FindFirstChild("ExodusBlur") == blur)
     local artwork = panel:FindFirstChild("ThemeArtwork")
     assert(artwork.Visible == (name == "Kawaii"))
@@ -816,9 +823,9 @@ local function desktopVisuals()
         assert(palette.Accent.R == 0 and palette.Accent.G == 0 and palette.Accent.B == 0)
       else
         assert(palette.Accent.R == 1 and palette.Accent.G == 1 and palette.Accent.B == 1)
-        assert(palette.AccentInk.R == 0 and palette.Checkmark.R < 0.1)
-        assert(find(toggle.Instance, "Thumb").BackgroundColor3.R == 0)
-        assert(find(tab.NavButton, "Title").TextColor3.R == 0)
+        assert(palette.AccentInk == palette.Background and palette.Checkmark == palette.Background)
+        assert(find(toggle.Instance, "Thumb").BackgroundColor3 == palette.Background)
+        assert(find(tab.NavButton, "Title").TextColor3 == palette.Background)
       end
       assert(palette.SelectorColors.Toggle == palette.SelectionThumb and palette.CloseButton.R > palette.CloseButton.B)
       assert(not panel:FindFirstChild("Glass").Enabled)
@@ -835,7 +842,7 @@ local function desktopVisuals()
   assert(picker.Value.R == 0 and fill.BackgroundColor3 == green)
   picker:SetValue(gold)
   assert(track.BackgroundColor3 == gold and fill.BackgroundColor3 == green)
-  assert(find(check.Instance, "Checkmark").ImageColor3.R == 0)
+  assert(find(check.Instance, "Checkmark").ImageColor3 == lib:GetTheme().Text)
   check:SetAccent(Color3.new(0, 0, 0))
   assert(find(check.Instance, "Checkmark").ImageColor3.R == 1)
   lib:SetTheme("Escuro")

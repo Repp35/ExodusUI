@@ -526,7 +526,7 @@ local function mount()
     Description = "Usa fundo escuro, destaque lilás e contraste personalizado.",
     Callback = function() selectTheme("Roxo") end,
   })
-  themes:AddButton("Voltar ao tema Exodus", function() selectTheme("Exodus") end)
+  themes:AddButton("Voltar ao tema Ghost Inc", function() selectTheme("Ghost Inc") end)
 
   -- window actions
   local sizing = ConfigTab:AddSection("Janela")

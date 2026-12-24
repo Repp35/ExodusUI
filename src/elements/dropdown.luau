@@ -211,6 +211,7 @@ function Elements.addDropdown(ctx, parent, id, config)
     end
   end
   local function apply(value)
+    if not multi and config.Normalize then value = config.Normalize(value) end
     local chosen
     if multi then
       if type(value) ~= "table" then return false end

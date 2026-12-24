@@ -2,7 +2,7 @@
   <img src="https://raw.githubusercontent.com/Repp35/random-/main/images/Ghost_logo.png" width="160" alt="Ghost Inc.">
   <h1>Exodus UI</h1>
   <p>UI Library · Ghost Inc.</p>
-  <img src="screen/ghost.png" width="840" alt="Exodus UI no tema Ghost">
+  <img src="screen/ghost.png" width="840" alt="Exodus UI no tema Ghost Inc">
 </div>
 
 UI lib em Luau para executores.

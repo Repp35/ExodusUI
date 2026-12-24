@@ -139,7 +139,7 @@ function Pages.attach(ctx)
       })
       appearance:AddDropdown(
         prefix .. ".Theme",
-        { Title = "Tema", Values = lib:GetThemes(), Default = theme.Palette, Callback = function(name) lib:SetTheme(name) end }
+        { Title = "Tema", Values = lib:GetThemes(), Normalize = Theme.canonical, Default = theme.Palette, Callback = function(name) lib:SetTheme(name) end }
       )
       local accentPicker = appearance:AddColorpicker(prefix .. ".Accent", {
         Title = "Cor principal",

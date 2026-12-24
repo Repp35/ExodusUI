@@ -75,7 +75,7 @@ ExodusUi:CreateWindow({
     SubTitle = nil,
     Logo = nil,                   -- asset registrado ou rbxassetid://...
     Font = Enum.Font.Gotham,      -- default; inválido -> Gotham
-    Theme = "Exodus",             -- nome ou tabela com Base, Variation e Contrast
+    Theme = "Ghost Inc",             -- nome ou tabela com Base, Variation e Contrast
     Size = UDim2.fromOffset(580, 460),
     TabWidth = 160,
     NavLimit = 8,                 -- botões visíveis na nav; resto rola
@@ -429,9 +429,9 @@ ExodusUi:CreateTheme("MeuTema", {
 ExodusUi:SetTheme("MeuTema")
 ```
 
-`Base` gera as superfícies e `Variation` define os destaques. A UI usa `Contrast` quando a relação de contraste com o fundo chega a 4,5 para 1. Se a cor for omitida ou ficar pouco legível, a UI escolhe preto ou branco por estado. Ícones recoloríveis acompanham o texto nos botões e abas selecionadas. É possível sobrescrever tokens individuais.
+`Base` gera as superfícies e `Variation` define os destaques. A UI usa `Contrast` quando a relação de contraste com o fundo chega a 4,5 para 1. A UI prioriza o texto do tema e ajusta fundos intermediários para manter a leitura. Em fundos de contraste invertido, usa a cor inversa da paleta quando disponível ou escolhe preto ou branco. Ícones recoloríveis acompanham o texto nos botões e abas selecionadas. É possível sobrescrever tokens individuais.
 
-Os temas incluídos são `Exodus` (padrão), `Kawaii`, `Claro` e `Escuro`. Os nomes antigos `Dark` e `Light` continuam aceitos. O Ghost padrão troca de imagem conforme a paleta e a arte Kawaii usa PNGs em `assets/themes`. Uma logo personalizada é preservada.
+Os temas incluídos são `Ghost Inc` (padrão), `Kawaii`, `Claro` e `Escuro`. Os nomes antigos `Exodus`, `Ghost`, `Dark` e `Light` continuam aceitos. O Ghost padrão troca de imagem conforme a paleta e a arte Kawaii usa PNGs em `assets/themes`. Uma logo personalizada é preservada.
 
 Com `Acrylic = true`, a janela tenta usar `UIBlur`. Se o cliente não oferecer o modificador, usa vidro projetado diante da câmera e tenta profundidade de campo próxima quando não há outro efeito de profundidade ativo. Esse método aproxima os cantos e pode afetar objetos muito próximos da câmera. A qualidade depende do dispositivo. Use `CameraGlass = false` para desativar a projeção. Nenhum efeito preexistente do jogo é modificado.
 

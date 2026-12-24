@@ -20,7 +20,7 @@ end)
 local window = UI:CreateWindow({
   Title = "Exodus",
   SubTitle = "Painel de áudio",
-  Theme = "Exodus",
+  Theme = "Ghost Inc",
   Autoload = true,
   Build = function(win)
     local tab = win:AddTab({ Title = "Som", Icon = "exodus.catalog.sound" })

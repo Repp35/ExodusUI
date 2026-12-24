@@ -9,8 +9,8 @@ local function rgb(r, g, b) return Color3.fromRGB(r, g, b) end
 local Exodus = require(script.Parent.defaults)
 
 -- theme state
-Theme.themes = { Exodus = Exodus }
-Theme.defaultName = "Exodus"
+Theme.defaultName = Exodus.Name
+Theme.themes = { [Theme.defaultName] = Exodus }
 Theme.current = {}
 Theme.currentName = nil
 local function isPlainTable(value) return typeof(value) == "table" and getmetatable(value) == nil end
@@ -33,18 +33,39 @@ local function luminance(color)
   local function linear(v) return v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
   return 0.2126 * linear(color.R) + 0.7152 * linear(color.G) + 0.0722 * linear(color.B)
 end
-function Theme.ink(background, preferred)
+local function readable(a, b)
+  return (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05) >= 4.5
+end
+function Theme.ink(background, preferred, inverse)
   local l = luminance(background)
-  if preferred then
-    local p = luminance(preferred)
-    if (math.max(l, p) + 0.05) / (math.min(l, p) + 0.05) >= 4.5 then return preferred end
-  end
+  if preferred and readable(l, luminance(preferred)) then return preferred end
+  if inverse and readable(l, luminance(inverse)) then return inverse end
   local blackRatio, whiteRatio = (l + 0.05) / 0.05, 1.05 / (l + 0.05)
   return blackRatio >= whiteRatio and rgb(0, 0, 0) or rgb(255, 255, 255)
 end
 function Theme.foreground(background, transparency, under)
   if transparency and under then background = Palettes.mix(background, under, transparency) end
-  return Theme.ink(background, Theme.current.Contrast)
+  return Theme.ink(background, Theme.current.Contrast or Theme.current.Text, Theme.current.InverseText)
+end
+
+-- Keep the palette's text on midtone fills when a small shift toward
+-- the panel suffices. Preserve strong inversions and explicit overrides.
+local function harmonize(tokens)
+  local text = luminance(tokens.Contrast or tokens.Text)
+  local function surface(color)
+    if readable(luminance(color), text) then return color end
+    for step = 1, 6 do
+      local candidate = Palettes.mix(color, tokens.Panel, step * 0.05)
+      if readable(luminance(candidate), text) then return candidate end
+    end
+    return color
+  end
+  for _, key in ipairs({ "HeaderButtonActive", "DialogButtonPrimary", "SelectionThumb", "ToggleToggled", "DropdownSelected", "ReloadButton" }) do
+    tokens[key] = surface(tokens[key])
+  end
+  for key, color in pairs(tokens.SelectorColors) do
+    tokens.SelectorColors[key] = surface(color)
+  end
 end
 
 -- theme / create theme
@@ -90,13 +111,17 @@ function Theme.createTheme(name, tokens)
   if not (type(tokens.RadiusTable) == "table" and type(tokens.RadiusTable.Panel) == "number") then
     resolved.RadiusTable.Panel = resolved.RadiusTable.TitleBar + Spec.TITLEBAR_INSET
   end
+  resolved.InverseText = typeof(tokens.InverseText) == "Color3" and tokens.InverseText or nil
   resolved.Contrast = contrast
   resolved.Name = name
   Theme.themes[name] = resolved
   return resolved
 end
 Palettes.install(Theme.createTheme)
-local aliases = { Dark = "Escuro", Light = "Claro", Ghost = "Exodus", ["Ghost Inc"] = "Exodus", Kwaii = "Kawaii" }
+local aliases = { Dark = "Escuro", Light = "Claro", Ghost = Theme.defaultName, Exodus = Theme.defaultName, Kwaii = "Kawaii" }
+function Theme.canonical(name)
+  return Theme.themes[name] and name or aliases[name] or name
+end
 local accents = {}
 function Theme.setAccent(color)
   if color ~= nil and typeof(color) ~= "Color3" then return nil end
@@ -112,7 +137,7 @@ function Theme.setTheme(name)
     name = key
   end
   local requested = name
-  if not Theme.themes[name] then name = aliases[name] or name end
+  name = Theme.canonical(name)
   local definition = Theme.themes[name]
   if not definition then
     warn("[ExodusUi] Tema desconhecido: '" .. tostring(name) .. "'.")
@@ -127,10 +152,10 @@ function Theme.setTheme(name)
   resolved.Style = Palettes.style(name)
   resolved.Contrast = definition.Contrast
   local accent = accents[name]
-  if accent then Palettes.accent(resolved, accent) end
-  resolved.AccentInk = Theme.ink(resolved.Accent, resolved.Contrast)
-  resolved.Checkmark = Theme.ink(resolved.ToggleToggled, resolved.Contrast)
-  resolved.ToggleThumb = Theme.ink(resolved.ToggleSlider, resolved.Contrast)
+  if accent then Palettes.accent(resolved, accent) else harmonize(resolved) end
+  resolved.AccentInk = Theme.ink(resolved.Accent, resolved.Contrast or resolved.Text, resolved.InverseText)
+  resolved.Checkmark = Theme.ink(resolved.ToggleToggled, resolved.Contrast or resolved.Text, resolved.InverseText)
+  resolved.ToggleThumb = Theme.ink(resolved.ToggleSlider, resolved.Contrast or resolved.Text, resolved.InverseText)
   resolved.Icon = Theme.ink(resolved.Surface, resolved.Contrast or resolved.Icon)
   resolved.AccentLight = Theme.ink(resolved.Surface, resolved.Contrast or resolved.AccentLight)
   resolved.NestedElement = Palettes.mix(resolved.Background, resolved.Element, 1 - resolved.TransparencyTable.Element)
@@ -200,6 +225,6 @@ function Theme.blur(surface, lifetime)
   end
   return modifier
 end
-Theme.setTheme("Exodus")
+Theme.setTheme(Theme.defaultName)
 
 return Theme
