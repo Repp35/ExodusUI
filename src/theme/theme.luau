@@ -213,7 +213,6 @@ function Theme.createTheme(name, tokens)
     tokens.TransparencyTable = { Panel = math.clamp(tokens.Transparency, 0, 1) }
   end
   local resolved = resolve(Exodus, tokens)
-  -- Concentric corners leave the same gap around the inset title bar.
   if not (type(tokens.RadiusTable) == "table" and type(tokens.RadiusTable.Panel) == "number") then
     resolved.RadiusTable.Panel = resolved.RadiusTable.TitleBar + Spec.TITLEBAR_INSET
   end
