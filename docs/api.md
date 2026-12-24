@@ -126,7 +126,7 @@ Window:Destroy()                  -- sai com fade e depois desmonta (não é ime
 
 A janela usa a base de 840 × 520 no PC e no celular. No celular, o tamanho inicial ocupa até 78% de cada dimensão da tela e os componentes recebem 24% de escala extra. Um tamanho explícito substitui esse limite inicial. Um clique duplo no título alterna entre maximizar e restaurar.
 
-Arraste o canto inferior direito para ajustar cada eixo separadamente. Na diagonal, a largura e a altura mudam juntas. A escala dos controles se mantém. Use `window:ResetSize()` para restaurar a janela inicial ou `window:ResetSize(0.75)` para a versão compacta. Use `Resizable = false` para ocultar a alça. `MoveBands = true` habilita faixas para mover a janela. `SmoothDrag = false` desativa a suavização do movimento. `SetViewportMode` é um alias de `SetFullscreen`.
+Arraste o canto inferior direito para ajustar cada eixo separadamente. Na diagonal, a largura e a altura mudam juntas. Maximizar e entrar em tela cheia preservam a escala dos controles. As abas centralizam o conteúdo com largura máxima de 440 unidades. O dropdown e a lista aberta têm a mesma largura, até 160 unidades. Use `window:ResetSize()` para restaurar a janela inicial ou `window:ResetSize(0.75)` para a versão compacta. Use `Resizable = false` para ocultar a alça. `MoveBands = true` habilita faixas para mover a janela. `SmoothDrag = false` desativa a suavização do movimento. `SetViewportMode` é um alias de `SetFullscreen`.
 
 ### Montagem, busca e atalhos
 

@@ -246,8 +246,12 @@ function WindowModule.create(lib, config)
   pages.Name = "Pages"
   pages.ClipsDescendants = true
   pages.BackgroundTransparency = 1
-  pages.Position = UDim2.fromOffset(tabWidth, contentTop)
+  pages.Position = UDim2.new(0.5, tabWidth / 2, 0, contentTop)
   pages.Size = UDim2.new(1, -tabWidth, 1, -contentTop - Spec.FOOTER_H)
+  pages.AnchorPoint = Vector2.new(0.5, 0)
+  local pageLimit = Instance.new("UISizeConstraint")
+  pageLimit.MaxSize = Vector2.new(Spec.CONTENT_MAX_W + 2 * Spec.PAD, math.huge)
+  pageLimit.Parent = pages
   pages.Parent = panel
 
   -- footer layout
@@ -592,15 +596,12 @@ function WindowModule.create(lib, config)
   local border = Instance.new("UIStroke")
   border.Thickness = 1.5
   border.Parent = square
-  local restoreMark = Instance.new("Frame")
-  restoreMark.BorderSizePixel = 0
-  restoreMark.Size = UDim2.new(1, 0, 0, 1)
-  restoreMark.Position = UDim2.fromOffset(0, 2)
-  restoreMark.Visible = false
-  restoreMark.Parent = square
+  corner(square, 2)
+  local restoreMark = Assets.createIcon(maximize, "exodus.catalog.copy", { Size = UDim2.fromOffset(15, 15) })
+  if restoreMark then restoreMark.Visible = false end
   window._paints[#window._paints + 1] = function()
     border.Color = theme.Icon
-    restoreMark.BackgroundColor3 = theme.Icon
+    if restoreMark then restoreMark.ImageColor3 = theme.Icon end
   end
   maximize.Visible = config.Maximizable ~= false
   headerAction("Close", "exodus.close", 5, askClose)
@@ -855,24 +856,29 @@ function WindowModule.create(lib, config)
   local logicalWidth, logicalHeight
 
   -- window sizing and positioning
-  local function fit()
+  local function fit(duration, position)
     if window._closing then return end
     local viewport = gui.AbsoluteSize
     if viewport.X <= 0 or viewport.Y <= 0 then return end
     local base, forcedScale = manualSize or size, nil
     if mode ~= "Window" then
-      base, forcedScale = Geometry.fill(viewport, mode == "Full" and 0 or metrics.WINDOW_EDGE_MARGIN)
-      motion:to(panel, { Position = UDim2.fromScale(0.5, 0.5) }, 0)
+      base, forcedScale = Geometry.fill(viewport, mode == "Full" and 0 or metrics.WINDOW_EDGE_MARGIN, restore.scale / mobileFactor)
+      position = UDim2.fromScale(0.5, 0.5)
     end
     local width = math.max(1, base.X.Scale * viewport.X + base.X.Offset)
     local height = math.max(1, base.Y.Scale * viewport.Y + base.Y.Offset)
     logicalWidth, logicalHeight = width / mobileFactor, height / mobileFactor
     local fittedSize = UDim2.new(base.X.Scale / mobileFactor, base.X.Offset / mobileFactor, base.Y.Scale / mobileFactor, base.Y.Offset / mobileFactor)
-    if panel.Size ~= fittedSize then panel.Size = fittedSize end
-    local widthForNav = math.max(Spec.TAB_WIDTH_MIN, math.min(tabWidth, math.floor(logicalWidth * 0.34)))
+    local maxWidth = Spec.CONTENT_MAX_W + 2 * Spec.PAD
+    local restoring = position and mode == "Window" and duration and duration > 0
+    if not restoring then pageLimit.MaxSize = Vector2.new(restore and restore.pageWidth or maxWidth, math.huge) end
+    local function releaseWidth() pageLimit.MaxSize = Vector2.new(maxWidth, math.huge) end
+    motion:to(panel, { Size = fittedSize }, duration or 0, restoring and releaseWidth or nil, Motion.Curve.Smooth)
+    if position then motion:to(panel, { Position = position }, duration or 0, nil, Motion.Curve.Smooth) end
+    local widthForNav = math.max(Spec.TAB_WIDTH_MIN, math.min(restore and restore.navWidth or tabWidth, math.floor(logicalWidth * 0.34)))
     nav.Size = UDim2.new(0, widthForNav, 1, -contentTop - Spec.FOOTER_H)
     rail.Size = UDim2.new(0, widthForNav - 2 * Spec.RAIL_INSET, 1, -contentTop - Spec.FOOTER_H - 2 * Spec.RAIL_INSET)
-    pages.Position = UDim2.fromOffset(widthForNav, contentTop)
+    pages.Position = UDim2.new(0.5, widthForNav / 2, 0, contentTop)
     pages.Size = UDim2.new(1, -widthForNav, 1, -contentTop - Spec.FOOTER_H)
     local margin = manualSize and 0 or metrics.WINDOW_EDGE_MARGIN
     local limit = math.max(0.1, math.min((viewport.X - margin) / width, (viewport.Y - margin) / height))
@@ -936,15 +942,30 @@ function WindowModule.create(lib, config)
   local function setMode(nextMode)
     if window._closing or nextMode == mode then return end
     Pointer.cancelInside(panel)
-    if mode == "Window" then restore = { size = manualSize, position = panel.Position } end
+    if finishTransition then finishTransition() end
+    if mode == "Window" then
+      local available = (logicalWidth or metrics.PANEL_W) - nav.Size.X.Offset
+      restore = {
+        size = manualSize,
+        position = panel.Position,
+        scale = targetScale,
+        navWidth = nav.Size.X.Offset,
+        pageWidth = math.clamp(available, 1, Spec.CONTENT_MAX_W + 2 * Spec.PAD),
+      }
+    end
+    local position
     mode = nextMode
     if mode == "Window" then
       manualSize = restore.size
-      motion:to(panel, { Position = restore.position }, 0)
+      position = restore.position
       restore = nil
     end
-    restoreMark.Visible = mode ~= "Window"
-    window:Fit()
+    if restoreMark then
+      restoreMark.Visible = mode ~= "Window"
+      square.Visible = not restoreMark.Visible
+    end
+    local duration = panel.Visible and not window._intro and Motion.Duration.PageIn or 0
+    fit(duration, position)
   end
   function window:Maximize() setMode(mode == "Window" and "Maximized" or "Window") end
   function window:Restore() setMode("Window") end

@@ -163,13 +163,18 @@ function Layout.bind(card)
       local box = parts.Input or parts.Number
       local fixed = box and Spec.TEXT_BOX_W or (parts.Keybind and Spec.KEYBIND_BUTTON_W)
       local size = fixed or math.max(minLabel, math.floor(room * 0.5))
+      if parts.Dropdown then size = math.min(size, Spec.DROPDOWN_MAX_W) end
       stacked = needsRow(size)
       if stacked then
         height = top + control + gap
       else
         reserve = size + gap
       end
-      right(field, inset, stacked and top + control / 2 or height / 2, stacked and (box and math.min(room, size) or room) or size)
+      if stacked then
+        local cap = box and Spec.TEXT_BOX_W or (parts.Dropdown and Spec.DROPDOWN_MAX_W or room)
+        size = math.min(room, cap)
+      end
+      right(field, inset, stacked and top + control / 2 or height / 2, size)
     elseif accessory then
       reserve = accessory.Size.X.Offset + gap
       right(accessory, inset, height / 2)
@@ -212,7 +217,10 @@ function Layout.bind(card)
     if description then line(description, inset + indent, y + Spec.CARD_TITLE_H, reserve, Spec.CARD_DESC_H) end
     if parts.Choices then
       local list = parts.Choices
-      list.Position = UDim2.fromOffset(Spec.DROPDOWN_SURFACE_INSET, height)
+      list.AnchorPoint = Vector2.new(1, 0)
+      list.Position = UDim2.new(1, -inset, 0, height)
+      local width = parts.Dropdown.Size.X.Offset
+      if list.Size.X.Offset ~= width then list.Size = UDim2.fromOffset(width, list.Size.Y.Offset) end
       height += list.Size.Y.Offset + math.min(Spec.DROPDOWN_LIST_PAD, list.Size.Y.Offset)
     end
     card.Size = UDim2.new(card.Size.X.Scale, card.Size.X.Offset, 0, math.max(Spec.CARD_H, height))

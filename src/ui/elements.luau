@@ -545,7 +545,7 @@ function Elements.addDropdown(ctx, parent, id, config)
   listSurface.ClipsDescendants = true
   listSurface.BackgroundTransparency = 1
   listSurface.BorderSizePixel = 0
-  listSurface.Size = UDim2.new(1, -2 * Spec.DROPDOWN_SURFACE_INSET, 0, 0)
+  listSurface.Size = UDim2.fromOffset(0, 0)
   listSurface.Visible = false
   listSurface.Parent = card
   local list = Instance.new("ScrollingFrame")
@@ -607,7 +607,7 @@ function Elements.addDropdown(ctx, parent, id, config)
       easing = Motion.Curve.Responsive,
       step = function(alpha)
         local h = math.round(alpha * (height + 2 * Spec.DROPDOWN_LIST_INSET))
-        listSurface.Size = UDim2.new(1, -2 * Spec.DROPDOWN_SURFACE_INSET, 0, h)
+        listSurface.Size = UDim2.fromOffset(listSurface.Size.X.Offset, h)
       end,
       done = function() list.Visible = opened end,
     })

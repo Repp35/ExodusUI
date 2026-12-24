@@ -118,6 +118,17 @@ local function integration()
     window.Instance.AbsolutePosition = Vector2.new(0, 0)
     window.Instance:GetPropertyChangedSignal("AbsolutePosition"):Fire()
   end
+  do
+    local field = find(pick.Instance, "Dropdown")
+    local choices = find(pick.Instance, "Choices")
+    for _, width in ipairs({ 1200, 130, 360 }) do
+      pick.Instance.AbsoluteSize = Vector2.new(width, 44)
+      pick.Instance:GetPropertyChangedSignal("AbsoluteSize"):Fire()
+      assert(field.Size.X.Offset <= 160 and field.Size.X.Offset > 0)
+      assert(choices.Size.X.Offset == field.Size.X.Offset and choices.Position.X.Offset == field.Position.X.Offset)
+      assert(choices.AnchorPoint.X == 1 and choices.Position.X.Scale == 1)
+    end
+  end
   local radio = section:AddRadio("radio", { Title = "Mode", Values = { "A", "B" } })
   assert(radio and radio.Value == "A")
   radio:SetValue("B")
@@ -332,6 +343,24 @@ local function entranceAndComponents()
   for _, node in ipairs(window.Gui:GetDescendants()) do
     if node:IsA("UIStroke") then assert(not node:FindFirstChildOfClass("UIGradient"), "outline must be uniform") end
     assert(not node:IsA("CanvasGroup"), "native rendering for " .. node.Name)
+  end
+  do
+    local originalSize, originalPosition = panel.Size, panel.Position
+    deferTweens = true
+    for _, action in ipairs({ "Maximize", "Restore" }) do
+      window[action](window)
+      local resizing, moving
+      for tween in pairs(pendingTweens) do
+        if tween._object == panel and tween._info[1] == 0.32 then
+          if tween._properties.Size then resizing = true end
+          if tween._properties.Position then moving = true end
+        end
+      end
+      assert(resizing and moving and scale.Scale == initialScale, "mode changes animate bounds without zoom")
+      finishTweens()
+    end
+    assert(panel.Size.X.Offset == originalSize.X.Offset and panel.Position == originalPosition)
+    deferTweens = false
   end
   local image = star.Image
   local border = rating.Instance:FindFirstChildOfClass("UIStroke")
@@ -570,6 +599,18 @@ local function exclusiveTouchAndMobile()
   local size, view = window.Instance.Size, window.Gui.AbsoluteSize
   assert(math.abs(size.X.Offset * 1.24 - 840) < 1e-6 and math.abs(size.Y.Offset * 1.24 - 520) < 1e-6)
   assert(size.X.Offset * scale <= view.X * 0.78 + 0.01 and size.Y.Offset * scale <= view.Y * 0.78 + 0.01)
+  do
+    local pages = find(window.Instance, "Pages")
+    local limit = pages:FindFirstChildOfClass("UISizeConstraint")
+    assert(limit.MaxSize.X == 468)
+    window:Maximize()
+    assert(math.abs(window.Instance.Size.X.Offset * scale - (view.X - 48)) < 0.001)
+    window:SetFullscreen(true)
+    assert(math.abs(window.Instance.Size.Y.Offset * scale - view.Y) < 0.001)
+    assert(window.Instance:FindFirstChildOfClass("UIScale").Scale == scale and limit.MaxSize.X == 468)
+    window:Restore()
+    assert(window.Instance.Size.X.Offset == size.X.Offset)
+  end
   window:ResetSize(0.75)
   assert(math.abs(window.Instance.Size.X.Offset / size.X.Offset - 0.75) < 0.001)
   assert(math.abs(window.Instance.Size.Y.Offset / size.Y.Offset - 0.75) < 0.001)
