@@ -125,18 +125,18 @@ function WindowModule.create(lib, config)
   local reflection = Instance.new("Frame")
   reflection.Name = "Reflection"
   reflection.Size = UDim2.fromScale(1, 1)
-  reflection.BackgroundTransparency = 0.89
+  reflection.BackgroundTransparency = 0.95
   reflection.BorderSizePixel = 0
   reflection.ZIndex = 0
   reflection.Parent = panel
   local reflectionCorner = corner(reflection, theme.RadiusTable.Panel)
   local light = Instance.new("UIGradient")
-  light.Rotation = 132
+  light.Rotation = 42
   light.Transparency = NumberSequence.new(0, 1)
   light.Parent = reflection
   local sheen = Instance.new("UIGradient")
   sheen.Name = "Glass"
-  sheen.Rotation = 115
+  sheen.Rotation = 42
   sheen.Transparency = NumberSequence.new(0, 0.11)
   sheen.Parent = panel
 
@@ -436,7 +436,7 @@ function WindowModule.create(lib, config)
     panel.BackgroundTransparency = t.TransparencyTable.Panel
     sheen.Enabled = config.Acrylic ~= false and t.Palette ~= "Claro" and t.Palette ~= "Escuro"
     reflection.Visible = sheen.Enabled
-    reflection.BackgroundColor3 = t.AccentLight
+    reflection.BackgroundColor3 = t.Text
     reflectionCorner.CornerRadius = UDim.new(0, t.RadiusTable.Panel)
     titleBar.BackgroundTransparency = t.TransparencyTable.TitleBar
     local blur = panel:FindFirstChild("ExodusBlur")
@@ -1317,7 +1317,7 @@ function WindowModule.create(lib, config)
       local t = Theme.current
       local active = window._selectedTab == tab
       motion:to(navButton, { BackgroundColor3 = active and t.HeaderButtonActive or t.PageButton })
-      motion:to(navButton, { BackgroundTransparency = active and 0.18 or 0.92 })
+      motion:to(navButton, { BackgroundTransparency = active and 0.24 or 0.96 })
       local opacity = active and 0.55 or 0.91
       navButton:SetAttribute("RestingEdge", opacity)
       motion:to(navEdge, { Transparency = opacity })

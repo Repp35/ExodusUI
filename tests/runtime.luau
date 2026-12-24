@@ -177,6 +177,12 @@ function Instance.new(class)
   table.insert(all, object)
   return object
 end
+Vector3 = { new = function(x, y, z) return { X = x, Y = y, Z = z } end }
+function methods:Clone()
+  local copy = Instance.new(self.ClassName)
+  for _, key in ipairs({ "Text", "Size", "Color", "Orientation" }) do copy[key] = self[key] end
+  return copy
+end
 function methods:IsA(class)
   return self.ClassName == class
     or class == "GuiObject" and table.find(
@@ -588,7 +594,12 @@ demo(demoUi)
 local win = demoUi._windows[1]
 local opts = demoUi.Options
 assert(not win.Instance.Visible and win:IsMinimized() and win.Gui:FindFirstChild("Launcher").Visible, "test-all starts at the launcher")
-assert(win.Minis.MiniComum.Instance.Visible and win.Minis.MiniQuadrada.Instance.Visible, "visible minis appear without opening the menu")
+assert(not win.Minis.MiniComum.Instance.Visible and not win.Minis.MiniQuadrada.Instance.Visible, "gallery starts uncluttered")
+assert(opts.Alignment and opts.History and opts.Player.Video and opts.Preview3D.Viewport)
+assert(opts.Clone.Content.Text == "Texto de uma instância clonada" and opts.Registered.Body and opts.Local.Body)
+assert(opts.Tree:IsExpanded() and not opts.LongTree:IsExpanded())
+assert(opts.Tree.Instance.Parent:FindFirstChild("ExodusShadow"))
+assert(opts.TreeLevel.Instance.Parent:FindFirstChild("ExodusShadow"))
 win.Gui:FindFirstChild("Launcher"):FindFirstChild("Reopen").Activated:Fire()
 assert(win.Instance.Visible and not win:IsMinimized(), "launcher opens the mounted panel")
 for _, node in ipairs(win.Gui:GetDescendants()) do
@@ -618,6 +629,26 @@ local function findIconButton(parent, asset)
   error("Missing icon button " .. asset)
 end
 local function control(id, name) return find(opts[id].Instance, name) end
+do
+  for index, title in ipairs({ "Controles", "Seleção", "Estrutura", "Estrutura / Páginas", "Dados", "Mídia", "Avisos", "Minis", "Config", "Info" }) do
+    assert(win._tabs[index].Title == title, "unexpected gallery order")
+  end
+  click(find(win.Instance, "Button", "Adicionar opção"))
+  assert(opts.Dynamic1)
+  click(find(win.Instance, "Button", "Remover última opção"))
+  assert(not opts.Dynamic1)
+  opts.AllowAction:SetValue(true)
+  assert(find(win.Instance, "Button", "Ação disponível"))
+  opts.AllowAction:SetValue(false)
+  opts.ProgressInput:SetValue(52)
+  click(find(win.Instance, "Button", "Registrar valor atual"))
+  assert(opts.Progress.Value == 52 and opts.History.Value[12] == 52)
+  opts.ProgressInput:SetValue(70)
+  assert(opts.Preview3D.Viewport:FindFirstChildOfClass("Part"))
+  opts.Loop:SetValue(true)
+  assert(opts.Player.Video.Looped)
+  opts.Loop:SetValue(false)
+end
 local actionsBar = find(win.Instance, "HeaderActions")
 assert(actionsBar.Size.Y.Offset == 34, "actions bar leaves room for the button outline")
 local actionsLayout = actionsBar:FindFirstChildOfClass("UIListLayout")
@@ -661,20 +692,20 @@ for _, tab in ipairs(win._tabs) do
   assert(tab.NavButton:FindFirstChildOfClass("UIStroke"), "page button has an outline")
 end
 assert(win.Instance:FindFirstChild("TitleBar"):FindFirstChild("Title").Font == Enum.Font.GothamBold)
-assert(control("AutoFarm", "Title").FontFace.Weight == Enum.FontWeight.SemiBold)
-assert(control("AutoFarm", "Description").Font == Enum.Font.Gotham)
+assert(control("Highlights", "Title").FontFace.Weight == Enum.FontWeight.SemiBold)
+assert(control("Highlights", "Description").Font == Enum.Font.Gotham)
 local heading = find(win.Instance, "Heading")
-local description = control("AutoFarm", "Description")
+local description = control("Highlights", "Description")
 assert(heading.TextColor3.B > heading.TextColor3.R and heading.TextTransparency > 0)
 assert(description.TextColor3.B > description.TextColor3.R and description.TextTransparency > heading.TextTransparency)
-assert(opts.WalkSpeed.Value == 32 and #win._tabs == 5)
+assert(opts.Volume.Value == 32 and #win._tabs == 10)
 assert(opts.InlineColor.Instance.Parent.Name == "InlineControls")
 click(control("InlineColor", "OpenColor"))
 click(find(find(root, "Dialog"), "Button", "Cancelar"))
-assert(not opts.AutoFarm.Value)
-local card = opts.AutoFarm.Instance
-local clickArea = control("AutoFarm", "Click")
-local track = control("AutoFarm", "Track")
+assert(not opts.Highlights.Value)
+local card = opts.Highlights.Instance
+local clickArea = control("Highlights", "Click")
+local track = control("Highlights", "Track")
 local border = track:FindFirstChildOfClass("UIStroke")
 local cardBorder = card.Parent:FindFirstChildOfClass("UIStroke")
 local cardColor, cardOpacity = card.BackgroundColor3, card.BackgroundTransparency
@@ -715,7 +746,7 @@ track.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 local _, neutralS, neutralV = border.Color:ToHSV()
 assert(neutralS == 0 and neutralV == 0.7, "white surfaces retain a modest neutral outline")
 track.BackgroundColor3 = originalTrackColor
-local background = control("AutoFarm", "Background")
+local background = control("Highlights", "Background")
 assert(background and background.Parent == card, "toggle has a full-card background click area")
 beginPointer(background, press)
 assert(cardBorder.Transparency < restingCardBorder, "press on the card background brightens the card border")
@@ -724,22 +755,22 @@ input.InputEnded:Fire(press)
 background.InputEnded:Fire(press)
 assert(cardBorder.Transparency == restingCardBorder)
 click(background)
-assert(opts.AutoFarm.Value and control("AutoFarm", "Thumb").Position.X.Scale == 1)
+assert(opts.Highlights.Value and control("Highlights", "Thumb").Position.X.Scale == 1)
 click(background)
-assert(not opts.AutoFarm.Value)
+assert(not opts.Highlights.Value)
 click(clickArea)
-assert(opts.AutoFarm.Value and control("AutoFarm", "Thumb").Position.X.Scale == 1)
+assert(opts.Highlights.Value and control("Highlights", "Thumb").Position.X.Scale == 1)
 click(clickArea)
-assert(not opts.AutoFarm.Value)
+assert(not opts.Highlights.Value)
 do
-  local arrow = find(control("AutoFarm", "Expand"), "Chevron")
+  local arrow = find(control("Highlights", "Expand"), "Chevron")
   assert(
     #arrow:GetChildren() == 1 and arrow:FindFirstChildOfClass("ImageLabel").Image == "rbxasset://ExodusUi/ui_catalog_1_chevron-down.png",
     "child uses the shared arrow PNG"
   )
 end
-click(control("AutoFarm", "Expand"))
-assert(opts.AutoFarm:IsExpanded() and not opts.AutoFarm.Value)
+click(control("Highlights", "Expand"))
+assert(opts.Highlights:IsExpanded() and not opts.Highlights.Value)
 click(control("Nested", "Click"))
 assert(opts.Nested.Value)
 click(control("Enabled", "Click"))
@@ -755,19 +786,19 @@ edit(control("PlayerName", "Input"), "Alex")
 edit(control("Delay", "Number"), "2.5")
 assert(opts.PlayerName.Value == "Alex" and opts.Delay.Value == 2.5)
 local drag = { UserInputType = Enum.UserInputType.Touch, Position = { X = 290, Y = 0 } }
-beginPointer(control("WalkSpeed", "SliderHit"), drag)
+beginPointer(control("Volume", "SliderHit"), drag)
 input.InputEnded:Fire(drag)
-assert(opts.WalkSpeed.Value == 50)
-local rail = control("WalkSpeed", "Rail")
+assert(opts.Volume.Value == 50)
+local rail = control("Volume", "Rail")
 local trackStroke = rail:FindFirstChildOfClass("UIStroke")
 assert(rail.Size.X.Scale == 1 and trackStroke and trackStroke.Transparency < 1)
-opts.WalkSpeed:SetValue(0)
+opts.Volume:SetValue(0)
 assert(rail:FindFirstChild("Fill").Size.X.Scale == 0 and rail.Size.X.Scale == 1)
-opts.WalkSpeed:SetValue(50)
+opts.Volume:SetValue(50)
 edit(control("Search", "Input"), "Volume")
-assert(not opts.Amount.Instance.Visible)
+assert(not opts.ResultAmount.Instance.Visible and opts.ResultVolume.Instance.Visible)
 edit(control("Search", "Input"), "")
-assert(opts.Amount.Instance.Visible)
+assert(opts.ResultAmount.Instance.Visible)
 click(control("Shortcut", "Keybind"))
 input.InputBegan:Fire({ UserInputType = Enum.UserInputType.Keyboard, KeyCode = Enum.KeyCode.G }, false)
 assert(opts.Shortcut.Value == Enum.KeyCode.G)
@@ -775,8 +806,8 @@ input.InputBegan:Fire({ UserInputType = Enum.UserInputType.Keyboard, KeyCode = E
 assert(opts.Status.Value == "ON")
 click(control("Target", "Dropdown"))
 assert(control("Target", "Options").Visible)
-click(find(opts.Target.Instance, "Option", "Boss"))
-assert(opts.Target.Value == "Boss" and control("Target", "Options").Visible, "single selection keeps the dropdown open")
+click(find(opts.Target.Instance, "Option", "Médio"))
+assert(opts.Target.Value == "Médio" and control("Target", "Options").Visible, "single selection keeps the dropdown open")
 click(find(opts.Target.Instance, "Option", "Longe"))
 assert(opts.Target.Value == "Longe" and control("Target", "Options").Visible, "another option can be selected without reopening")
 click(control("Target", "Dropdown"))
@@ -837,9 +868,11 @@ assert(find(root, "Mini_Pill").Visible)
 local demoMinis = { "MiniComum", "MiniQuadrada", "MiniCirculo", "MiniPilula", "MiniIcone", "MiniTransparente", "MiniColorida", "MiniEstados", "MiniPainel" }
 for _, miniId in ipairs(demoMinis) do
   local demoMini = find(root, "Mini_" .. miniId)
-  assert(demoMini and demoMini.Visible, "test-all shows the " .. miniId .. " mini")
+  assert(demoMini and not demoMini.Visible, "mini must wait for activation")
   local option = opts["Mini." .. miniId .. ".Visible"]
-  assert(option and option.Value, "every example mini has a visibility toggle")
+  assert(option and not option.Value, "every example mini has a visibility toggle")
+  option:SetValue(true)
+  assert(demoMini.Visible)
   local settings = opts["Mini." .. miniId .. ".Invisible"]
   local lock = opts["Mini." .. miniId .. ".Locked"]
   assert(settings and lock)
@@ -871,7 +904,7 @@ do
     opts.UnlockedChild.Instance.Parent,
     opts.SharedChild.Instance.Parent,
     autoBody,
-    find(opts.AutoFarm.Instance.Parent, "InlineControls"),
+    find(opts.Highlights.Instance.Parent, "InlineControls"),
   }) do
     local pad = body:FindFirstChildOfClass("UIPadding")
     local gap = body:FindFirstChildOfClass("UIListLayout").Padding.Offset
@@ -881,9 +914,9 @@ do
   end
   assert(opts.UnlockedChild.Instance.Size.Y.Offset == opts.SharedChild.Instance.Size.Y.Offset)
   local clip = autoBody.Parent
-  opts.AutoFarm:SetExpanded(false)
+  opts.Highlights:SetExpanded(false)
   assert(not clip.Visible and clip.Size.Y.Offset == 0 and clip.ClipsDescendants)
-  opts.AutoFarm:SetExpanded(true)
+  opts.Highlights:SetExpanded(true)
   assert(clip.Visible and clip.AutomaticSize == Enum.AutomaticSize.Y)
 end
 assert(control("Amount", "Number").TextXAlignment == Enum.TextXAlignment.Center, "stepper value centred")
@@ -1011,9 +1044,9 @@ click(modes)
 assert(modes.Text:find("Toggle", 1, true))
 click(modes)
 assert(modes.Text:find("Auto", 1, true))
-click(find(win.Instance, "Button", "Mostrar Dialog"))
+click(find(win.Instance, "Button", "Diálogo simples"))
 click(find(find(root, "Dialog"), "Button", "OK"))
-click(find(win.Instance, "Button", "Editar no modal"))
+click(find(win.Instance, "Button", "Diálogo com controles"))
 local editor = find(root, "Dialog")
 assert(find(editor, "DialogBody"):IsA("ScrollingFrame") and opts.ModalSize.Value == 48)
 click(findIconButton(editor, "exodus.document"))
@@ -1043,19 +1076,23 @@ click(find(win.Instance, "Config"))
 assert(win._selectedTab.Title == "Config")
 click(find(win.Instance, "Button", "Salvar config"))
 assert(saved)
-opts.AutoFarm:SetExpanded(false)
+opts.Highlights:SetExpanded(false)
 opts.Tint:SetTransparency(0)
 opts.Amount:SetValue(16)
 click(find(win.Instance, "Button", "Carregar config"))
-assert(opts.Amount.Value == 4 and opts.AutoFarm:IsExpanded() and opts.Tint:GetTransparency() == 0.5)
+assert(opts.Amount.Value == 4 and opts.Highlights:IsExpanded() and opts.Tint:GetTransparency() == 0.5)
 click(find(win.Instance, "Button", "Trocar tema"))
 assert(demoUi:GetTheme().Name == "Roxo")
+for _, surface in ipairs({ opts.Highlights.Instance.Parent, opts.InlineColor.Instance, opts.Nested.Instance, opts.Enabled.Instance }) do
+  assert(surface:FindFirstChild("ExodusShadow") and surface:FindFirstChild("GlassWash"))
+  assert(surface.BackgroundTransparency == opts.Enabled.Instance.BackgroundTransparency)
+end
 local tint = Color3.fromRGB(180, 205, 250)
 win:SetTextColor(tint)
 opts.Enabled:SetTextColor(Color3.fromRGB(160, 200, 240), "Title")
 click(find(win.Instance, "Button", "Voltar ao tema Exodus"))
 assert(control("Enabled", "Title").TextColor3:ToHex() == "A0C8F0")
-assert(control("AutoFarm", "Title").TextColor3 == tint)
+assert(control("Highlights", "Title").TextColor3 == tint)
 click(find(win.Instance, "Info"))
 assert(win._selectedTab.Title == "Info")
 click(win._tabs[2].NavButton)
@@ -1248,10 +1285,10 @@ local newUi = instances[#instances]
 assert(newUi and newUi ~= demoUi, "reload loads a fresh library instance")
 local reloaded = newUi._windows[1]
 assert(win._destroyed and reloaded ~= win and reloaded:IsMinimized() and not reloaded.Instance.Visible)
-assert(reloaded.Minis.MiniComum.Instance.Visible)
+assert(reloaded.Minis.MiniComum.Instance.Visible, "restart restores the selected minis")
 reloaded.Gui:FindFirstChild("Launcher"):FindFirstChild("Reopen").Activated:Fire()
 assert(reloaded.Instance.Visible)
-assert(#newUi._windows == 1 and newUi.Options.WalkSpeed.Value == 32)
+assert(#newUi._windows == 1 and newUi.Options.Volume.Value == 32)
 click(find(reloaded.Instance, "Close"))
 confirmBox = find(reloaded.Gui.Parent, "Dialog")
 click(find(confirmBox, "Button", "Fechar"))
@@ -1401,7 +1438,7 @@ local optList = dd.Instance:FindFirstChild("Choices"):FindFirstChild("Options")
 assert(optList:FindFirstChildOfClass("UIListLayout").Padding.Offset == 6, "dropdown options have a gap")
 assert(optList:FindFirstChildOfClass("UIPadding").PaddingTop.Offset == 8, "dropdown list has inner padding")
 local topRadius = find(r4win.Instance, "TitleBar"):FindFirstChildOfClass("UICorner").CornerRadius.Offset
-assert(topRadius == 8 and r4win.Instance:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 14)
+assert(topRadius == 8 and r4win.Instance:FindFirstChildOfClass("UICorner").CornerRadius.Offset == 20)
 assert(find(r4win.Instance, "NavSurface"):FindFirstChildOfClass("UICorner").CornerRadius.Offset == topRadius)
 for _, t in ipairs(r4win._tabs) do
   assert(t.NavButton:FindFirstChildOfClass("UICorner").CornerRadius.Offset == topRadius, "page button radius matches topbar")

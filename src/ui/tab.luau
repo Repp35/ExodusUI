@@ -11,7 +11,6 @@ local Elements = require(script.Parent.elements)
 local Scope = require(script.Parent.Parent.core.scope)
 local Motion = require(script.Parent.Parent.core.motion)
 local Expand = require(script.Parent.Parent.foundation.expand)
-local Depth = require(script.Parent.Parent.theme.depth)
 local Tab = {}
 
 -- corner
@@ -301,6 +300,7 @@ local function makeAdder(ctx, parent)
       local function ensureCombined()
         if not combinedStyled then
           combinedStyled = true
+          if ctx.nested then wrapper:SetAttribute("NestedCard", true) end
           wrapper.BackgroundColor3 = Theme.current.Element
           wrapper.BackgroundTransparency = Theme.current.TransparencyTable.Element
           corner(wrapper, Theme.current.RadiusTable.Card)
@@ -317,7 +317,8 @@ local function makeAdder(ctx, parent)
           end
           local shadow = card:FindFirstChild("ExodusShadow")
           if shadow then shadow:Destroy() end
-          if not ctx.nested then Depth.shadow(wrapper, 9, 3, 0.84) end
+          local wash = card:FindFirstChild("GlassWash")
+          if wash then wash:Destroy() end
           card:SetAttribute("CombinedCard", true)
           card.BackgroundTransparency = 1
           local cardEdge = card:FindFirstChildOfClass("UIStroke")

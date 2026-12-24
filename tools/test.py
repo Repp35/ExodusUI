@@ -43,6 +43,9 @@ template += "\n" + (ROOT / "tests/professional.luau").read_text()
 with tempfile.TemporaryDirectory(dir=ROOT / "tests") as folder:
     script = Path(folder) / "runtime.luau"
     demo = (ROOT / "examples/test-all.luau").read_text()
+    registry = (ROOT / "src/ui/tab.luau").read_text().split("local components = {", 1)[1].split("}", 1)[0]
+    missing = set(re.findall(r'"(\w+)"', registry)) - set(re.findall(r":Add(\w+)\(", demo))
+    assert not missing, f"Test All lacks examples for {sorted(missing)}"
     template = template.replace("-- TEST_ALL_BODY", demo[demo.index("local function mount()"):])
     for filename, variable in [("basic.luau", "ExodusUi"), ("showcase.luau", "UI")]:
         code = (ROOT / "examples" / filename).read_text().split("))()", 1)[1]

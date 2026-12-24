@@ -33,21 +33,23 @@ end
 function Depth.edge(surface, edge, outer)
   local gradient = Instance.new("UIGradient")
   gradient.Name = "EdgeLight"
-  gradient.Rotation = 108
+  gradient.Rotation = 64
   gradient.Transparency = NumberSequence.new(0, 0.55)
   gradient.Parent = edge
-  if surface.Name == "Card" or surface.Name == "TitleBar" or surface.Name == "Group" or surface.Name == "NavButton" or surface.Name == "Track" then
+  local card = surface.Name == "Card" or surface.Name == "Branch" or surface.Name == "Pair" or surface.Name == "Group"
+  if card or surface.Name == "TitleBar" or surface.Name == "NavButton" or surface.Name == "Track" then
     local wash = Instance.new("UIGradient")
     wash.Name = "GlassWash"
-    wash.Rotation = 145
-    wash.Transparency = NumberSequence.new(0, 0.16)
+    -- CSS 145deg starts at the top. UIGradient measures from the right.
+    wash.Rotation = 55
+    wash.Transparency = NumberSequence.new(0, 0.10)
     wash.Parent = surface
   end
   if outer then
     Depth.shadow(surface, 24, 8, 0.68)
-  elseif surface.Name == "TitleBar" then
-    Depth.shadow(surface, 9, 3, 0.84)
-  elseif (surface.Name == "Card" or surface.Name == "Group") and not surface:GetAttribute("NestedCard") then
+  elseif surface:GetAttribute("NestedCard") then
+    Depth.shadow(surface, 4, 1, 0.86)
+  elseif card or surface.Name == "TitleBar" then
     Depth.shadow(surface, 9, 3, 0.84)
   elseif surface.Name == "Thumb" or surface.Name == "Track" then
     Depth.shadow(surface, 4, 1, 0.8)

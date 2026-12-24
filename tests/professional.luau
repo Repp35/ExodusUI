@@ -317,9 +317,12 @@ local function entranceAndComponents()
   end
   local sub = audio:AddChildren({ Expanded = true })
   local child = sub:AddToggle("Normal")
-  assert(not audio.Instance:FindFirstChild("ExodusShadow") and not child.Instance:FindFirstChild("ExodusShadow"))
-  assert(audio.Instance.Parent:FindFirstChild("ExodusShadow"))
   local always = audio:AddChildren({ AlwaysVisible = true }):AddToggle("Fixo")
+  local parentSurface = audio.Instance.Parent
+  assert(not audio.Instance:FindFirstChild("ExodusShadow") and not audio.Instance:FindFirstChild("GlassWash"))
+  for _, surface in ipairs({ parentSurface, child.Instance, always.Instance }) do
+    assert(surface:FindFirstChild("ExodusShadow") and surface:FindFirstChild("GlassWash").Rotation == 55)
+  end
   assert(audio:IsExpanded() and child.Instance.Size.Y.Offset == always.Instance.Size.Y.Offset)
   local function measureEnd(parent, last)
     local branch = parent.Instance.Parent

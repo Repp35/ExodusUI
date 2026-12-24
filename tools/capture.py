@@ -90,7 +90,7 @@ def capture(work):
     destination.mkdir(exist_ok=True)
     for name in THEMES:
         subprocess.run(["bash", ROOT / "tools/trim-shadow.sh", work / name / "render.png",
-                        destination / f"{name}.png"], check=True)
+                        destination / f"{name}.png", str(PAD)], check=True)
 
 
 if __name__ == "__main__":
