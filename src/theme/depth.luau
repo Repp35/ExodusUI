@@ -3,9 +3,7 @@
 -- [[ depth ]]
 
 local Depth = {}
-local supported = true
-local iconTransparency = 0.87
-
+local supported, iconTransparency = true, 0.87
 function Depth.iconActive(icon, active)
   local shadow = icon and icon:FindFirstChild("ExodusShadow")
   if shadow then shadow.Transparency = active and 1 or iconTransparency end

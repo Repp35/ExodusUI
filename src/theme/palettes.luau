@@ -113,7 +113,19 @@ end
 
 -- palettes / install
 function Palettes.install(register)
-  local dark = palette(rgb(20, 20, 22), rgb(27, 27, 30), rgb(34, 34, 37), rgb(23, 23, 26), rgb(58, 58, 62), gray(239), gray(190), gray(255), gray(255), gray(221), gray(96))
+  local dark = palette(
+    rgb(20, 20, 22),
+    rgb(27, 27, 30),
+    rgb(34, 34, 37),
+    rgb(23, 23, 26),
+    rgb(58, 58, 62),
+    gray(239),
+    gray(190),
+    gray(255),
+    gray(255),
+    gray(221),
+    gray(96)
+  )
   dark.InverseText = gray(29)
   dark.SliderThumb = dark.Accent
   register("Escuro", neutral(dark, gray(222), rgb(161, 46, 66)))

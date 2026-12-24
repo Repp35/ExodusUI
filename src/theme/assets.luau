@@ -406,7 +406,6 @@ function Assets.applyRecolor(imageLabel, icon, motion)
   imageLabel.ImageColor3 = tint(imageLabel, icon)
 end
 Assets.setActive = Depth.iconActive
-
 function Assets.foreground(label, color, active)
   if not label then return end
   if active ~= nil then Assets.setActive(label, active) end
