@@ -3,11 +3,13 @@
 -- [[ backdrop ]]
 
 local Backdrop = {}
-local function competing(parent)
-  for _, child in ipairs(parent:GetChildren()) do
-    if child:IsA("DepthOfFieldEffect") and child.Enabled then return true end
-  end
-  return false
+
+-- backdrop / prefer native
+function Backdrop.preferNative(config)
+  if config.CameraGlass == false or config.NativeBlur == true then return true end
+  if config.NativeBlur == false then return false end
+  local run = game:GetService("RunService")
+  return not run or not run.PreRender or (run.IsStudio and run:IsStudio()) or false
 end
 
 -- create strip
@@ -33,6 +35,7 @@ function Backdrop.bind(panel, lifetime)
   if not world or not run or not run.PreRender then
     return function() end
   end
+  local intensity = 1
   local enabled, camera, folder, focus, frame
   local strips = {}
   local corner = panel:FindFirstChildOfClass("UICorner")
@@ -93,41 +96,49 @@ function Backdrop.bind(panel, lifetime)
     if focus then focus.Enabled = true end
   end
   local function update()
-    local ok = pcall(project)
-    if not ok then clear() end
+    local ok, err = pcall(project)
+    if not ok then
+      clear()
+      warn("[ExodusUi] CameraGlass: " .. tostring(err))
+    end
   end
   local function sync()
     clear()
     if not enabled or not panel.Visible or not panel.Parent or lifetime._destroyed then return end
     camera = world.CurrentCamera
     if not camera then return end
-    local ok = pcall(function()
+    local ok, err = pcall(function()
       folder = Instance.new("Folder")
       folder.Name = "ExodusBackdrop"
       for i = 1, 7 do
         strips[i] = createStrip(folder)
       end
-      if not competing(camera) and not competing(game:GetService("Lighting")) then
-        pcall(function()
-          focus = Instance.new("DepthOfFieldEffect")
-          focus.Name = "ExodusNear"
-          focus.FarIntensity = 0
-          focus.InFocusRadius = 0
-          focus.FocusDistance = math.abs(camera.NearPlaneZ) + 0.10
-          focus.NearIntensity = 0.95
-          focus.Parent = camera
-        end)
-      end
+      focus = Instance.new("DepthOfFieldEffect")
+      focus.Name = "ExodusNear"
+      focus.FarIntensity = 0
+      focus.InFocusRadius = 0
+      focus.FocusDistance = math.abs(camera.NearPlaneZ) + 1.5
+      focus.NearIntensity = intensity
+      focus.Enabled = true
+      focus.Parent = camera
       project()
       frame = run.PreRender:Connect(update)
     end)
-    if not ok then clear() end
+    if not ok then
+      clear()
+      warn("[ExodusUi] CameraGlass: " .. tostring(err))
+    end
   end
   lifetime:connect(panel:GetPropertyChangedSignal("Visible"), sync)
   lifetime:connect(world:GetPropertyChangedSignal("CurrentCamera"), sync)
   lifetime:onDestroy(clear)
-  return function(value)
-    if enabled == value then return end
+  return function(value, strength)
+    intensity = math.clamp(tonumber(strength) or 1, 0, 1)
+    value = value and intensity > 0
+    if enabled == value and (not value or frame) then
+      if focus then focus.NearIntensity = intensity end
+      return
+    end
     enabled = value
     sync()
   end
