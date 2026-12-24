@@ -20,7 +20,7 @@ local Exodus = {
   Warning = rgb(240, 190, 31),
   Error = rgb(245, 87, 87),
   Radius = 10,
-  Transparency = 0.10,
+  Transparency = 0.26,
   AccentPink = rgb(242, 91, 166),
   Icon = rgb(224, 232, 255),
   Panel = rgb(17, 12, 30),
@@ -100,7 +100,7 @@ local Exodus = {
     Hold = rgb(242, 91, 166),
   },
   TransparencyTable = {
-    Panel = 0.10,
+    Panel = 0.26,
     Input = 0.26,
     Element = 0.44,
     TitleBar = 0.34,
@@ -121,7 +121,7 @@ local Exodus = {
     BodyText = 0.43,
     SectionText = 0.17,
   },
-  Blur = { Enabled = true, Strength = 0.8, Transparency = 0 },
+  Blur = { Enabled = true, Strength = 1, Transparency = 0 },
   OutlineTable = {
     Thickness = 1,
     DarkFactor = 0.5,

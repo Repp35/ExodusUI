@@ -803,7 +803,7 @@ local function desktopVisuals()
   input.MouseEnabled, input.KeyboardEnabled, input.TouchEnabled = true, true, false
   Instance.nativeBlur = true
   local lib = loadLibrary()
-  local win = lib:CreateWindow({ Logo = true, Title = "Visual", Visible = true, Animations = false })
+  local win = lib:CreateWindow({ Logo = true, Title = "Visual", NativeBlur = true, Visible = true, Animations = false })
   local panel = win.Instance
   win.Gui.AbsoluteSize = Vector2.new(1280, 800)
   win:Fit()
@@ -930,11 +930,15 @@ local function cameraFallback()
   camera.CFrame = CFrame.new(0, 0, 0)
   camera.ViewportSize, camera.NearPlaneZ, camera.FieldOfView = Vector2.new(1280, 720), -0.5, 70
   world.CurrentCamera = camera
+  Instance.nativeBlur = true -- constructible does not mean rendered on live clients
   local lib = loadLibrary()
   local w = lib:CreateWindow({ Visible = true, Animations = false })
   local visible = w.Instance:GetPropertyChangedSignal("Visible")
   visible:Fire()
   assert(frames:Count() == 1 and camera:FindFirstChild("ExodusNear").FarIntensity == 0)
+  assert(not w.Instance:FindFirstChild("ExodusBlur"))
+  local near = camera:FindFirstChild("ExodusNear")
+  assert(near.Enabled and near.FocusDistance > 1 and near.NearIntensity == 1)
   local folder = camera:FindFirstChild("ExodusBackdrop")
   assert(#folder:GetChildren() == 7)
   frames:Fire()
@@ -948,9 +952,10 @@ local function cameraFallback()
   existing.Enabled, existing.Parent = true, services.Lighting
   w:Show()
   visible:Fire()
-  assert(camera:FindFirstChild("ExodusBackdrop") and not camera:FindFirstChild("ExodusNear") and existing.Enabled)
+  assert(camera:FindFirstChild("ExodusBackdrop") and camera:FindFirstChild("ExodusNear") and existing.Enabled)
   lib:Destroy(true)
   assert(frames:Count() == 0 and #camera:GetChildren() == 0 and existing.Enabled)
+  Instance.nativeBlur = nil
   services.Workspace, services.Lighting, services.RunService = nil, nil, previousRun
   Vector3, CFrame = oldVector, oldFrame
 end

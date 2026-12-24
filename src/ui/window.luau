@@ -439,8 +439,10 @@ function WindowModule.create(lib, config)
     titleBar.BackgroundTransparency = t.TransparencyTable.TitleBar
     local blur = panel:FindFirstChild("ExodusBlur")
     if config.Acrylic ~= false and t.Blur.Enabled then
-      local native = Theme.blur(panel, lifetime)
-      backdrop(not native and config.CameraGlass ~= false)
+      local native = Backdrop.preferNative(config) and Theme.blur(panel, lifetime)
+      if not native and blur and blur.Parent then blur:Destroy() end
+      local opacity = 1 - math.clamp(tonumber(t.Blur.Transparency) or 0, 0, 1)
+      backdrop(not native and config.CameraGlass ~= false, (tonumber(t.Blur.Strength) or 1) * opacity)
     else
       backdrop(false)
       if blur then blur:Destroy() end
