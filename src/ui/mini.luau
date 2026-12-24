@@ -72,6 +72,7 @@ function Mini.create(ctx, id, config)
   root.Parent = ctx.gui
   local scope = Scope.attach(ctx, root)
   local life = scope.lifetime
+  Motion.bindScreen(root, ctx.gui, life)
   local motion = Motion.new(life, ctx.animations)
   if config.Acrylic ~= false and not invisible then Theme.blur(root, life) end
   local header, headerGradient

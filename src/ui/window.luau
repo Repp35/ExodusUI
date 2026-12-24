@@ -112,19 +112,7 @@ function WindowModule.create(lib, config)
   panel.Parent = gui
   corner(panel, theme.RadiusTable.Panel or Spec.RADIUS.panel)
   Motion.outline(panel, true)
-  local shadow = panel:FindFirstChild("ExodusShadow")
-  if shadow then
-    local resting = shadow.Transparency
-    local function edgeShadow()
-      local p, size, view = panel.AbsolutePosition, panel.AbsoluteSize, gui.AbsoluteSize
-      local distance = math.min(p.X, p.Y, view.X - p.X - size.X, view.Y - p.Y - size.Y)
-      shadow.Transparency = 1 - (1 - resting) * math.clamp((distance - 8) / 24, 0, 1)
-    end
-    lifetime:connect(panel:GetPropertyChangedSignal("AbsolutePosition"), edgeShadow)
-    lifetime:connect(panel:GetPropertyChangedSignal("AbsoluteSize"), edgeShadow)
-    lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"), edgeShadow)
-    edgeShadow()
-  end
+  Motion.bindScreen(panel, gui, lifetime)
   local backdrop = Backdrop.bind(panel, lifetime)
   local updateArtwork = Assets.artwork(panel, motion)
   local reflection = Instance.new("Frame")
@@ -315,6 +303,7 @@ function WindowModule.create(lib, config)
   local launcherLetter = config.LauncherContent == "letter"
   corner(reopen, launcherShape == "square" and (Spec.RADIUS.miniSquare or 12) or (theme.RadiusTable.Pill or 999))
   Motion.outline(reopen, true)
+  Motion.bindScreen(launcher, gui, lifetime)
   local launcherPress, launcherRelease = Motion.pressScale(motion, launcher, Spec.LAUNCHER_PRESS_SCALE)
   Pointer.watch(reopen, launcherPress, launcherRelease)
   lifetime:connect(reopen.InputBegan, function(input)

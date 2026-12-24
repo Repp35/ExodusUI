@@ -2,11 +2,49 @@
 --!optimize 2
 -- [[ depth ]]
 
+local Fade = require(script.Parent.Parent.core.fade)
 local Depth = {}
+local edgeMargin = 16
+
+function Depth.bindScreen(root, gui, lifetime)
+  local listener
+  local masked = setmetatable({}, { __mode = "k" })
+  local function hide(node)
+    if node.ClassName ~= "UIShadow" or masked[node] then return end
+    masked[node] = true
+    Fade.maskShadow(node, true)
+  end
+  local function restore()
+    if listener then listener:Disconnect() end
+    listener = nil
+    for shadow in pairs(masked) do
+      Fade.maskShadow(shadow, false)
+    end
+    table.clear(masked)
+  end
+  local function update()
+    local pos, size, view = root.AbsolutePosition, root.AbsoluteSize, gui.AbsoluteSize
+    if size.X <= 0 or size.Y <= 0 or view.X <= 0 or view.Y <= 0 then return end
+    local distance = math.min(pos.X, pos.Y, view.X - pos.X - size.X, view.Y - pos.Y - size.Y)
+    if distance <= edgeMargin then
+      if listener then return end
+      listener = root.DescendantAdded:Connect(hide)
+      for _, node in ipairs(root:GetDescendants()) do hide(node) end
+    elseif listener then
+      restore()
+    end
+  end
+  lifetime:connect(root:GetPropertyChangedSignal("AbsolutePosition"), update)
+  lifetime:connect(root:GetPropertyChangedSignal("AbsoluteSize"), update)
+  lifetime:connect(gui:GetPropertyChangedSignal("AbsoluteSize"), update)
+  lifetime:onDestroy(restore)
+  update()
+end
+
 local supported, iconTransparency = true, 0.87
 function Depth.iconActive(icon, active)
   local shadow = icon and icon:FindFirstChild("ExodusShadow")
-  if shadow then shadow.Transparency = active and 1 or iconTransparency end
+  if shadow then Fade.setBase(shadow, "Transparency", active and 1 or iconTransparency) end
 end
 
 -- depth / shadow

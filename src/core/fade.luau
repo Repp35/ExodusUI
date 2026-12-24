@@ -3,6 +3,7 @@
 -- [[ fade ]]
 
 local Fade = {}
+local masked = setmetatable({}, { __mode = "k" })
 local channels = setmetatable({}, { __mode = "k" })
 
 -- render
@@ -17,8 +18,39 @@ local function render(channel)
     end
   end
   local nextValue = opacity == 1 and channel.base or 1 - (1 - channel.base) * opacity
+  if masked[node] then
+    masked[node] = channel.base
+    nextValue = 1
+  end
   if value ~= nextValue then node[key] = nextValue end
   channel.last = nextValue
+end
+
+-- Keep state changes underneath any active opacity layers.
+function Fade.setBase(node, key, value)
+  local channel = channels[node] and channels[node][key]
+  if channel then
+    channel.base = value
+    render(channel)
+  elseif masked[node] then
+    masked[node] = value
+  else
+    node[key] = value
+  end
+end
+
+function Fade.maskShadow(node, hide)
+  local channel = channels[node] and channels[node].Transparency
+  if hide then
+    if masked[node] then return end
+    masked[node] = channel and channel.base or node.Transparency
+    node.Transparency = 1
+    if channel then channel.last = 1 end
+  elseif masked[node] then
+    local base = masked[node]
+    masked[node] = nil
+    if channel then render(channel) else node.Transparency = base end
+  end
 end
 
 -- attach
@@ -27,10 +59,10 @@ local function attach(layer, node, key)
   local properties = channels[node]
   local channel = properties and properties[key]
   if not channel then
-    if not value or value >= 1 then return end
+    if not value or (value >= 1 and node.ClassName ~= "UIShadow") then return end
     properties = properties or {}
     channels[node] = properties
-    channel = { node = node, key = key, base = value, last = value, primary = layer }
+    channel = { node = node, key = key, base = masked[node] or value, last = value, primary = layer }
     properties[key] = channel
   else
     if channel.primary == layer then return end

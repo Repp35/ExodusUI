@@ -113,6 +113,7 @@ local function bubble(parent, root, config, font)
   corner.CornerRadius = UDim.new(0, 8)
   corner.Parent = card
   Motion.outline(card, true)
+  Motion.bindScreen(card, root.Parent, life)
   Theme.blur(card, life)
   local inset = config.Icon and Spec.ICON + Spec.CARD_GAP or 0
   if config.Icon then
@@ -218,6 +219,7 @@ function Overlay.notify(lifetime, config, font)
   corner.CornerRadius = UDim.new(0, theme.RadiusTable.Notification or Spec.RADIUS.panel)
   corner.Parent = card
   Motion.outline(card, true)
+  Motion.bindScreen(card, root.Parent, lifetime)
   local titleLabel = Instance.new("TextLabel")
   titleLabel.Name = "Title"
   titleLabel.BackgroundTransparency = 1
@@ -402,6 +404,7 @@ function Overlay.dialog(lifetime, config, owner, font, animations)
   corner.CornerRadius = UDim.new(0, theme.RadiusTable.Card or Spec.RADIUS.card)
   corner.Parent = box
   Motion.outline(box, true)
+  Motion.bindScreen(box, gui, lifetime)
   local titleLabel = Instance.new("TextLabel")
   titleLabel.Name = "Title"
   titleLabel.BackgroundTransparency = 1

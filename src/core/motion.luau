@@ -334,6 +334,7 @@ function Motion.text(motion, label, value, restingTransparency)
 end
 
 -- motion / outline
+Motion.bindScreen = Depth.bindScreen
 function Motion.outline(surface, exterior)
   local edge = surface:FindFirstChildOfClass("UIStroke")
   if not edge then
