@@ -799,7 +799,6 @@ do
   assert(find(find(other.Instance, "LogoHolder"), "Icon").Image == "rbxassetid://789")
   lib:Destroy(true)
 end
-
 local function desktopVisuals()
   input.MouseEnabled, input.KeyboardEnabled, input.TouchEnabled = true, true, false
   Instance.nativeBlur = true

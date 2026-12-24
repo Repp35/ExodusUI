@@ -18,7 +18,7 @@ end)
 
 -- showcase window
 local window = UI:CreateWindow({
-    Logo = true,
+  Logo = true,
   Title = "Exodus",
   SubTitle = "Painel de áudio",
   Theme = "Ghost Inc",

@@ -165,10 +165,7 @@ function WindowModule.create(lib, config)
   logoHolder.Position = UDim2.new(0, Spec.INSET, 0.5, 0)
   logoHolder.Size = UDim2.fromOffset(metrics.LOGO_SIZE, metrics.LOGO_SIZE)
   logoHolder.Parent = titleBar
-  local function titleInset()
-    return Spec.INSET + (logoHolder.Visible and metrics.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP or 0)
-  end
-
+  local function titleInset() return Spec.INSET + (logoHolder.Visible and metrics.LOGO_SIZE + Spec.TITLEBAR_TITLE_GAP or 0) end
   local titleLabel = Instance.new("TextLabel")
   titleLabel.Name = "Title"
   titleLabel.BackgroundTransparency = 1

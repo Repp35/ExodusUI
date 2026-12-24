@@ -353,7 +353,6 @@ end
 local swaps = setmetatable({}, { __mode = "k" })
 local requests = setmetatable({}, { __mode = "k" })
 local function swapLogo(label, source, motion, file)
-  -- The Kawaii PNG has transparent margins on both sides of its 256x199 canvas.
   local cropped = file == "ghost-kawaii"
   local function assign()
     label.ImageRectOffset = cropped and Vector2.new(19, 0) or Vector2.new(0, 0)
@@ -464,7 +463,6 @@ function Assets.logo(holder, id, motion)
     end
   end
 end
-
 function Assets.captionIcon(holder, padding, inset, size, gap)
   local gutter = inset + size + gap
   padding.PaddingLeft = UDim.new(0, gutter)
