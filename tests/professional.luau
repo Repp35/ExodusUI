@@ -892,7 +892,11 @@ local function desktopVisuals()
     assert(surface.ZIndex == artwork.ZIndex)
     local artOrder, surfaceOrder
     for i, child in ipairs(panel:GetChildren()) do
-      if child == artwork then artOrder = i elseif child == surface then surfaceOrder = i end
+      if child == artwork then
+        artOrder = i
+      elseif child == surface then
+        surfaceOrder = i
+      end
     end
     assert(artOrder < surfaceOrder, "wallpaper renders behind the theme surface")
     assert(surface:FindFirstChildOfClass("UICorner").CornerRadius.Offset == lib:GetTheme().RadiusTable.Panel)

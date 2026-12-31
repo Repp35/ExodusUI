@@ -325,8 +325,6 @@ function Assets.artwork(panel, motion)
   local aspect = Instance.new("UIAspectRatioConstraint")
   aspect.AspectRatio = 1000 / 829
   aspect.Parent = art
-  -- Keep the theme's original surface above the artwork. Sibling order at
-  -- ZIndex 0 leaves the existing controls and reflection above both layers.
   local surface = Instance.new("Frame")
   surface.Name = "ThemeSurface"
   surface.Size = UDim2.fromScale(1, 1)
