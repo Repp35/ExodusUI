@@ -9,9 +9,7 @@ local cache, retries = {}, {}
 local SIGNATURE = "\137PNG\r\n\26\n"
 
 -- load png
-local function complete(bytes)
-  return type(bytes) == "string" and bytes:sub(1, 8) == SIGNATURE and bytes:sub(-8, -5) == "IEND"
-end
+local function complete(bytes) return type(bytes) == "string" and bytes:sub(1, 8) == SIGNATURE and bytes:sub(-8, -5) == "IEND" end
 local function loadPng(source, file)
   if cache[file] then return cache[file] end
   if retries[file] and os.clock() < retries[file] then return nil end
