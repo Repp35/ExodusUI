@@ -321,3 +321,8 @@ Elas preenchem o painel com `Crop`; a Natsuki do Kawaii mantém `Fit` e sua
 proporção original. Todos usam `ImageTransparency = 0.22` (78% de opacidade),
 sem tornar a arte totalmente opaca ou invisível. A troca de tema invalida
 carregamentos anteriores antes de mostrar a nova imagem.
+
+A arte agora fica abaixo de `ThemeSurface`, que conserva a cor, a
+transparência e o arredondamento originais do painel. Os controles e os
+efeitos de superfície continuam acima dessas duas camadas. Sem imagem
+resolvida, essa camada adicional fica oculta e o fundo original permanece.

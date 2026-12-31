@@ -325,6 +325,17 @@ function Assets.artwork(panel, motion)
   local aspect = Instance.new("UIAspectRatioConstraint")
   aspect.AspectRatio = 1000 / 829
   aspect.Parent = art
+  -- Keep the theme's original surface above the artwork. Sibling order at
+  -- ZIndex 0 leaves the existing controls and reflection above both layers.
+  local surface = Instance.new("Frame")
+  surface.Name = "ThemeSurface"
+  surface.Size = UDim2.fromScale(1, 1)
+  surface.BorderSizePixel = 0
+  surface.ZIndex = art.ZIndex
+  surface.Visible = false
+  surface.Parent = panel
+  local surfaceCorner = Instance.new("UICorner")
+  surfaceCorner.Parent = surface
   local revision = 0
   return function(animate)
     revision += 1
@@ -332,6 +343,10 @@ function Assets.artwork(panel, motion)
     local style = Theme.current.Style
     local artwork = style.Artwork
     art.Visible = false
+    surface.Visible = false
+    surface.BackgroundColor3 = Theme.current.Panel
+    surface.BackgroundTransparency = Theme.current.TransparencyTable.Panel
+    surfaceCorner.CornerRadius = UDim.new(0, Theme.current.RadiusTable.Panel)
     if not artwork then
       art.Visible = false
       return
@@ -353,6 +368,7 @@ function Assets.artwork(panel, motion)
       art.ScaleType = style.Wallpaper and Enum.ScaleType.Crop or Enum.ScaleType.Fit
       art.Image = image
       art.Visible = true
+      surface.Visible = true
       art.ImageTransparency = 0.22
     end)
   end

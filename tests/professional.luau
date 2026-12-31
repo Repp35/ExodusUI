@@ -886,6 +886,16 @@ local function desktopVisuals()
     local artwork = panel:FindFirstChild("ThemeArtwork")
     assert(artwork.Visible, "each built-in theme loads its artwork")
     assert(artwork.ImageTransparency == 0.22, "all artwork keeps the same partial transparency")
+    local surface = assert(panel:FindFirstChild("ThemeSurface"))
+    assert(surface.Visible and surface.BackgroundColor3 == lib:GetTheme().Panel)
+    assert(surface.BackgroundTransparency == lib:GetTheme().TransparencyTable.Panel, "original theme opacity is preserved above the wallpaper")
+    assert(surface.ZIndex == artwork.ZIndex)
+    local artOrder, surfaceOrder
+    for i, child in ipairs(panel:GetChildren()) do
+      if child == artwork then artOrder = i elseif child == surface then surfaceOrder = i end
+    end
+    assert(artOrder < surfaceOrder, "wallpaper renders behind the theme surface")
+    assert(surface:FindFirstChildOfClass("UICorner").CornerRadius.Offset == lib:GetTheme().RadiusTable.Panel)
     assert(panel.BackgroundTransparency <= 0.06, "window surface is less transparent")
     if name == "Kawaii" then
       assert(logo.ImageRectSize.X == 218 and logo.ImageRectOffset.X == 19)
@@ -942,6 +952,7 @@ local function desktopVisuals()
   lib:SetAccent(nil)
   assert(picker.Value.R == 0 and track.BackgroundColor3.R == 0 and fill.BackgroundColor3.R == 0)
   local auto = lib:SetTheme({ Base = Color3.new(1, 1, 1) })
+  assert(not panel:FindFirstChild("ThemeSurface").Visible, "theme without artwork keeps its single original background")
   assert(auto.Text.R == 0 and auto.Accent.R == 0 and auto.Checkmark.R == 1)
   local mint = Color3.fromRGB(170, 255, 210)
   lib:CreateTheme("Mint", { Base = Color3.new(0, 0, 0), Variation = Color3.new(1, 1, 1), Contrast = mint })
