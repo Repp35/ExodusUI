@@ -319,7 +319,7 @@ Claro, `themes/light-torii.png`. As imagens fornecidas foram ajustadas para
 1024×640, quantizadas e comprimidas como PNG para o carregador existente.
 Todas usam `Fit` para exibir a imagem inteira. No Kawaii, a Natsuki fica
 alinhada ao canto inferior direito e mantém sua
-proporção original. Todos usam `ImageTransparency = 0.22` (78% de opacidade),
+proporção original. Todos usam `ImageTransparency = 0.45` (55% de opacidade),
 sem tornar a arte totalmente opaca ou invisível. A troca de tema invalida
 carregamentos anteriores antes de mostrar a nova imagem.
 
@@ -331,5 +331,5 @@ efeitos de superfície continuam acima dessas duas camadas. Sem imagem
 resolvida, essa camada adicional fica oculta e o fundo original permanece.
 
 A camada `ThemeSurface` é aplicada somente aos wallpapers. A ilustração
-Natsuki do Kawaii permanece acima do fundo, com 78% de opacidade e sem
+Natsuki do Kawaii permanece acima do fundo, com 55% de opacidade e sem
 a camada adicional de cor por cima.

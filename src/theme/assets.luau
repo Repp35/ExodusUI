@@ -333,7 +333,7 @@ function Assets.artwork(panel, motion)
   art.Position = UDim2.fromScale(1, 1)
   art.Size = UDim2.fromScale(1, 1)
   art.BackgroundTransparency = 1
-  art.ImageTransparency = 0.22
+  art.ImageTransparency = 0.45
   art.ScaleType = Enum.ScaleType.Fit
   art.ZIndex = 0
   art.Visible = false
@@ -381,7 +381,7 @@ function Assets.artwork(panel, motion)
       art.Image = image
       art.Visible = true
       surface.Visible = style.Wallpaper == true
-      art.ImageTransparency = 0.22
+      art.ImageTransparency = 0.45
       verifyImage(art, image, artwork, function() return ticket == revision and art.Parent ~= nil end, function(fallback) art.Image = fallback end)
     end
     task.delay(0, function() loadArtwork(0) end)
