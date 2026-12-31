@@ -317,7 +317,7 @@ function Assets.artwork(panel, motion)
   art.Position = UDim2.fromScale(1, 1)
   art.Size = UDim2.fromScale(1, 1)
   art.BackgroundTransparency = 1
-  art.ImageTransparency = 1
+  art.ImageTransparency = 0
   art.ScaleType = Enum.ScaleType.Fit
   art.ZIndex = 0
   art.Visible = false
@@ -331,11 +331,7 @@ function Assets.artwork(panel, motion)
     local ticket = revision
     local artwork = Theme.current.Style.Artwork
     if not artwork then
-      if art.Visible then
-        motion:to(art, { ImageTransparency = 1 }, animate and 0.16 or 0, function()
-          if ticket == revision then art.Visible = false end
-        end)
-      end
+      art.Visible = false
       return
     end
     task.delay(0, function()
@@ -344,7 +340,7 @@ function Assets.artwork(panel, motion)
       if ticket ~= revision or not art.Parent or not image then return end
       art.Image = image
       art.Visible = true
-      motion:to(art, { ImageTransparency = 0.98 }, animate and 0.28 or 0)
+      art.ImageTransparency = 0
     end)
   end
 end
