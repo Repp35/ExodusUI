@@ -341,7 +341,10 @@ function Assets.artwork(panel, motion)
       if animate then preload(image) end
       if ticket ~= revision or not art.Parent or not image then return end
       if style.Wallpaper then
-        if aspect then aspect:Destroy(); aspect = nil end
+        if aspect then
+          aspect:Destroy()
+          aspect = nil
+        end
       elseif not aspect then
         aspect = Instance.new("UIAspectRatioConstraint")
         aspect.AspectRatio = 1000 / 829
