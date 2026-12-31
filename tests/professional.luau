@@ -896,7 +896,7 @@ local function desktopVisuals()
     assert(panel.BackgroundTransparency <= 0.06, "window surface is less transparent")
     if name == "Kawaii" then
       assert(logo.ImageRectSize.X == 0 and logo.ImageRectOffset.X == 0)
-      assert(artwork.Image:find("natsuki%-kawaii%-v2") and logo.Image:find("ghost%-kawaii%-v2"))
+      assert(artwork.Image:find("natsuki%-kawaii") and logo.Image:find("ghost%-kawaii"))
       assert(artwork.ScaleType == Enum.ScaleType.Crop)
       assert(not artwork:FindFirstChildOfClass("UIAspectRatioConstraint"))
       assert(lib:GetTheme().TitleBar.R ~= lib:GetTheme().Element.R)
@@ -1068,7 +1068,7 @@ do
   local failed, offset = true, 0
   os = setmetatable({ clock = function() return originalOs.clock() + offset end }, { __index = originalOs })
   game.HttpGet = function(self, url)
-    if failed and (url:find("natsuki-kawaii-v2", 1, true) or url:find("ghost-kawaii-v2", 1, true)) then error("temporary download failure") end
+    if failed and (url:find("natsuki-kawaii", 1, true) or url:find("ghost-kawaii", 1, true)) then error("temporary download failure") end
     return originalHttp(self, url)
   end
   local lib = loadLibrary()
@@ -1085,8 +1085,8 @@ do
       assert(ok, err)
     end
   end
-  assert(art.Visible and art.Image:find("natsuki%-kawaii%-v2"), "artwork recovers without another theme switch")
-  assert(find(win.Instance, "LogoHolder"):FindFirstChild("Icon").Image:find("ghost%-kawaii%-v2"), "themed logo recovers after a temporary failure")
+  assert(art.Visible and art.Image:find("natsuki%-kawaii"), "artwork recovers without another theme switch")
+  assert(find(win.Instance, "LogoHolder"):FindFirstChild("Icon").Image:find("ghost%-kawaii"), "themed logo recovers after a temporary failure")
   assert(art:FindFirstChild("ThemeSurface").Visible, "recovered wallpaper uses the shared surface")
   lib:Destroy(true)
   game.HttpGet, os = originalHttp, originalOs
@@ -1098,10 +1098,10 @@ do
   shared.isfile = function() return true end
   shared.readfile = function() return "\137PNG\r\n\26\npartial" end
   shared.writefile = function(path, data)
-    if path:find("natsuki-kawaii-v2", 1, true) then repaired = data:sub(-8, -5) == "IEND" end
+    if path:find("natsuki-kawaii", 1, true) then repaired = data:sub(-8, -5) == "IEND" end
   end
   game.HttpGet = function(self, url)
-    if url:find("natsuki-kawaii-v2", 1, true) then
+    if url:find("natsuki-kawaii", 1, true) then
       attempts += 1
       if attempts == 1 then return shared.readfile() end
     end
@@ -1115,3 +1115,20 @@ do
   shared.isfile, shared.readfile, shared.writefile, game.HttpGet = exists, read, write, http
 end
 print("Truncated image cache and download recovery passed")
+do
+  local lib = loadLibrary()
+  lib:SetTheme("Kawaii")
+  local first = #delayedQueue + 1
+  local win = lib:CreateWindow({ Title = "Decode", Logo = true, Animations = false })
+  local art = find(win.Instance, "ThemeArtwork")
+  local logo = find(win.Instance, "LogoHolder"):FindFirstChild("Icon")
+  assert(art.Image:find("natsuki%-kawaii%.png") and logo.Image:find("ghost%-kawaii%.png"))
+  art.IsLoaded, logo.IsLoaded = false, false
+  for i = first, #delayedQueue do
+    local t = delayedQueue[i]
+    if coroutine.status(t) ~= "dead" then assert(coroutine.resume(t)) end
+  end
+  assert(art.Image:find("natsuki%-kawaii%-v2") and logo.Image:find("ghost%-kawaii%-v2"))
+  lib:Destroy(true)
+end
+print("Theme artwork and logo decode fallback passed")

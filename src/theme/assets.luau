@@ -313,6 +313,20 @@ end
 local function preload(source)
   if source then pcall(function() game:GetService("ContentProvider"):PreloadAsync({ source }) end) end
 end
+local function verifyImage(label, source, file, alternate, current, apply)
+  if not alternate then return end
+  task.delay(2, function()
+    if not current() or label.Image ~= source or label.IsLoaded ~= false then return end
+    local fallback = Icons.themeImage(file, alternate)
+    if not fallback or fallback == source then return end
+    preload(fallback)
+    if not current() or label.Image ~= source or label.IsLoaded then return end
+    apply(fallback)
+    task.delay(2, function()
+      if current() and label.Image == fallback and label.IsLoaded then Icons.confirmThemeImage(file, alternate) end
+    end)
+  end)
+end
 function Assets.artwork(panel, motion)
   local art = Instance.new("ImageLabel")
   art.Name = "ThemeArtwork"
@@ -351,7 +365,7 @@ function Assets.artwork(panel, motion)
     end
     local function loadArtwork(attempt)
       if ticket ~= revision or not art.Parent then return end
-      local image = Icons.themeImage(artwork)
+      local image = Icons.themeImage(artwork, attempt > 0 and style.ArtworkFallback or nil)
       if not image and attempt < 2 then task.delay(5.1, function() loadArtwork(attempt + 1) end) end
       if image and image ~= art.Image then preload(image) end
       if ticket ~= revision or not art.Parent or not image then return end
@@ -370,6 +384,9 @@ function Assets.artwork(panel, motion)
       art.Visible = true
       surface.Visible = style.Wallpaper == true
       art.ImageTransparency = 0.22
+      verifyImage(art, image, artwork, style.ArtworkFallback, function()
+        return ticket == revision and art.Parent ~= nil
+      end, function(fallback) art.Image = fallback end)
     end
     task.delay(0, function() loadArtwork(0) end)
   end
@@ -427,10 +444,10 @@ function Assets.applyRecolor(imageLabel, icon, motion)
     local ticket = {}
     requests[imageLabel] = ticket
     local name = Theme.current.Palette
-    local file = Theme.current.Style.Logo
+    local file, alternate = Theme.current.Style.Logo, Theme.current.Style.LogoFallback
     local function loadLogo(attempt)
       if requests[imageLabel] ~= ticket or not imageLabel.Parent then return end
-      local themed = file and Icons.themeImage(file)
+      local themed = file and Icons.themeImage(file, attempt > 0 and alternate or nil)
       if file and not themed and attempt < 2 then
         task.delay(5.1, function() loadLogo(attempt + 1) end)
         return
@@ -439,6 +456,9 @@ function Assets.applyRecolor(imageLabel, icon, motion)
       if motion and source ~= imageLabel.Image then preload(source) end
       if source and requests[imageLabel] == ticket and Theme.current.Palette == name and imageLabel.Parent and registry[icon] and registry[icon].Builtin then
         swapLogo(imageLabel, source, motion)
+        verifyImage(imageLabel, source, file, alternate, function()
+          return requests[imageLabel] == ticket and imageLabel.Parent ~= nil and Theme.current.Palette == name and registry[icon] and registry[icon].Builtin
+        end, function(fallback) swapLogo(imageLabel, fallback, nil) end)
       end
     end
     task.delay(0, function() loadLogo(0) end)

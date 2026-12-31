@@ -55,7 +55,17 @@ local function loadPng(source, file)
 end
 
 -- asset resolvers
-function Icons.themeImage(file) return loadPng("themes/" .. file .. ".png", "ui_theme_1_" .. file .. ".png") end
+local recovered = {}
+function Icons.themeImage(file, alternate)
+  local selected = recovered[file] or file
+  if alternate then selected = alternate end
+  local image = loadPng("themes/" .. selected .. ".png", "ui_theme_2_" .. selected .. ".png")
+  if not image and selected ~= file then return loadPng("themes/" .. file .. ".png", "ui_theme_2_" .. file .. ".png") end
+  return image
+end
+function Icons.confirmThemeImage(file, alternate)
+  recovered[file] = alternate
+end
 function Icons.resolveLogo() return loadPng("ghost-logo.png", "ui_logo_ghost_2.png") end
 function Icons.resolveBuiltin(file) return loadPng(file, "ui_builtin_1_" .. file) end
 function Icons.resolveCatalog(file) return loadPng("catalog/" .. file, "ui_catalog_1_" .. file) end
