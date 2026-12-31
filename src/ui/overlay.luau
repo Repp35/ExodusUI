@@ -151,17 +151,38 @@ local function bubble(parent, root, config, font)
   label.TextColor3 = config.TextColor or config.ContentColor or config.TitleColor or tint or theme.NotificationText
   label.Parent = scroll
   local title, body = config.Title or "", config.Content or ""
+  local heading
+  if config.Stacked then
+    heading = label:Clone()
+    heading.Name, heading.Font, heading.TextSize = "Title", Enum.Font.GothamBold, 11
+    heading.TextColor3 = config.TitleColor or theme.NotificationTitle
+    heading.Parent = scroll
+    label.TextSize = 10
+  end
   local service = game:GetService("TextService")
   local function refresh()
-    label.Text = title .. (title ~= "" and body ~= "" and " · " or "") .. body
+    label.Text = heading and body or title .. (title ~= "" and body ~= "" and " · " or "") .. body
+    if heading then heading.Text = title end
     local maxWidth = math.max(1, math.min(280, root.Size.X.Offset))
     local limit = math.max(1, maxWidth - 20 - inset)
-    local face = label.Font == Enum.Font.Unknown and Enum.Font.GothamMedium or label.Font
-    local function measure(width) return service and service:GetTextSize(label.Text, label.TextSize, face, Vector2.new(width, 100000)) or Vector2.new(width, 12) end
-    local width = math.min(maxWidth, math.max(80, math.ceil(measure(limit).X) + 22 + inset))
-    local bounds = measure(math.max(1, width - 20 - inset))
-    local height = math.max(26, math.ceil(bounds.Y) + 14)
-    card.Size = UDim2.fromOffset(width, math.min(height, math.max(26, root.Parent.AbsoluteSize.Y - 48)))
+    local function measure(item, width)
+      local face = item.Font == Enum.Font.Unknown and Enum.Font.GothamMedium or item.Font
+      return service and service:GetTextSize(item.Text, item.TextSize, face, Vector2.new(width, 100000)) or Vector2.new(width, 12)
+    end
+    local textWidth = measure(label, limit).X
+    if heading then textWidth = math.max(textWidth, measure(heading, limit).X) end
+    local width = math.min(maxWidth, math.max(80, math.ceil(textWidth) + 22 + inset))
+    local bounds = measure(label, math.max(1, width - 20 - inset))
+    local height = math.ceil(bounds.Y)
+    if heading then
+      local titleHeight = title ~= "" and math.ceil(measure(heading, math.max(1, width - 20 - inset)).Y) or 0
+      heading.Visible = title ~= ""
+      label.Visible = body ~= ""
+      local gap = title ~= "" and body ~= "" and 2 or 0
+      label.Position = UDim2.fromOffset(0, titleHeight + gap)
+      height = titleHeight + gap + (body ~= "" and height or 0)
+    end
+    card.Size = UDim2.fromOffset(width, math.min(math.max(26, height + 14), math.max(26, root.Parent.AbsoluteSize.Y - 48)))
   end
   refresh()
   life:connect(root:GetPropertyChangedSignal("Size"), refresh)

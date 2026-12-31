@@ -311,3 +311,13 @@ Marca Exodus — fantasma
 | `exodus.catalog.terminal` | `terminal.png` | sim |
 | `exodus.catalog.funnel` | `funnel.png` | sim |
 | `exodus.catalog.bookmark` | `bookmark.png` | sim |
+
+### Wallpapers dos temas
+
+Ghost Inc carrega `themes/ghost-twilight.png`; Escuro, `themes/dark-portrait.png`;
+Claro, `themes/light-torii.png`. As imagens fornecidas foram ajustadas para
+1024×640, quantizadas e comprimidas como PNG para o carregador existente.
+Elas preenchem o painel com `Crop`; a Natsuki do Kawaii mantém `Fit` e sua
+proporção original. Todos usam `ImageTransparency = 0.22` (78% de opacidade),
+sem tornar a arte totalmente opaca ou invisível. A troca de tema invalida
+carregamentos anteriores antes de mostrar a nova imagem.

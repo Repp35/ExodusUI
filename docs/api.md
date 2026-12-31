@@ -461,3 +461,10 @@ Chaves desconhecidas e valores de tipo incompatível são ignorados. Tema contro
 Fontes aceitas: `Enum.Font`, `Font` e nomes `"Gotham"`, `"BuilderSans"`, `"Montserrat"` ou `"SourceSans"`. `CreateWindow({ Font })` define a fonte da janela, `Window:SetFont(font)` aplica a seus textos e controles, e `ExodusUi:SetFont(font)` define o padrão para janelas novas.
 
 Os ícones padrão usam PNGs. Filhos, grupos e menus usam a mesma seta em PNG. Sem imagem disponível, o ícone fica ausente. `Icon` aceita nomes registrados, entradas do [catálogo](assets.md) e URLs `rbxassetid://...`. Para imagens brancas, use `Recolorable = true` para aplicar `AccentLight`. Imagens coloridas mantêm a cor original.
+
+### Bolha com título e descrição
+
+`Notify({ Channel = "bubble", Stacked = true, Title = "Phantom Ball", Content = "Exodus Hub" })`
+exibe título e descrição em linhas separadas, com altura recalculada ao
+redimensionar ou chamar `SetTitle`/`SetText`. Sem `Stacked`, a bolha mantém
+sua apresentação compacta em uma linha.

@@ -209,6 +209,16 @@ local function integration()
   window.Instance.Position = UDim2.fromOffset(-200, -400)
   window:Fit()
   assert(window.Instance.Position.X.Offset == -200)
+  do
+    local note = lib:Notify({ Channel = "bubble", Stacked = true, Duration = 0, Title = "Phantom Ball", Content = "Exodus Hub" })
+    local heading, caption = find(note.Instance, "Title"), find(note.Instance, "Content")
+    assert(heading.Text == "Phantom Ball" and caption.Text == "Exodus Hub")
+    assert(caption.Position.Y.Offset > 0 and note.Instance.Size.Y.Offset > 26)
+    note:SetTitle("A longer title that wraps across several lines")
+    note:SetText("Updated caption")
+    assert(caption.Text == "Updated caption" and caption.Position.Y.Offset > 0)
+    note:Close()
+  end
   for _, channel in ipairs({ "bubble", "banner", "left", "toast", "corner" }) do
     local note = lib:Notify({ Channel = channel, Duration = 0, Title = "OK", Type = "success" })
     if channel == "bubble" then
@@ -874,16 +884,22 @@ local function desktopVisuals()
     end
     assert(panel:FindFirstChild("ExodusBlur") == blur)
     local artwork = panel:FindFirstChild("ThemeArtwork")
-    assert(artwork.Visible == (name == "Kawaii"))
+    assert(artwork.Visible, "each built-in theme loads its artwork")
+    assert(artwork.ImageTransparency == 0.22, "all artwork keeps the same partial transparency")
     assert(panel.BackgroundTransparency <= 0.06, "window surface is less transparent")
     if name == "Kawaii" then
       assert(logo.ImageRectSize.X == 218 and logo.ImageRectOffset.X == 19)
       assert(artwork.Image:find("natsuki%-kawaii") and logo.Image:find("ghost%-kawaii"))
-      assert(artwork.ImageTransparency == 0.98, "background artwork is almost transparent")
+      assert(artwork.ScaleType == Enum.ScaleType.Fit)
+      assert(artwork:FindFirstChildOfClass("UIAspectRatioConstraint"))
       assert(lib:GetTheme().TitleBar.R ~= lib:GetTheme().Element.R)
     elseif name == "Ghost Inc" then
+      assert(artwork.Image:find("ghost%-twilight") and artwork.ScaleType == Enum.ScaleType.Crop)
+      assert(not artwork:FindFirstChildOfClass("UIAspectRatioConstraint"))
       assert(logo.Image == original and logo.ImageRectSize.X == 0)
     else
+      local file = name == "Claro" and "light%-torii" or "dark%-portrait"
+      assert(artwork.Image:find(file) and artwork.ScaleType == Enum.ScaleType.Crop)
       assert(logo.Image:find("ghost%-neutral"))
       local palette = lib:GetTheme()
       assert(palette.ReloadButton == palette.HeaderButtonActive)

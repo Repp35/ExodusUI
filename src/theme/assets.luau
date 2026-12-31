@@ -317,7 +317,7 @@ function Assets.artwork(panel, motion)
   art.Position = UDim2.fromScale(1, 1)
   art.Size = UDim2.fromScale(1, 1)
   art.BackgroundTransparency = 1
-  art.ImageTransparency = 0
+  art.ImageTransparency = 0.22
   art.ScaleType = Enum.ScaleType.Fit
   art.ZIndex = 0
   art.Visible = false
@@ -329,7 +329,9 @@ function Assets.artwork(panel, motion)
   return function(animate)
     revision += 1
     local ticket = revision
-    local artwork = Theme.current.Style.Artwork
+    local style = Theme.current.Style
+    local artwork = style.Artwork
+    art.Visible = false
     if not artwork then
       art.Visible = false
       return
@@ -338,9 +340,17 @@ function Assets.artwork(panel, motion)
       local image = Icons.themeImage(artwork)
       if animate then preload(image) end
       if ticket ~= revision or not art.Parent or not image then return end
+      if style.Wallpaper then
+        if aspect then aspect:Destroy(); aspect = nil end
+      elseif not aspect then
+        aspect = Instance.new("UIAspectRatioConstraint")
+        aspect.AspectRatio = 1000 / 829
+        aspect.Parent = art
+      end
+      art.ScaleType = style.Wallpaper and Enum.ScaleType.Crop or Enum.ScaleType.Fit
       art.Image = image
       art.Visible = true
-      art.ImageTransparency = 0
+      art.ImageTransparency = 0.22
     end)
   end
 end
