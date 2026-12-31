@@ -314,10 +314,11 @@ Marca Exodus — fantasma
 
 ### Wallpapers dos temas
 
-Ghost Inc carrega `themes/ghost-twilight-v2.png`; Escuro, `themes/dark-portrait.png`;
+Ghost Inc carrega `themes/ghost-twilight.png`; Escuro, `themes/dark-portrait.png`;
 Claro, `themes/light-torii.png`. As imagens fornecidas foram ajustadas para
 1024×640, quantizadas e comprimidas como PNG para o carregador existente.
-Elas preenchem o painel com `Crop`; a Natsuki do Kawaii mantém `Fit` e sua
+Todas usam `Fit` para exibir a imagem inteira. No Kawaii, a Natsuki fica
+alinhada ao canto inferior direito e mantém sua
 proporção original. Todos usam `ImageTransparency = 0.22` (78% de opacidade),
 sem tornar a arte totalmente opaca ou invisível. A troca de tema invalida
 carregamentos anteriores antes de mostrar a nova imagem.

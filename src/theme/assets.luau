@@ -314,18 +314,16 @@ end
 local function preload(source)
   if source then pcall(function() game:GetService("ContentProvider"):PreloadAsync({ source }) end) end
 end
-local function verifyImage(label, source, file, alternate, current, apply)
-  if not alternate then return end
+local function verifyImage(label, source, file, current, apply)
+  if not file then return end
   task.delay(2, function()
     if not current() or label.Image ~= source or label.IsLoaded ~= false then return end
-    local fallback = Icons.themeImage(file, alternate)
-    if not fallback or fallback == source then return end
-    preload(fallback)
+    local retry = Icons.themeImage(file, true)
+    if not retry then return end
+    preload(retry)
     if not current() or label.Image ~= source or label.IsLoaded then return end
-    apply(fallback)
-    task.delay(2, function()
-      if current() and label.Image == fallback and label.IsLoaded then Icons.confirmThemeImage(file, alternate) end
-    end)
+    label.Image = ""
+    apply(retry)
   end)
 end
 function Assets.artwork(panel, motion)
@@ -366,21 +364,20 @@ function Assets.artwork(panel, motion)
     end
     local function loadArtwork(attempt)
       if ticket ~= revision or not art.Parent then return end
-      local image = Icons.themeImage(artwork, attempt > 0 and style.ArtworkFallback or nil)
+      local image = Icons.themeImage(artwork)
       if not image and attempt < 2 then task.delay(5.1, function() loadArtwork(attempt + 1) end) end
       if image and image ~= art.Image then preload(image) end
       if ticket ~= revision or not art.Parent or not image then return end
-      if style.Wallpaper then
+      if not style.ArtworkRatio then
         if aspect then
           aspect:Destroy()
           aspect = nil
         end
-      elseif not aspect then
-        aspect = Instance.new("UIAspectRatioConstraint")
-        aspect.AspectRatio = 1000 / 829
+      else
+        aspect = aspect or Instance.new("UIAspectRatioConstraint")
+        aspect.AspectRatio = style.ArtworkRatio
         aspect.Parent = art
       end
-      art.ScaleType = style.Wallpaper and Enum.ScaleType.Crop or Enum.ScaleType.Fit
       art.Image = image
       art.Visible = true
       surface.Visible = style.Wallpaper == true
@@ -389,7 +386,6 @@ function Assets.artwork(panel, motion)
         art,
         image,
         artwork,
-        style.ArtworkFallback,
         function() return ticket == revision and art.Parent ~= nil end,
         function(fallback) art.Image = fallback end
       )
@@ -450,10 +446,10 @@ function Assets.applyRecolor(imageLabel, icon, motion)
     local ticket = {}
     requests[imageLabel] = ticket
     local name = Theme.current.Palette
-    local file, alternate = Theme.current.Style.Logo, Theme.current.Style.LogoFallback
+    local file = Theme.current.Style.Logo
     local function loadLogo(attempt)
       if requests[imageLabel] ~= ticket or not imageLabel.Parent then return end
-      local themed = file and Icons.themeImage(file, attempt > 0 and alternate or nil)
+      local themed = file and Icons.themeImage(file)
       if file and not themed and attempt < 2 then
         task.delay(5.1, function() loadLogo(attempt + 1) end)
         return
@@ -466,7 +462,6 @@ function Assets.applyRecolor(imageLabel, icon, motion)
           imageLabel,
           source,
           file,
-          alternate,
           function()
             return requests[imageLabel] == ticket and imageLabel.Parent ~= nil and Theme.current.Palette == name and registry[icon] and registry[icon].Builtin
           end,

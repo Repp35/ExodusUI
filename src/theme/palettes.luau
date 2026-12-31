@@ -4,15 +4,13 @@
 
 local Palettes = {}
 local styles = {
-  ["Ghost Inc"] = { Artwork = "ghost-twilight-v2", Wallpaper = true },
+  ["Ghost Inc"] = { Artwork = "ghost-twilight", Wallpaper = true },
   Claro = { Logo = "ghost-neutral", Flat = true, Artwork = "light-torii", Wallpaper = true },
   Escuro = { Logo = "ghost-neutral", Flat = true, Artwork = "dark-portrait", Wallpaper = true },
   Kawaii = {
     Logo = "ghost-kawaii",
-    LogoFallback = "ghost-kawaii-v2",
     Artwork = "natsuki-kawaii",
-    ArtworkFallback = "natsuki-kawaii-v2",
-    Wallpaper = true,
+    ArtworkRatio = 1000 / 829,
     Heart = true,
   },
 }

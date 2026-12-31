@@ -887,7 +887,7 @@ local function desktopVisuals()
     assert(artwork.Visible, "each built-in theme loads its artwork")
     assert(artwork.ImageTransparency == 0.22, "all artwork keeps the same partial transparency")
     local surface = assert(artwork:FindFirstChild("ThemeSurface"))
-    assert(surface.Visible, "all built-in backgrounds use the same surface")
+    assert(surface.Visible == (name ~= "Kawaii"), "no tint over the transparent illustration")
     assert(surface.BackgroundColor3 == lib:GetTheme().Panel)
     assert(surface.BackgroundTransparency == 0.35, "only the wallpaper tint gets enough transparency to reveal the image")
     assert(surface.ZIndex == artwork.ZIndex)
@@ -897,16 +897,17 @@ local function desktopVisuals()
     if name == "Kawaii" then
       assert(logo.ImageRectSize.X == 0 and logo.ImageRectOffset.X == 0)
       assert(artwork.Image:find("natsuki%-kawaii") and logo.Image:find("ghost%-kawaii"))
-      assert(artwork.ScaleType == Enum.ScaleType.Crop)
-      assert(not artwork:FindFirstChildOfClass("UIAspectRatioConstraint"))
+      assert(artwork.ScaleType == Enum.ScaleType.Fit)
+      assert(artwork:FindFirstChildOfClass("UIAspectRatioConstraint").AspectRatio == 1000 / 829)
+      assert(artwork.AnchorPoint.X == 1 and artwork.Position.X.Scale == 1)
       assert(lib:GetTheme().TitleBar.R ~= lib:GetTheme().Element.R)
     elseif name == "Ghost Inc" then
-      assert(artwork.Image:find("ghost%-twilight%-v2") and artwork.ScaleType == Enum.ScaleType.Crop)
+      assert(artwork.Image:find("ghost%-twilight%.png") and artwork.ScaleType == Enum.ScaleType.Fit)
       assert(not artwork:FindFirstChildOfClass("UIAspectRatioConstraint"))
       assert(logo.Image == original and logo.ImageRectSize.X == 0)
     else
       local file = name == "Claro" and "light%-torii" or "dark%-portrait"
-      assert(artwork.Image:find(file) and artwork.ScaleType == Enum.ScaleType.Crop)
+      assert(artwork.Image:find(file) and artwork.ScaleType == Enum.ScaleType.Fit)
       assert(logo.Image:find("ghost%-neutral"))
       local palette = lib:GetTheme()
       assert(palette.ReloadButton == palette.HeaderButtonActive)
@@ -1087,7 +1088,7 @@ do
   end
   assert(art.Visible and art.Image:find("natsuki%-kawaii"), "artwork recovers without another theme switch")
   assert(find(win.Instance, "LogoHolder"):FindFirstChild("Icon").Image:find("ghost%-kawaii"), "themed logo recovers after a temporary failure")
-  assert(art:FindFirstChild("ThemeSurface").Visible, "recovered wallpaper uses the shared surface")
+  assert(not art:FindFirstChild("ThemeSurface").Visible, "recovered illustration stays untinted")
   lib:Destroy(true)
   game.HttpGet, os = originalHttp, originalOs
 end
@@ -1128,7 +1129,7 @@ do
     local t = delayedQueue[i]
     if coroutine.status(t) ~= "dead" then assert(coroutine.resume(t)) end
   end
-  assert(art.Image:find("natsuki%-kawaii%-v2") and logo.Image:find("ghost%-kawaii%-v2"))
+  assert(art.Image:find("natsuki%-kawaii%.png") and logo.Image:find("ghost%-kawaii%.png"))
   lib:Destroy(true)
 end
-print("Theme artwork and logo decode fallback passed")
+print("Theme artwork and logo retry passed")
