@@ -352,9 +352,7 @@ function Assets.artwork(panel, motion)
     local function loadArtwork(attempt)
       if ticket ~= revision or not art.Parent then return end
       local image = Icons.themeImage(artwork)
-      if not image and attempt < 2 then
-        task.delay(5.1, function() loadArtwork(attempt + 1) end)
-      end
+      if not image and attempt < 2 then task.delay(5.1, function() loadArtwork(attempt + 1) end) end
       if animate then preload(image) end
       if ticket ~= revision or not art.Parent or not image then return end
       if style.Wallpaper then
@@ -434,9 +432,7 @@ function Assets.applyRecolor(imageLabel, icon, motion)
     local function loadLogo(attempt)
       if requests[imageLabel] ~= ticket or not imageLabel.Parent then return end
       local themed = file and Icons.themeImage(file)
-      if file and not themed and attempt < 2 then
-        task.delay(5.1, function() loadLogo(attempt + 1) end)
-      end
+      if file and not themed and attempt < 2 then task.delay(5.1, function() loadLogo(attempt + 1) end) end
       local source = themed or Icons.resolveLogo()
       if motion and source ~= imageLabel.Image then preload(source) end
       if source and requests[imageLabel] == ticket and Theme.current.Palette == name and imageLabel.Parent and registry[icon] and registry[icon].Builtin then
