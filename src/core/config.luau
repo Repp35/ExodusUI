@@ -72,9 +72,7 @@ function Config.apply(options, saved)
   for id, value in pairs(saved) do
     local handle = options and options[id]
     if type(handle) == "table" and not handle.IgnoreConfig and type(handle.SetValue) == "function" then
-      if type(value) == "table" and value.__exodusType == "Branch" then
-        value = value.Value
-      end
+      if type(value) == "table" and value.__exodusType == "Branch" then value = value.Value end
       if type(value) == "table" and value.__exodusType == "Color3" then
         if type(value.R) == "number" and type(value.G) == "number" and type(value.B) == "number" then
           if handle.SetTransparency then handle:SetTransparency(value.Transparency) end

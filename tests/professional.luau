@@ -255,7 +255,10 @@ local function integration()
   shared.listfiles = function() return { "ExodusUi/a.json", "ExodusUi/b.png" } end
   shared.delfile = function(path) files[path] = nil end
   assert(lib:SaveConfig("a") and not lib:SaveConfig("../a"))
-  assert(services.snapshot.show == show.Value and type(services.snapshot.show) == "boolean", "save contains functional value only, without child expansion state")
+  assert(
+    services.snapshot.show == show.Value and type(services.snapshot.show) == "boolean",
+    "save contains functional value only, without child expansion state"
+  )
   local previousSnapshot = services.snapshot
   show:SetExpanded(false)
   show:SetValue(false)
