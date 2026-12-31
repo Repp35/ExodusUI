@@ -88,7 +88,11 @@ function Profiles.build(lib, section, prefix, window)
       end,
     })
   end
-  action(create, "Criar perfil", function(_, name) return valid(name) and not Env.readFile(lib._configFolder .. "/" .. name .. ".json") and lib:SaveConfig(name) end)
+  action(
+    create,
+    "Criar perfil",
+    function(_, name) return valid(name) and not Env.readFile(lib._configFolder .. "/" .. name .. ".json") and lib:SaveConfig(name) end
+  )
   local use = selected:AddPair()
   action(use.Left, "Aplicar perfil", function(name) return name and lib:LoadConfig(name) > 0 end)
   action(use.Right, "Atualizar selecionado", function(name) return name and lib:SaveConfig(name) end)
@@ -110,9 +114,13 @@ function Profiles.build(lib, section, prefix, window)
         Title = "Excluir " .. name .. "?",
         Buttons = {
           { Title = "Cancelar" },
-          { Title = "Excluir", Style = "danger", Callback = function()
-            if lib:DeleteConfig(name) then list:SetValues(lib:ListConfigs()) end
-          end },
+          {
+            Title = "Excluir",
+            Style = "danger",
+            Callback = function()
+              if lib:DeleteConfig(name) then list:SetValues(lib:ListConfigs()) end
+            end,
+          },
         },
       })
     end,

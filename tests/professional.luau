@@ -125,8 +125,14 @@ local function integration()
   end
   assert(within(lib.Options["Config.Accent"].Instance, picker:AddChildren().Instance), "theme colors belong to theme children")
   assert(within(lib.Options["Config.TextColor"].Instance, picker:AddChildren().Instance), "text color follows theme settings")
-  assert(within(lib.Options["Config.ProfileDestination"].Instance, lib.Options["Config.Profiles"]:AddChildren().Instance), "profile management belongs to selected profile")
-  assert(within(find(profiles.Instance, "Button", "Criar perfil"), lib.Options["Config.ProfileName"]:AddChildren().Instance), "create action belongs to new profile name")
+  assert(
+    within(lib.Options["Config.ProfileDestination"].Instance, lib.Options["Config.Profiles"]:AddChildren().Instance),
+    "profile management belongs to selected profile"
+  )
+  assert(
+    within(find(profiles.Instance, "Button", "Criar perfil"), lib.Options["Config.ProfileName"]:AddChildren().Instance),
+    "create action belongs to new profile name"
+  )
   picker:SetValue("Claro")
   assert(picker:SetValue("Exodus") and picker.Value == "Ghost Inc" and lib:GetTheme().Name == "Ghost Inc")
   local listeners = input.InputBegan:Count()
