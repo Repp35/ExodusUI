@@ -37,7 +37,6 @@ function Config.snapshot(options)
         elseif typeof(value) == "EnumItem" then
           value = { __exodusType = value.EnumType == Enum.UserInputType and "Mouse" or "KeyCode", Name = value.Name }
         end
-        if handle.SetExpanded then value = { __exodusType = "Branch", Value = value, Expanded = handle:IsExpanded() } end
         out[id] = value
       end
     end
@@ -74,7 +73,6 @@ function Config.apply(options, saved)
     local handle = options and options[id]
     if type(handle) == "table" and not handle.IgnoreConfig and type(handle.SetValue) == "function" then
       if type(value) == "table" and value.__exodusType == "Branch" then
-        if handle.SetExpanded then handle:SetExpanded(value.Expanded) end
         value = value.Value
       end
       if type(value) == "table" and value.__exodusType == "Color3" then

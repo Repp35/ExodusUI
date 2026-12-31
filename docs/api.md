@@ -279,7 +279,7 @@ parent:AddChildren({ Expanded = true }):AddStepper("Nível", { Min = 1, Max = 5 
 parent:AddChildren({ AlwaysVisible = true }):AddToggle("Avisos")
 ```
 
-`AddChildren()` cria uma lista recolhível. `Expanded = true` inicia essa lista aberta. `SetExpanded(valor)` e `IsExpanded()` controlam o estado depois da criação. O perfil salva a expansão junto com o valor do pai.
+`AddChildren()` cria uma lista recolhível. `Expanded = true` inicia essa lista aberta. `SetExpanded(valor)` e `IsExpanded()` controlam o estado depois da criação. A expansão é apenas visual e não é salva no perfil. O perfil guarda somente os valores dos controles; arquivos antigos continuam restaurando esses valores, sem reabrir filhos.
 
 `AlwaysVisible = true` mantém a lista visível quando a seta fecha. Para compartilhar vínculos, use `Parents = { outroHandle }`, `AddParent(handle)` e `GetParents()`. `AddInline()` insere controles antes da lista recolhível.
 

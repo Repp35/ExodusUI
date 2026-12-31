@@ -155,7 +155,7 @@ local saved = ExodusUi:SaveConfig("preferences")
 local count = ExodusUi:LoadConfig("preferences")
 ```
 
-A config reúne os valores de `Options`, incluindo cores e teclas. O ambiente precisa oferecer suporte a arquivos.
+A config reúne os valores de `Options`, incluindo cores e teclas. Abrir ou recolher filhos é apenas visual e não entra no arquivo. O ambiente precisa oferecer suporte a arquivos.
 
 ## Páginas padrão (Info e Config)
 

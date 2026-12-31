@@ -97,6 +97,7 @@ local function integration()
   assert(closeIcon.Image == "rbxassetid://43")
   local profiles = window:AddConfigTab({ Minis = true })
   assert(profiles and lib.Options["Config.Profiles"])
+  assert(not lib.Options["Config.Profiles"]:IsExpanded(), "profile children start collapsed")
   for _, name in ipairs({ "Dark", "Light", "Ghost Inc" }) do
     assert(lib:SetTheme(name).Name == name)
     assert(window.Instance.BackgroundColor3 == lib:GetTheme().Background)
@@ -254,6 +255,13 @@ local function integration()
   shared.listfiles = function() return { "ExodusUi/a.json", "ExodusUi/b.png" } end
   shared.delfile = function(path) files[path] = nil end
   assert(lib:SaveConfig("a") and not lib:SaveConfig("../a"))
+  assert(services.snapshot.show == show.Value and type(services.snapshot.show) == "boolean", "save contains functional value only, without child expansion state")
+  local previousSnapshot = services.snapshot
+  show:SetExpanded(false)
+  show:SetValue(false)
+  services.snapshot = { show = { __exodusType = "Branch", Value = true, Expanded = true } }
+  assert(lib:ImportConfig("json") == 1 and show.Value and not show:IsExpanded(), "legacy config restores function without opening children")
+  services.snapshot = previousSnapshot
   assert(not services.snapshot.chart and not services.snapshot["Config.Profiles"])
   assert(#lib:ListConfigs() == 1 and lib:ListConfigs()[1] == "a")
   assert(lib:SetAutoloadConfig("a"))

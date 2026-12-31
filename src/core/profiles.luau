@@ -76,7 +76,7 @@ function Profiles.build(lib, section, prefix, window)
   })
   local input = section:AddInput(prefix .. ".ProfileName", { Title = "Novo perfil", Placeholder = "Nome do perfil", IgnoreConfig = true })
   if not input or not list then return end
-  local selected = list:AddChildren({ Expanded = true })
+  local selected = list:AddChildren()
   local create = input:AddChildren()
   local function action(container, title, callback)
     container:AddButton({
