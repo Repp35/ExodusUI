@@ -117,7 +117,7 @@ function Elements.addRateSelector(ctx, parent, id, config)
   local box = Instance.new("TextBox")
   box.Name = "ValueInput"
   box.BorderSizePixel = 0
-  Controls.field(box)
+  Controls.field(box, scoped)
   box.Parent = handle.Instance
   local function optionFor(mode) return mode and ctx.lib.Options[mode.Option] end
   local function refresh()

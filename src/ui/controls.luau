@@ -3,6 +3,7 @@
 -- [[ controls ]]
 
 local Spec = require(script.Parent.Parent.foundation.spec)
+local Scope = require(script.Parent.Parent.core.scope)
 local Motion = require(script.Parent.Parent.core.motion)
 local Theme = require(script.Parent.Parent.theme.theme)
 local Pointer = require(script.Parent.Parent.core.pointer)
@@ -17,7 +18,7 @@ function Controls.corner(surface, radius)
 end
 
 -- controls / field
-function Controls.field(box)
+function Controls.field(box, ctx)
   local theme = Theme.current
   box.BackgroundColor3 = theme.Input
   box.BackgroundTransparency = theme.TransparencyTable.Input or 0.26
@@ -43,8 +44,18 @@ function Controls.field(box)
   box.TextXAlignment = Enum.TextXAlignment.Center
   box.TextTruncate = Enum.TextTruncate.AtEnd
   box.ClearTextOnFocus = false
-  Controls.corner(box, theme.RadiusTable.Control)
+  local corner = Controls.corner(box, theme.RadiusTable.Control)
   Motion.outline(box)
+  if ctx then
+    local scoped = Scope.attach(ctx, box)
+    scoped.paints[1] = function()
+      box.BackgroundColor3 = theme.Input
+      box.BackgroundTransparency = theme.TransparencyTable.Input or 0.26
+      box.TextColor3 = Spec.textColor(box, theme.InputText)
+      box.PlaceholderColor3 = theme.TextMuted
+      corner.CornerRadius = UDim.new(0, theme.RadiusTable.Control)
+    end
+  end
 end
 
 -- pointer drag

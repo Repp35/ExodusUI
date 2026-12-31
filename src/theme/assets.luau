@@ -344,7 +344,7 @@ function Assets.artwork(panel, motion)
       if ticket ~= revision or not art.Parent or not image then return end
       art.Image = image
       art.Visible = true
-      motion:to(art, { ImageTransparency = 0.84 }, animate and 0.28 or 0)
+      motion:to(art, { ImageTransparency = 0.98 }, animate and 0.28 or 0)
     end)
   end
 end

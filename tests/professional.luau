@@ -102,6 +102,31 @@ local function integration()
     assert(window.Instance.BackgroundColor3 == lib:GetTheme().Background)
   end
   local picker = lib:GetOption("Config.Theme")
+  local textInput = section:AddInput("ThemeField", { Default = "texto" })
+  local numeric = section:AddNumber("ThemeNumber", { Default = 50 })
+  local rate = section:AddRateSelector("ThemeRate", { Modes = { { Value = "CPF", Option = "ThemeNumber" } }, Default = "CPF" })
+  local searchable = section:AddDropdown("ThemeSearch", { Values = { "A", "B" }, Searchable = true })
+  local fields = { find(textInput.Instance, "Input"), find(numeric.Instance, "Number"), find(rate.Instance, "ValueInput"), find(searchable.Instance, "Search") }
+  for _, name in ipairs({ "Claro", "Escuro", "Kawaii", "Ghost Inc" }) do
+    lib:SetTheme(name)
+    for _, field in ipairs(fields) do
+      assert(field.BackgroundColor3 == lib:GetTheme().Input, "all text fields follow theme background")
+      assert(field.TextColor3 == lib:GetTheme().InputText, "all text fields follow theme text")
+      assert(field.PlaceholderColor3 == lib:GetTheme().TextMuted, "all text fields follow theme placeholder")
+      assert(field.BackgroundTransparency == lib:GetTheme().TransparencyTable.Input, "all text fields follow theme opacity")
+    end
+  end
+  local function within(object, ancestor)
+    while object do
+      if object == ancestor then return true end
+      object = object.Parent
+    end
+    return false
+  end
+  assert(within(lib.Options["Config.Accent"].Instance, picker:AddChildren().Instance), "theme colors belong to theme children")
+  assert(within(lib.Options["Config.TextColor"].Instance, picker:AddChildren().Instance), "text color follows theme settings")
+  assert(within(lib.Options["Config.ProfileDestination"].Instance, lib.Options["Config.Profiles"]:AddChildren().Instance), "profile management belongs to selected profile")
+  assert(within(find(profiles.Instance, "Button", "Criar perfil"), lib.Options["Config.ProfileName"]:AddChildren().Instance), "create action belongs to new profile name")
   picker:SetValue("Claro")
   assert(picker:SetValue("Exodus") and picker.Value == "Ghost Inc" and lib:GetTheme().Name == "Ghost Inc")
   local listeners = input.InputBegan:Count()
@@ -833,9 +858,11 @@ local function desktopVisuals()
     assert(panel:FindFirstChild("ExodusBlur") == blur)
     local artwork = panel:FindFirstChild("ThemeArtwork")
     assert(artwork.Visible == (name == "Kawaii"))
+    assert(panel.BackgroundTransparency <= 0.06, "window surface is less transparent")
     if name == "Kawaii" then
       assert(logo.ImageRectSize.X == 218 and logo.ImageRectOffset.X == 19)
       assert(artwork.Image:find("natsuki%-kawaii") and logo.Image:find("ghost%-kawaii"))
+      assert(artwork.ImageTransparency == 0.98, "background artwork is almost transparent")
       assert(lib:GetTheme().TitleBar.R ~= lib:GetTheme().Element.R)
     elseif name == "Ghost Inc" then
       assert(logo.Image == original and logo.ImageRectSize.X == 0)
@@ -934,7 +961,7 @@ local function cameraFallback()
   local standard = loadLibrary()
   local plain = standard:CreateWindow({ Visible = true, Animations = false })
   plain.Instance:GetPropertyChangedSignal("Visible"):Fire()
-  assert(standard:GetTheme().TransparencyTable.Panel == 0.10)
+  assert(standard:GetTheme().TransparencyTable.Panel == 0.06)
   assert(frames:Count() == 0 and #camera:GetChildren() == 0)
   standard:Destroy(true)
   Instance.nativeBlur = true

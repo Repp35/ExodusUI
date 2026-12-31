@@ -142,7 +142,7 @@ function Elements.addDropdown(ctx, parent, id, config)
     search.TextSize = Spec.TEXT.body
     search.Size = UDim2.new(1, 0, 0, Spec.CONTROL_H)
     search.Parent = list
-    Controls.field(search)
+    Controls.field(search, ctx)
     ctx.lifetime:connect(search:GetPropertyChangedSignal("Text"), function()
       query = string.lower(search.Text)
       for item, value in pairs(options) do

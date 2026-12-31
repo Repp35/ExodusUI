@@ -67,17 +67,19 @@ function Profiles.attach(lib)
 end
 
 -- profiles / build
-function Profiles.build(lib, section, prefix)
-  local input = section:AddInput(prefix .. ".ProfileName", { Title = "Nome do perfil", IgnoreConfig = true })
+function Profiles.build(lib, section, prefix, window)
   local list = section:AddDropdown(prefix .. ".Profiles", {
-    Title = "Perfis",
+    Title = "Perfil selecionado",
     Searchable = true,
     Values = lib:ListConfigs(),
     IgnoreConfig = true,
   })
+  local input = section:AddInput(prefix .. ".ProfileName", { Title = "Novo perfil", Placeholder = "Nome do perfil", IgnoreConfig = true })
   if not input or not list then return end
-  local function action(title, callback)
-    section:AddButton({
+  local selected = list:AddChildren({ Expanded = true })
+  local create = input:AddChildren()
+  local function action(container, title, callback)
+    container:AddButton({
       Title = title,
       Callback = function()
         local ok = callback(list.Value, input.Value)
@@ -86,13 +88,35 @@ function Profiles.build(lib, section, prefix)
       end,
     })
   end
-  action("Criar perfil", function(_, name) return valid(name) and not Env.readFile(lib._configFolder .. "/" .. name .. ".json") and lib:SaveConfig(name) end)
-  action("Atualizar selecionado", function(name) return name and lib:SaveConfig(name) end)
-  action("Aplicar perfil", function(name) return name and lib:LoadConfig(name) > 0 end)
-  action("Renomear", function(name, dest) return lib:RenameConfig(name, dest) end)
-  action("Duplicar", function(name, dest) return lib:DuplicateConfig(name, dest) end)
-  action("Usar ao abrir", function(name) return name and lib:SetAutoloadConfig(name) end)
-  action("Desativar carregamento automático", function() return lib:SetAutoloadConfig(nil) end)
+  action(create, "Criar perfil", function(_, name) return valid(name) and not Env.readFile(lib._configFolder .. "/" .. name .. ".json") and lib:SaveConfig(name) end)
+  local use = selected:AddPair()
+  action(use.Left, "Aplicar perfil", function(name) return name and lib:LoadConfig(name) > 0 end)
+  action(use.Right, "Atualizar selecionado", function(name) return name and lib:SaveConfig(name) end)
+  local startup = selected:AddGroup({ Title = "Ao abrir", Collapsible = true, Collapsed = true })
+  action(startup, "Usar ao abrir", function(name) return name and lib:SetAutoloadConfig(name) end)
+  action(startup, "Desativar carregamento automático", function() return lib:SetAutoloadConfig(nil) end)
+  local manage = selected:AddGroup({ Title = "Gerenciar perfil", Collapsible = true, Collapsed = true })
+  local destination = manage:AddInput(prefix .. ".ProfileDestination", { Title = "Novo nome", IgnoreConfig = true })
+  local rename = destination:AddChildren()
+  local operations = rename:AddPair()
+  action(operations.Left, "Renomear", function(name) return name and lib:RenameConfig(name, destination.Value) end)
+  action(operations.Right, "Duplicar", function(name) return name and lib:DuplicateConfig(name, destination.Value) end)
+  manage:AddButton({
+    Title = "Excluir perfil",
+    Callback = function()
+      local name = list.Value
+      if not name or not window then return end
+      window:Dialog({
+        Title = "Excluir " .. name .. "?",
+        Buttons = {
+          { Title = "Cancelar" },
+          { Title = "Excluir", Style = "danger", Callback = function()
+            if lib:DeleteConfig(name) then list:SetValues(lib:ListConfigs()) end
+          end },
+        },
+      })
+    end,
+  })
 end
 Profiles.valid = valid
 

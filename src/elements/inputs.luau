@@ -159,7 +159,7 @@ function Elements.addInput(ctx, parent, id, config)
   box.TextXAlignment = Enum.TextXAlignment.Left
   box.ClearTextOnFocus = false
   box.Parent = card
-  Controls.field(box)
+  Controls.field(box, ctx)
   local handle
   local function apply(value)
     if config.Validate and config.Validate(value) == false then
@@ -211,7 +211,7 @@ function Elements.addNumber(ctx, parent, id, config)
   box.TextXAlignment = Enum.TextXAlignment.Right
   box.ClearTextOnFocus = false
   box.Parent = card
-  Controls.field(box)
+  Controls.field(box, ctx)
   local handle
   local function apply(value)
     local number = State.clampNumber(value, min, max, config.Default or 0)

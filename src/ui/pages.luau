@@ -52,11 +52,12 @@ function Pages.attach(ctx)
       Header = "Config",
     })
     if not tab then return nil end
-    local section = tab:AddSection(cfg.SectionTitle or "Config")
+    local section = tab:AddSection(cfg.SectionTitle or "Configurações")
+    local actions = cfg.SaveButton ~= false and cfg.LoadButton ~= false and section:AddPair() or nil
     if cfg.SaveButton ~= false then
-      section:AddButton({
+      (actions and actions.Left or section):AddButton({
         Title = cfg.SaveTitle or "Salvar config",
-        Description = cfg.SaveDescription or ("Salva os Values de Options em " .. fileName .. ".json."),
+        Description = cfg.SaveDescription or "Guarda as preferências atuais.",
         Callback = function()
           local ok = lib:SaveConfig(fileName)
           if type(cfg.OnSave) == "function" then pcall(cfg.OnSave, ok) end
@@ -65,38 +66,13 @@ function Pages.attach(ctx)
       })
     end
     if cfg.LoadButton ~= false then
-      section:AddButton({
+      (actions and actions.Right or section):AddButton({
         Title = cfg.LoadTitle or "Carregar config",
-        Description = cfg.LoadDescription or ("Carrega " .. fileName .. ".json e aplica nos componentes."),
+        Description = cfg.LoadDescription or "Aplica as preferências salvas.",
         Callback = function()
           local count = lib:LoadConfig(fileName)
           if type(cfg.OnLoad) == "function" then pcall(cfg.OnLoad, count) end
           lib:Notify({ Title = "Config", Content = "Opções carregadas: " .. tostring(count), Channel = "toast" })
-        end,
-      })
-    end
-    if cfg.Profiles ~= false then
-      local profiles = tab:AddGroup({ Title = "Perfis", Collapsible = true, Collapsed = true })
-      Profiles.build(lib, profiles, prefix)
-      profiles:AddButton({
-        Title = "Excluir perfil",
-        Callback = function()
-          local selected = lib:GetOption(prefix .. ".Profiles")
-          if not selected or not selected.Value then return end
-          local name = selected.Value
-          window:Dialog({
-            Title = "Excluir " .. name .. "?",
-            Buttons = {
-              { Title = "Cancelar" },
-              {
-                Title = "Excluir",
-                Style = "danger",
-                Callback = function()
-                  if lib:DeleteConfig(name) then selected:SetValues(lib:ListConfigs()) end
-                end,
-              },
-            },
-          })
         end,
       })
     end
@@ -132,16 +108,18 @@ function Pages.attach(ctx)
     end
     if cfg.Appearance ~= false then
       local appearance = tab:AddSection(cfg.AppearanceTitle or "Aparência")
-      appearance:AddToggle(prefix .. ".KeepOnScreen", {
+      local interface = tab:AddGroup({ Title = "Interface", Collapsible = true, Collapsed = true })
+      interface:AddToggle(prefix .. ".KeepOnScreen", {
         Title = "Manter interfaces na tela",
         Default = window:GetAllowOffscreen() == false,
         Callback = function(value) window:SetAllowOffscreen(not value) end,
       })
-      appearance:AddDropdown(
+      local themePicker = appearance:AddDropdown(
         prefix .. ".Theme",
         { Title = "Tema", Values = lib:GetThemes(), Normalize = Theme.canonical, Default = theme.Palette, Callback = function(name) lib:SetTheme(name) end }
       )
-      local accentPicker = appearance:AddColorpicker(prefix .. ".Accent", {
+      local colors = themePicker and themePicker:AddChildren() or appearance
+      local accentPicker = colors:AddColorpicker(prefix .. ".Accent", {
         Title = "Cor principal",
         IgnoreConfig = true,
         Default = theme.Accent,
@@ -157,14 +135,18 @@ function Pages.attach(ctx)
           accentPicker.Value = theme.Accent
           accentPicker._apply(theme.Accent)
         end
-        appearance:AddButton({ Title = "Restaurar cor principal", Callback = function() lib:SetAccent(nil) end })
+        colors:AddButton({ Title = "Restaurar cor principal", Callback = function() lib:SetAccent(nil) end })
       end
-      appearance:AddColorpicker(prefix .. ".TextColor", {
+      colors:AddColorpicker(prefix .. ".TextColor", {
         Title = "Cor dos textos",
         IgnoreConfig = true,
         Default = theme.Text,
         Callback = function(color) window:SetTextColor(color) end,
       })
+    end
+    if cfg.Profiles ~= false then
+      local profiles = tab:AddGroup({ Title = "Perfis", Collapsible = true, Collapsed = true })
+      Profiles.build(lib, profiles, prefix, window)
     end
     if type(cfg.Extra) == "function" then pcall(cfg.Extra, tab) end
     return tab

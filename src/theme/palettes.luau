@@ -65,10 +65,10 @@ local function neutral(tokens, selected, danger)
   tokens.DropdownSelected = selected
   tokens.SelectorColors = { CPS = selected, CPF = selected, MS = selected, Auto = selected, Toggle = selected, Hold = selected }
   local opacity = tokens.TransparencyTable
-  opacity.Panel = 0.035
-  opacity.Element = 0.12
-  opacity.TitleBar = 0.08
-  opacity.Navigation = 0.14
+  opacity.Panel = 0.02
+  opacity.Element = 0.08
+  opacity.TitleBar = 0.05
+  opacity.Navigation = 0.10
   opacity.SecondaryText = 0.04
   opacity.PageDescription = 0.06
   return tokens

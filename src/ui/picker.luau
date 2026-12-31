@@ -43,7 +43,7 @@ function Picker.open(ctx, handle, title)
       Spec.PICKER_SIDE_W,
       Spec.PICKER_HEX_H
     )
-    Controls.field(hex)
+    Controls.field(hex, ctx)
     local function caption(name, x, y, width)
       local label = field("TextLabel", name, x, y, width, Spec.PICKER_CAPTION_H)
       label.BackgroundTransparency = 1
