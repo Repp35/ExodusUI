@@ -4,8 +4,7 @@
 
 local Env = require(script.Parent.Parent.core.env)
 local Icons = {}
-local BASE = "https://raw.githubusercontent.com/Repp35/ExodusUi/main/assets/"
-local MIRROR = "https://cdn.jsdelivr.net/gh/Repp35/ExodusUI@main/assets/"
+local BASE, MIRROR = "https://raw.githubusercontent.com/Repp35/ExodusUi/main/assets/", "https://cdn.jsdelivr.net/gh/Repp35/ExodusUI@main/assets/"
 local cache, retries = {}, {}
 local SIGNATURE = "\137PNG\r\n\26\n"
 

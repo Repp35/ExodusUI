@@ -1152,7 +1152,15 @@ do
   end
   local lib = loadLibrary()
   local win = lib:CreateWindow({ Title = "Network", Logo = true, Animations = true })
-  for _, pair in ipairs({{"Claro","light-torii","ghost-neutral"},{"Escuro","dark-portrait","ghost-neutral"},{"Kawaii","natsuki-kawaii","ghost-kawaii"}}) do
+  for _, pair in ipairs({
+    { "Claro", "light-torii", "ghost-neutral" },
+    { "Escuro", "dark-portrait", "ghost-neutral" },
+    {
+      "Kawaii",
+      "natsuki-kawaii",
+      "ghost-kawaii",
+    },
+  }) do
     lib:SetTheme(pair[1])
     local art = find(win.Instance, "ThemeArtwork")
     local logo = find(win.Instance, "LogoHolder"):FindFirstChild("Icon")
