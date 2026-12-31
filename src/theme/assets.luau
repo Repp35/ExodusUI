@@ -382,13 +382,7 @@ function Assets.artwork(panel, motion)
       art.Visible = true
       surface.Visible = style.Wallpaper == true
       art.ImageTransparency = 0.22
-      verifyImage(
-        art,
-        image,
-        artwork,
-        function() return ticket == revision and art.Parent ~= nil end,
-        function(fallback) art.Image = fallback end
-      )
+      verifyImage(art, image, artwork, function() return ticket == revision and art.Parent ~= nil end, function(fallback) art.Image = fallback end)
     end
     task.delay(0, function() loadArtwork(0) end)
   end
