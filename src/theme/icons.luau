@@ -5,6 +5,7 @@
 local Env = require(script.Parent.Parent.core.env)
 local Icons = {}
 local BASE = "https://raw.githubusercontent.com/Repp35/ExodusUi/main/assets/"
+local MIRROR = "https://cdn.jsdelivr.net/gh/Repp35/ExodusUI@main/assets/"
 local cache, retries = {}, {}
 local SIGNATURE = "\137PNG\r\n\26\n"
 
@@ -36,7 +37,7 @@ local function loadPng(source, file, refresh)
       local url = BASE .. source
       local fetched, png = pcall(function() return game:HttpGet(url) end)
       if not fetched or not complete(png) then
-        png = game:HttpGet(url, true)
+        png = game:HttpGet(MIRROR .. source, true)
         if not complete(png) then return nil end
       end
       local isfolder = Env.get("isfolder")
@@ -55,10 +56,17 @@ local function loadPng(source, file, refresh)
 end
 
 -- asset resolvers
+local themeKeys = {}
 function Icons.themeImage(file, refresh)
-  local key = "ui_theme_2_" .. file .. ".png"
-  if refresh then cache[key] = nil end
-  return loadPng("themes/" .. file .. ".png", key, refresh)
+  local key = themeKeys[file] or "ui_theme_2_" .. file .. ".png"
+  if refresh then
+    local nextKey = (key:find("ui_theme_2_", 1, true) and "ui_theme_3_" or "ui_theme_2_") .. file .. ".png"
+    cache[nextKey] = nil
+    local image = loadPng("themes/" .. file .. ".png", nextKey, true)
+    if image then themeKeys[file] = nextKey end
+    return image
+  end
+  return loadPng("themes/" .. file .. ".png", key)
 end
 function Icons.resolveLogo() return loadPng("ghost-logo.png", "ui_logo_ghost_2.png") end
 function Icons.resolveBuiltin(file) return loadPng(file, "ui_builtin_1_" .. file) end

@@ -1124,12 +1124,42 @@ do
   local art = find(win.Instance, "ThemeArtwork")
   local logo = find(win.Instance, "LogoHolder"):FindFirstChild("Icon")
   assert(art.Image:find("natsuki%-kawaii%.png") and logo.Image:find("ghost%-kawaii%.png"))
+  local originalArt, originalLogo = art.Image, logo.Image
   art.IsLoaded, logo.IsLoaded = false, false
   for i = first, #delayedQueue do
     local t = delayedQueue[i]
     if coroutine.status(t) ~= "dead" then assert(coroutine.resume(t)) end
   end
   assert(art.Image:find("natsuki%-kawaii%.png") and logo.Image:find("ghost%-kawaii%.png"))
+  assert(art.Image ~= originalArt and logo.Image ~= originalLogo, "failed image addresses must be replaced")
   lib:Destroy(true)
 end
 print("Theme artwork and logo retry passed")
+do
+  local http, service = game.HttpGet, game.GetService
+  local mirrors = {}
+  game.HttpGet = function(self, url)
+    if url:find("/assets/themes/", 1, true) then
+      if url:find("raw.githubusercontent.com", 1, true) then error("DNS resolve") end
+      assert(url:find("cdn.jsdelivr.net", 1, true))
+      mirrors[url:match("/([^/]+)%.png$")] = true
+    end
+    return http(self, url)
+  end
+  game.GetService = function(self, name)
+    if name == "ContentProvider" then return { PreloadAsync = function() coroutine.yield() end } end
+    return service(self, name)
+  end
+  local lib = loadLibrary()
+  local win = lib:CreateWindow({ Title = "Network", Logo = true, Animations = true })
+  for _, pair in ipairs({{"Claro","light-torii","ghost-neutral"},{"Escuro","dark-portrait","ghost-neutral"},{"Kawaii","natsuki-kawaii","ghost-kawaii"}}) do
+    lib:SetTheme(pair[1])
+    local art = find(win.Instance, "ThemeArtwork")
+    local logo = find(win.Instance, "LogoHolder"):FindFirstChild("Icon")
+    assert(art.Visible and art.Image:find(pair[2], 1, true) and mirrors[pair[2]], pair[1])
+    assert(logo.Image:find(pair[3], 1, true) and mirrors[pair[3]], pair[3])
+  end
+  lib:Destroy(true)
+  game.HttpGet, game.GetService = http, service
+end
+print("Theme switches with raw host offline and stalled preload passed")

@@ -311,19 +311,12 @@ function Assets.resolveImage(icon)
   if item then return Icons.resolveCatalog(item.File) end
   return nil
 end
-local function preload(source)
-  if source then pcall(function() game:GetService("ContentProvider"):PreloadAsync({ source }) end) end
-end
 local function verifyImage(label, source, file, current, apply)
   if not file then return end
-  task.delay(2, function()
+  task.delay(3, function()
     if not current() or label.Image ~= source or label.IsLoaded ~= false then return end
     local retry = Icons.themeImage(file, true)
-    if not retry then return end
-    preload(retry)
-    if not current() or label.Image ~= source or label.IsLoaded then return end
-    label.Image = ""
-    apply(retry)
+    if retry and current() and label.Image == source and not label.IsLoaded then apply(retry) end
   end)
 end
 function Assets.artwork(panel, motion)
@@ -366,7 +359,6 @@ function Assets.artwork(panel, motion)
       if ticket ~= revision or not art.Parent then return end
       local image = Icons.themeImage(artwork)
       if not image and attempt < 2 then task.delay(5.1, function() loadArtwork(attempt + 1) end) end
-      if image and image ~= art.Image then preload(image) end
       if ticket ~= revision or not art.Parent or not image then return end
       if not style.ArtworkRatio then
         if aspect then
@@ -449,7 +441,6 @@ function Assets.applyRecolor(imageLabel, icon, motion)
         return
       end
       local source = themed or (not file and Icons.resolveLogo())
-      if motion and source ~= imageLabel.Image then preload(source) end
       if source and requests[imageLabel] == ticket and Theme.current.Palette == name and imageLabel.Parent and registry[icon] and registry[icon].Builtin then
         swapLogo(imageLabel, source, motion)
         verifyImage(
