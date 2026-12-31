@@ -299,7 +299,10 @@ function Assets.resolveImage(icon)
   local entry = registry[icon]
   if entry then
     if not entry.Builtin then return entry.Image end
-    if icon == "exodus.logo" then return Icons.resolveLogo() end
+    if icon == "exodus.logo" then
+      local file = Theme.current.Style.Logo
+      return (file and Icons.themeImage(file)) or Icons.resolveLogo()
+    end
     if entry.Local then return Icons.resolveBuiltin(entry.Image) end
     return Icons.resolveCatalog(entry.Image)
   end
@@ -322,9 +325,7 @@ function Assets.artwork(panel, motion)
   art.ZIndex = 0
   art.Visible = false
   art.Parent = panel
-  local aspect = Instance.new("UIAspectRatioConstraint")
-  aspect.AspectRatio = 1000 / 829
-  aspect.Parent = art
+  local aspect = nil
   local surface = Instance.new("Frame")
   surface.Name = "ThemeSurface"
   surface.Size = UDim2.fromScale(1, 1)
@@ -340,12 +341,11 @@ function Assets.artwork(panel, motion)
     local ticket = revision
     local style = Theme.current.Style
     local artwork = style.Artwork
-    art.Visible = false
-    surface.Visible = false
     surface.BackgroundColor3 = Theme.current.Panel
     surface.BackgroundTransparency = math.max(0.35, Theme.current.TransparencyTable.Panel)
     surfaceCorner.CornerRadius = UDim.new(0, Theme.current.RadiusTable.Panel)
     if not artwork then
+      surface.Visible = false
       art.Visible = false
       return
     end
@@ -353,7 +353,7 @@ function Assets.artwork(panel, motion)
       if ticket ~= revision or not art.Parent then return end
       local image = Icons.themeImage(artwork)
       if not image and attempt < 2 then task.delay(5.1, function() loadArtwork(attempt + 1) end) end
-      if animate then preload(image) end
+      if image and image ~= art.Image then preload(image) end
       if ticket ~= revision or not art.Parent or not image then return end
       if style.Wallpaper then
         if aspect then
@@ -378,11 +378,10 @@ end
 -- assets / apply recolor
 local swaps = setmetatable({}, { __mode = "k" })
 local requests = setmetatable({}, { __mode = "k" })
-local function swapLogo(label, source, motion, file)
-  local cropped = file == "ghost-kawaii" or file == "ghost-kawaii-v2"
+local function swapLogo(label, source, motion)
   local function assign()
-    label.ImageRectOffset = cropped and Vector2.new(19, 0) or Vector2.new(0, 0)
-    label.ImageRectSize = cropped and Vector2.new(218, 199) or Vector2.new(0, 0)
+    label.ImageRectOffset = Vector2.new(0, 0)
+    label.ImageRectSize = Vector2.new(0, 0)
     label.Image = source
   end
   if label.Image == source then return end
@@ -432,11 +431,14 @@ function Assets.applyRecolor(imageLabel, icon, motion)
     local function loadLogo(attempt)
       if requests[imageLabel] ~= ticket or not imageLabel.Parent then return end
       local themed = file and Icons.themeImage(file)
-      if file and not themed and attempt < 2 then task.delay(5.1, function() loadLogo(attempt + 1) end) end
+      if file and not themed and attempt < 2 then
+        task.delay(5.1, function() loadLogo(attempt + 1) end)
+        return
+      end
       local source = themed or Icons.resolveLogo()
       if motion and source ~= imageLabel.Image then preload(source) end
       if source and requests[imageLabel] == ticket and Theme.current.Palette == name and imageLabel.Parent and registry[icon] and registry[icon].Builtin then
-        swapLogo(imageLabel, source, motion, themed and file)
+        swapLogo(imageLabel, source, motion)
       end
     end
     task.delay(0, function() loadLogo(0) end)

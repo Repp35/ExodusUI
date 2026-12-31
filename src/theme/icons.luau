@@ -9,6 +9,9 @@ local cache, retries = {}, {}
 local SIGNATURE = "\137PNG\r\n\26\n"
 
 -- load png
+local function complete(bytes)
+  return type(bytes) == "string" and bytes:sub(1, 8) == SIGNATURE and bytes:sub(-8, -5) == "IEND"
+end
 local function loadPng(source, file)
   if cache[file] then return cache[file] end
   if retries[file] and os.clock() < retries[file] then return nil end
@@ -17,11 +20,27 @@ local function loadPng(source, file)
     if not custom then return nil end
     local path = "ExodusUi/" .. file
     local exists = Env.get("isfile")
-    if not exists or not exists(path) then
+    if exists and exists(path) then
+      local read = Env.get("readfile")
+      local valid = true
+      if read then
+        local success, bytes = pcall(read, path)
+        valid = success and complete(bytes)
+      end
+      if valid then
+        local success, uri = pcall(custom, path)
+        if success and type(uri) == "string" and uri ~= "" then return uri end
+      end
+    end
+    do
       local write = Env.get("writefile")
       if not write then return nil end
-      local png = game:HttpGet(BASE .. source)
-      if type(png) ~= "string" or png:sub(1, 8) ~= SIGNATURE then return nil end
+      local url = BASE .. source
+      local fetched, png = pcall(function() return game:HttpGet(url) end)
+      if not fetched or not complete(png) then
+        png = game:HttpGet(url, true)
+        if not complete(png) then return nil end
+      end
       local isfolder = Env.get("isfolder")
       if isfolder and not isfolder("ExodusUi") then Env.get("makefolder")("ExodusUi") end
       write(path, png)

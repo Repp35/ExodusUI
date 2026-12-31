@@ -887,7 +887,7 @@ local function desktopVisuals()
     assert(artwork.Visible, "each built-in theme loads its artwork")
     assert(artwork.ImageTransparency == 0.22, "all artwork keeps the same partial transparency")
     local surface = assert(artwork:FindFirstChild("ThemeSurface"))
-    assert(surface.Visible == (name ~= "Kawaii"), "wallpaper tint must not cover the Natsuki illustration")
+    assert(surface.Visible, "all built-in backgrounds use the same surface")
     assert(surface.BackgroundColor3 == lib:GetTheme().Panel)
     assert(surface.BackgroundTransparency == 0.35, "only the wallpaper tint gets enough transparency to reveal the image")
     assert(surface.ZIndex == artwork.ZIndex)
@@ -895,10 +895,10 @@ local function desktopVisuals()
     assert(surface:FindFirstChildOfClass("UICorner").CornerRadius.Offset == lib:GetTheme().RadiusTable.Panel)
     assert(panel.BackgroundTransparency <= 0.06, "window surface is less transparent")
     if name == "Kawaii" then
-      assert(logo.ImageRectSize.X == 218 and logo.ImageRectOffset.X == 19)
+      assert(logo.ImageRectSize.X == 0 and logo.ImageRectOffset.X == 0)
       assert(artwork.Image:find("natsuki%-kawaii%-v2") and logo.Image:find("ghost%-kawaii%-v2"))
-      assert(artwork.ScaleType == Enum.ScaleType.Fit)
-      assert(artwork:FindFirstChildOfClass("UIAspectRatioConstraint"))
+      assert(artwork.ScaleType == Enum.ScaleType.Crop)
+      assert(not artwork:FindFirstChildOfClass("UIAspectRatioConstraint"))
       assert(lib:GetTheme().TitleBar.R ~= lib:GetTheme().Element.R)
     elseif name == "Ghost Inc" then
       assert(artwork.Image:find("ghost%-twilight%-v2") and artwork.ScaleType == Enum.ScaleType.Crop)
@@ -1087,8 +1087,31 @@ do
   end
   assert(art.Visible and art.Image:find("natsuki%-kawaii%-v2"), "artwork recovers without another theme switch")
   assert(find(win.Instance, "LogoHolder"):FindFirstChild("Icon").Image:find("ghost%-kawaii%-v2"), "themed logo recovers after a temporary failure")
-  assert(not art:FindFirstChild("ThemeSurface").Visible, "Natsuki remains unobscured")
+  assert(art:FindFirstChild("ThemeSurface").Visible, "recovered wallpaper uses the shared surface")
   lib:Destroy(true)
   game.HttpGet, os = originalHttp, originalOs
 end
 print("Kawaii artwork and logo download recovery checks passed")
+do
+  local exists, read, write, http = shared.isfile, shared.readfile, shared.writefile, game.HttpGet
+  local attempts, repaired = 0, false
+  shared.isfile = function() return true end
+  shared.readfile = function() return "\137PNG\r\n\26\npartial" end
+  shared.writefile = function(path, data)
+    if path:find("natsuki-kawaii-v2", 1, true) then repaired = data:sub(-8, -5) == "IEND" end
+  end
+  game.HttpGet = function(self, url)
+    if url:find("natsuki-kawaii-v2", 1, true) then
+      attempts += 1
+      if attempts == 1 then return shared.readfile() end
+    end
+    return http(self, url)
+  end
+  local lib = loadLibrary()
+  lib:SetTheme("Kawaii")
+  local win = lib:CreateWindow({ Title = "Cache", Animations = false })
+  assert(repaired and attempts == 2 and find(win.Instance, "ThemeArtwork").Visible)
+  lib:Destroy(true)
+  shared.isfile, shared.readfile, shared.writefile, game.HttpGet = exists, read, write, http
+end
+print("Truncated image cache and download recovery passed")

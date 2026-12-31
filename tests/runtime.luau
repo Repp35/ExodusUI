@@ -598,7 +598,7 @@ assert(orphan._dead, "orphan cleanup")
 fresh:Destroy()
 game.HttpGet = function(_, url)
   assert(url:match("%.png$"))
-  return "\137PNG\r\n\26\nmock"
+  return "\137PNG\r\n\26\nmockIEND1234"
 end
 shared.getcustomasset = function(path) return "rbxasset://" .. path end
 local instances = {}
@@ -1700,7 +1700,7 @@ local function apiTests()
   local realHttpGet = game.HttpGet
   game.HttpGet = function(_, url)
     downloadedUrls[#downloadedUrls + 1] = url
-    return "\137PNG\r\n\26\nmock"
+    return "\137PNG\r\n\26\nmockIEND1234"
   end
   local dlWin = api:CreateWindow({ Logo = true, Title = "Download", Animations = false })
   local dlTab = dlWin:AddTab({ Title = "Main", Icon = "exodus.catalog.back" })
