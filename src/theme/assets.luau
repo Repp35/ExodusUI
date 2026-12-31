@@ -301,7 +301,8 @@ function Assets.resolveImage(icon)
     if not entry.Builtin then return entry.Image end
     if icon == "exodus.logo" then
       local file = Theme.current.Style.Logo
-      return (file and Icons.themeImage(file)) or Icons.resolveLogo()
+      if file then return Icons.themeImage(file) or "" end
+      return Icons.resolveLogo()
     end
     if entry.Local then return Icons.resolveBuiltin(entry.Image) end
     return Icons.resolveCatalog(entry.Image)
@@ -457,7 +458,7 @@ function Assets.applyRecolor(imageLabel, icon, motion)
         task.delay(5.1, function() loadLogo(attempt + 1) end)
         return
       end
-      local source = themed or Icons.resolveLogo()
+      local source = themed or (not file and Icons.resolveLogo())
       if motion and source ~= imageLabel.Image then preload(source) end
       if source and requests[imageLabel] == ticket and Theme.current.Palette == name and imageLabel.Parent and registry[icon] and registry[icon].Builtin then
         swapLogo(imageLabel, source, motion)

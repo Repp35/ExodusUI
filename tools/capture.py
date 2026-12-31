@@ -18,9 +18,12 @@ local _G = {
   getcustomasset = function(path)
     local file = path:match("ui_catalog_1_(.*)")
     if file then return "rbxasset://exodus/catalog/" .. file end
-    local theme = path:match("ui_theme_1_(.*)")
+    local theme = path:match("ui_theme_[0-9]+_(.*)")
     if theme then return "rbxasset://exodus/themes/" .. theme end
-    return "rbxasset://exodus/" .. (path:match("ui_builtin_1_(.*)") or "ghost-logo.png")
+    local builtin = path:match("ui_builtin_[0-9]+_(.*)")
+    if builtin then return "rbxasset://exodus/" .. builtin end
+    if path:match("ui_logo_ghost_[0-9]+.png$") then return "rbxasset://exodus/ghost-logo.png" end
+    error("Unknown image: " .. path)
   end,
 }
 local ExodusUi = (function()
