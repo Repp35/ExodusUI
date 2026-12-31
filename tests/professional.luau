@@ -900,7 +900,7 @@ local function desktopVisuals()
       assert(artwork:FindFirstChildOfClass("UIAspectRatioConstraint"))
       assert(lib:GetTheme().TitleBar.R ~= lib:GetTheme().Element.R)
     elseif name == "Ghost Inc" then
-      assert(artwork.Image:find("ghost%-twilight") and artwork.ScaleType == Enum.ScaleType.Crop)
+      assert(artwork.Image:find("ghost%-twilight%-v2") and artwork.ScaleType == Enum.ScaleType.Crop)
       assert(not artwork:FindFirstChildOfClass("UIAspectRatioConstraint"))
       assert(logo.Image == original and logo.ImageRectSize.X == 0)
     else
