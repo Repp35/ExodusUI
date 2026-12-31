@@ -384,9 +384,14 @@ function Assets.artwork(panel, motion)
       art.Visible = true
       surface.Visible = style.Wallpaper == true
       art.ImageTransparency = 0.22
-      verifyImage(art, image, artwork, style.ArtworkFallback, function()
-        return ticket == revision and art.Parent ~= nil
-      end, function(fallback) art.Image = fallback end)
+      verifyImage(
+        art,
+        image,
+        artwork,
+        style.ArtworkFallback,
+        function() return ticket == revision and art.Parent ~= nil end,
+        function(fallback) art.Image = fallback end
+      )
     end
     task.delay(0, function() loadArtwork(0) end)
   end
@@ -456,9 +461,16 @@ function Assets.applyRecolor(imageLabel, icon, motion)
       if motion and source ~= imageLabel.Image then preload(source) end
       if source and requests[imageLabel] == ticket and Theme.current.Palette == name and imageLabel.Parent and registry[icon] and registry[icon].Builtin then
         swapLogo(imageLabel, source, motion)
-        verifyImage(imageLabel, source, file, alternate, function()
-          return requests[imageLabel] == ticket and imageLabel.Parent ~= nil and Theme.current.Palette == name and registry[icon] and registry[icon].Builtin
-        end, function(fallback) swapLogo(imageLabel, fallback, nil) end)
+        verifyImage(
+          imageLabel,
+          source,
+          file,
+          alternate,
+          function()
+            return requests[imageLabel] == ticket and imageLabel.Parent ~= nil and Theme.current.Palette == name and registry[icon] and registry[icon].Builtin
+          end,
+          function(fallback) swapLogo(imageLabel, fallback, nil) end
+        )
       end
     end
     task.delay(0, function() loadLogo(0) end)

@@ -63,9 +63,7 @@ function Icons.themeImage(file, alternate)
   if not image and selected ~= file then return loadPng("themes/" .. file .. ".png", "ui_theme_2_" .. file .. ".png") end
   return image
 end
-function Icons.confirmThemeImage(file, alternate)
-  recovered[file] = alternate
-end
+function Icons.confirmThemeImage(file, alternate) recovered[file] = alternate end
 function Icons.resolveLogo() return loadPng("ghost-logo.png", "ui_logo_ghost_2.png") end
 function Icons.resolveBuiltin(file) return loadPng(file, "ui_builtin_1_" .. file) end
 function Icons.resolveCatalog(file) return loadPng("catalog/" .. file, "ui_catalog_1_" .. file) end
