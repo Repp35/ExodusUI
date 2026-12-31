@@ -331,7 +331,7 @@ function Assets.artwork(panel, motion)
   surface.BorderSizePixel = 0
   surface.ZIndex = art.ZIndex
   surface.Visible = false
-  surface.Parent = panel
+  surface.Parent = art
   local surfaceCorner = Instance.new("UICorner")
   surfaceCorner.Parent = surface
   local revision = 0
@@ -343,7 +343,7 @@ function Assets.artwork(panel, motion)
     art.Visible = false
     surface.Visible = false
     surface.BackgroundColor3 = Theme.current.Panel
-    surface.BackgroundTransparency = Theme.current.TransparencyTable.Panel
+    surface.BackgroundTransparency = math.max(0.35, Theme.current.TransparencyTable.Panel)
     surfaceCorner.CornerRadius = UDim.new(0, Theme.current.RadiusTable.Panel)
     if not artwork then
       art.Visible = false

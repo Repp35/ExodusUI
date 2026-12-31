@@ -322,7 +322,9 @@ proporção original. Todos usam `ImageTransparency = 0.22` (78% de opacidade),
 sem tornar a arte totalmente opaca ou invisível. A troca de tema invalida
 carregamentos anteriores antes de mostrar a nova imagem.
 
-A arte agora fica abaixo de `ThemeSurface`, que conserva a cor, a
-transparência e o arredondamento originais do painel. Os controles e os
+A arte fica abaixo de `ThemeSurface`, que conserva a cor e o arredondamento
+do tema. Essa camada cobre apenas os limites da arte e usa pelo menos 35%
+de transparência para revelar o wallpaper. A transparência dos controles
+e do restante do painel permanece independente. Os controles e os
 efeitos de superfície continuam acima dessas duas camadas. Sem imagem
 resolvida, essa camada adicional fica oculta e o fundo original permanece.
