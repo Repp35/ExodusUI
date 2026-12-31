@@ -896,7 +896,7 @@ local function desktopVisuals()
     assert(panel.BackgroundTransparency <= 0.06, "window surface is less transparent")
     if name == "Kawaii" then
       assert(logo.ImageRectSize.X == 218 and logo.ImageRectOffset.X == 19)
-      assert(artwork.Image:find("natsuki%-kawaii") and logo.Image:find("ghost%-kawaii"))
+      assert(artwork.Image:find("natsuki%-kawaii%-v2") and logo.Image:find("ghost%-kawaii%-v2"))
       assert(artwork.ScaleType == Enum.ScaleType.Fit)
       assert(artwork:FindFirstChildOfClass("UIAspectRatioConstraint"))
       assert(lib:GetTheme().TitleBar.R ~= lib:GetTheme().Element.R)
@@ -1063,3 +1063,32 @@ local function stagedBuild()
 end
 stagedBuild()
 print("Staged component construction checks passed")
+
+do
+  local originalHttp, originalOs = game.HttpGet, os
+  local failed, offset = true, 0
+  os = setmetatable({clock=function() return originalOs.clock()+offset end},{__index=originalOs})
+  game.HttpGet=function(self,url)
+    if failed and (url:find('natsuki-kawaii-v2',1,true) or url:find('ghost-kawaii-v2',1,true)) then error('temporary download failure') end
+    return originalHttp(self,url)
+  end
+  local lib=loadLibrary()
+  lib:SetTheme('Kawaii')
+  local first=#delayedQueue+1
+  local win=lib:CreateWindow({Title='Kawaii retry',Logo=true,Animations=false})
+  local art=win.Instance:FindFirstChild('ThemeArtwork')
+  assert(not art.Visible,'failed artwork download is pending')
+  failed,offset=false,6
+  local last=#delayedQueue
+  for i=first,last do
+    if coroutine.status(delayedQueue[i])~='dead' then
+      local ok,err=coroutine.resume(delayedQueue[i]);assert(ok,err)
+    end
+  end
+  assert(art.Visible and art.Image:find('natsuki%-kawaii%-v2'),'artwork recovers without another theme switch')
+  assert(find(win.Instance,'LogoHolder'):FindFirstChild('Icon').Image:find('ghost%-kawaii%-v2'),'themed logo recovers after a temporary failure')
+  assert(not art:FindFirstChild('ThemeSurface').Visible,'Natsuki remains unobscured')
+  lib:Destroy(true)
+  game.HttpGet,os=originalHttp,originalOs
+end
+print('Kawaii artwork and logo download recovery checks passed')

@@ -349,8 +349,12 @@ function Assets.artwork(panel, motion)
       art.Visible = false
       return
     end
-    task.delay(0, function()
+    local function loadArtwork(attempt)
+      if ticket ~= revision or not art.Parent then return end
       local image = Icons.themeImage(artwork)
+      if not image and attempt < 2 then
+        task.delay(5.1, function() loadArtwork(attempt + 1) end)
+      end
       if animate then preload(image) end
       if ticket ~= revision or not art.Parent or not image then return end
       if style.Wallpaper then
@@ -368,7 +372,8 @@ function Assets.artwork(panel, motion)
       art.Visible = true
       surface.Visible = style.Wallpaper == true
       art.ImageTransparency = 0.22
-    end)
+    end
+    task.delay(0, function() loadArtwork(0) end)
   end
 end
 
@@ -376,7 +381,7 @@ end
 local swaps = setmetatable({}, { __mode = "k" })
 local requests = setmetatable({}, { __mode = "k" })
 local function swapLogo(label, source, motion, file)
-  local cropped = file == "ghost-kawaii"
+  local cropped = file == "ghost-kawaii" or file == "ghost-kawaii-v2"
   local function assign()
     label.ImageRectOffset = cropped and Vector2.new(19, 0) or Vector2.new(0, 0)
     label.ImageRectSize = cropped and Vector2.new(218, 199) or Vector2.new(0, 0)
@@ -426,14 +431,19 @@ function Assets.applyRecolor(imageLabel, icon, motion)
     requests[imageLabel] = ticket
     local name = Theme.current.Palette
     local file = Theme.current.Style.Logo
-    task.delay(0, function()
+    local function loadLogo(attempt)
+      if requests[imageLabel] ~= ticket or not imageLabel.Parent then return end
       local themed = file and Icons.themeImage(file)
+      if file and not themed and attempt < 2 then
+        task.delay(5.1, function() loadLogo(attempt + 1) end)
+      end
       local source = themed or Icons.resolveLogo()
       if motion and source ~= imageLabel.Image then preload(source) end
       if source and requests[imageLabel] == ticket and Theme.current.Palette == name and imageLabel.Parent and registry[icon] and registry[icon].Builtin then
         swapLogo(imageLabel, source, motion, themed and file)
       end
-    end)
+    end
+    task.delay(0, function() loadLogo(0) end)
   end
   imageLabel.ImageColor3 = tint(imageLabel, icon)
 end
