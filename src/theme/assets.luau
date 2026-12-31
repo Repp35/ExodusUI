@@ -366,7 +366,7 @@ function Assets.artwork(panel, motion)
       art.ScaleType = style.Wallpaper and Enum.ScaleType.Crop or Enum.ScaleType.Fit
       art.Image = image
       art.Visible = true
-      surface.Visible = true
+      surface.Visible = style.Wallpaper == true
       art.ImageTransparency = 0.22
     end)
   end

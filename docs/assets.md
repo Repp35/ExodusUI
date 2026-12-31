@@ -328,3 +328,7 @@ de transparência para revelar o wallpaper. A transparência dos controles
 e do restante do painel permanece independente. Os controles e os
 efeitos de superfície continuam acima dessas duas camadas. Sem imagem
 resolvida, essa camada adicional fica oculta e o fundo original permanece.
+
+A camada `ThemeSurface` é aplicada somente aos wallpapers. A ilustração
+Natsuki do Kawaii permanece acima do fundo, com 78% de opacidade e sem
+a camada adicional de cor por cima.
