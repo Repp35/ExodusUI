@@ -326,7 +326,7 @@ function Assets.artwork(panel, motion)
   art.Position = UDim2.fromScale(1, 1)
   art.Size = UDim2.fromScale(1, 1)
   art.BackgroundTransparency = 1
-  art.ImageTransparency = 0.65
+  art.ImageTransparency = 0.8
   art.ScaleType = Enum.ScaleType.Fit
   art.ZIndex = 0
   art.Visible = false
@@ -336,9 +336,9 @@ function Assets.artwork(panel, motion)
   surface.Name = "ThemeSurface"
   surface.Size = UDim2.fromScale(1, 1)
   surface.BorderSizePixel = 0
-  surface.ZIndex = art.ZIndex
+  surface.ZIndex = art.ZIndex - 1
   surface.Visible = false
-  surface.Parent = art
+  surface.Parent = panel
   local surfaceCorner = Instance.new("UICorner")
   surfaceCorner.Parent = surface
   local revision = 0
@@ -373,7 +373,7 @@ function Assets.artwork(panel, motion)
       art.Image = image
       art.Visible = true
       surface.Visible = style.Wallpaper == true
-      art.ImageTransparency = 0.65
+      art.ImageTransparency = style.Wallpaper and 0.8 or 0.65
       verifyImage(art, image, artwork, function() return ticket == revision and art.Parent ~= nil end, function(fallback) art.Image = fallback end)
     end
     task.delay(0, function() loadArtwork(0) end)

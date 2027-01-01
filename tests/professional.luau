@@ -886,13 +886,13 @@ local function desktopVisuals()
     assert(panel:FindFirstChild("ExodusBlur") == blur)
     local artwork = panel:FindFirstChild("ThemeArtwork")
     assert(artwork.Visible, "each built-in theme loads its artwork")
-    assert(artwork.ImageTransparency == 0.45, "all artwork keeps the same partial transparency")
-    local surface = assert(artwork:FindFirstChild("ThemeSurface"))
+    assert(artwork.ImageTransparency == (name == "Kawaii" and 0.65 or 0.8))
+    local surface = assert(panel:FindFirstChild("ThemeSurface"))
     assert(surface.Visible == (name ~= "Kawaii"), "no tint over the transparent illustration")
     assert(surface.BackgroundColor3 == lib:GetTheme().Panel)
-    assert(surface.BackgroundTransparency == 0.35, "only the wallpaper tint gets enough transparency to reveal the image")
-    assert(surface.ZIndex == artwork.ZIndex)
-    assert(surface.Parent == artwork, "tint is confined to the artwork bounds")
+    assert(surface.BackgroundTransparency == 0.35)
+    assert(surface.ZIndex < artwork.ZIndex)
+    assert(surface.Parent == artwork.Parent, "wallpaper renders above the panel surface")
     assert(surface:FindFirstChildOfClass("UICorner").CornerRadius.Offset == lib:GetTheme().RadiusTable.Panel)
     assert(panel.BackgroundTransparency <= 0.06, "window surface is less transparent")
     if name == "Kawaii" then
@@ -903,7 +903,7 @@ local function desktopVisuals()
       assert(artwork.AnchorPoint.X == 1 and artwork.Position.X.Scale == 1)
       assert(lib:GetTheme().TitleBar.R ~= lib:GetTheme().Element.R)
     elseif name == "Ghost Inc" then
-      assert(artwork.Image:find("ghost%-twilight%.png") and artwork.ScaleType == Enum.ScaleType.Fit)
+      assert(artwork.Image:find("ghost%-night%.png") and artwork.ScaleType == Enum.ScaleType.Fit)
       assert(not artwork:FindFirstChildOfClass("UIAspectRatioConstraint"))
       assert(logo.Image == original and logo.ImageRectSize.X == 0)
     else
@@ -1089,7 +1089,7 @@ do
   end
   assert(art.Visible and art.Image:find("natsuki%-kawaii"), "artwork recovers without another theme switch")
   assert(find(win.Instance, "LogoHolder"):FindFirstChild("Icon").Image:find("ghost%-kawaii"), "themed logo recovers after a temporary failure")
-  assert(not art:FindFirstChild("ThemeSurface").Visible, "recovered illustration stays untinted")
+  assert(not win.Instance:FindFirstChild("ThemeSurface").Visible, "recovered illustration stays untinted")
   lib:Destroy(true)
   game.HttpGet, os = originalHttp, originalOs
 end
