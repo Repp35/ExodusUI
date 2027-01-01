@@ -282,48 +282,32 @@ local function fontFaceFamily(family)
   if ok and faces then return faces end
   return nil
 end
-local FontFamilies
 local okLabel, semibold = pcall(function() return Font.new(Font.fromEnum(Enum.Font.Gotham).Family, Enum.FontWeight.SemiBold) end)
-FontFamilies = {
-  Gotham = function()
-    return {
-      body = Enum.Font.Gotham,
-      medium = Enum.Font.GothamMedium,
-      label = okLabel and semibold or Enum.Font.GothamMedium,
-      strong = Enum.Font.GothamBold,
-      black = Enum.Font.GothamBlack,
-    }
-  end,
-  Montserrat = function() return fontFaceFamily("rbxasset://fonts/families/Montserrat.json") or FontFamilies.Gotham() end,
-  SourceSans = function() return fontFaceFamily("rbxasset://fonts/families/SourceSansPro.json") or FontFamilies.Gotham() end,
-  BuilderSans = function() return fontFaceFamily("rbxasset://fonts/families/BuilderSans.json") or FontFamilies.Gotham() end,
+local gotham = {
+  body = Enum.Font.Gotham,
+  medium = Enum.Font.GothamMedium,
+  label = okLabel and semibold or Enum.Font.GothamMedium,
+  strong = Enum.Font.GothamBold,
+  black = Enum.Font.GothamBlack,
 }
-Spec.fontFaceFamily = function(family) return fontFaceFamily(family) or FontFamilies.Gotham() end
-local resolvedFamilies = {}
+local families = { Montserrat = "Montserrat", SourceSans = "SourceSansPro", BuilderSans = "BuilderSans" }
+local resolvedFamilies = { Gotham = gotham }
+function Spec.fontFaceFamily(family) return fontFaceFamily(family) or gotham end
 
--- spec / resolve font
 function Spec.resolveFont(font)
   if type(font) == "table" and font.body and font.label then return font end
-  if font == nil or font == Enum.Font.Gotham then return FontFamilies.Gotham() end
+  if font == nil or font == Enum.Font.Gotham then return gotham end
   if type(font) == "string" then
-    if resolvedFamilies[font] then return resolvedFamilies[font] end
-    local builder = FontFamilies[font]
-    if builder then
-      local ok, faces = pcall(builder)
-      if ok and faces then
-        resolvedFamilies[font] = faces
-        return faces
-      end
+    if not resolvedFamilies[font] and families[font] then
+      resolvedFamilies[font] = Spec.fontFaceFamily("rbxasset://fonts/families/" .. families[font] .. ".json")
     end
-    return FontFamilies.Gotham()
+    return resolvedFamilies[font] or gotham
   end
-  local fontType = nil
-  pcall(function() fontType = typeof(font) end)
-  if fontType == "EnumItem" or (type(font) == "table" and font.Name ~= nil and font.EnumType ~= nil) then
+  local kind = typeof(font)
+  if kind == "EnumItem" or kind == "Font" or kind == "FontFace" or (type(font) == "table" and font.Name and font.EnumType) then
     return { body = font, medium = font, label = font, strong = font, black = font }
   end
-  if fontType == "Font" or fontType == "FontFace" then return { body = font, medium = font, label = font, strong = font, black = font } end
-  return FontFamilies.Gotham()
+  return gotham
 end
 
 -- spec / apply font

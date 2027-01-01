@@ -50,18 +50,14 @@ end
 function Motion.new(lifetime, enabled)
   local active, byObject = {}, {}
   local motion = { Enabled = enabled ~= false }
-  local function remove(record)
+  local function remove(record, cancelled)
     active[record] = nil
     local group = byObject[record.object]
     group[record] = nil
     if not next(group) then byObject[record.object] = nil end
     record.connection:Disconnect()
+    if cancelled then record.tween:Cancel() end
     record.tween:Destroy()
-  end
-  local function cancel(record)
-    record.connection:Disconnect()
-    record.tween:Cancel()
-    remove(record)
   end
 
   -- property tweens
@@ -69,7 +65,7 @@ function Motion.new(lifetime, enabled)
     if lifetime._destroyed then return end
     local group = byObject[object]
     if group then
-      if motion.Enabled and duration ~= 0 and not done then
+      if motion.Enabled and duration ~= 0 and not done and not delay then
         for record in pairs(group) do
           local same = true
           for key, value in pairs(properties) do
@@ -92,13 +88,13 @@ function Motion.new(lifetime, enabled)
       for record in pairs(group) do
         for key in pairs(properties) do
           if record.properties[key] ~= nil then
-            cancel(record)
+            remove(record, true)
             break
           end
         end
       end
     end
-    if not group and not done and not delay and motion.Enabled and duration ~= 0 then
+    if not done and not delay and motion.Enabled and duration ~= 0 then
       local changed = false
       for key, value in pairs(properties) do
         if object[key] ~= value then
@@ -222,7 +218,7 @@ function Motion.new(lifetime, enabled)
   end
   lifetime:onDestroy(function()
     for object in pairs(active) do
-      cancel(object)
+      remove(object, true)
     end
     for _, layer in pairs(opacityLayers) do
       layer:release()

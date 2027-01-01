@@ -59,7 +59,6 @@ function Elements.addColorpicker(ctx, parent, id, config)
     end
   end
   function handle:GetTransparency() return transparency end
-  apply(handle.Value)
   if type(config.Callback) == "function" then handle:OnChanged(config.Callback) end
   handle:SetTransparency(transparency)
   local trigger = Instance.new("TextButton")
@@ -119,7 +118,6 @@ function Elements.addKeybind(ctx, parent, id, config)
     button.TextColor3 = Spec.textColor(button, held and Theme.foreground(handle._accent or theme.ToggleToggled) or theme.Text)
   end
   bindAccent(handle, paintHeld)
-  apply(handle.Value)
   local function change(active)
     held = active
     if not ctx.lifetime._destroyed then paintHeld() end

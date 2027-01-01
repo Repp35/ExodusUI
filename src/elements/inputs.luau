@@ -73,7 +73,6 @@ function Elements.addToggle(ctx, parent, id, config)
   end
   handle = newHandle(ctx, id, "Toggle", config.Default == true, apply, card, title)
   if not registerOrWarn(ctx, id, handle, card) then return nil end
-  apply(handle.Value)
   if type(config.Callback) == "function" then handle:OnChanged(config.Callback) end
   connectClick(ctx, clickArea, function()
     if handle._enabled then handle:SetValue(not handle.Value) end
@@ -130,7 +129,6 @@ function Elements.addSlider(ctx, parent, id, config)
     rangeMax = math.max(rangeMin, State.clampNumber(newMax, nil, nil, rangeMax))
     handle:SetValue(handle.Value)
   end
-  apply(handle.Value)
   if type(config.Callback) == "function" then handle:OnChanged(config.Callback) end
   slider:OnChanged(function(fraction) handle:SetValue(rangeMin + fraction * (rangeMax - rangeMin)) end)
   ctx.paints[1] = function()
@@ -148,16 +146,8 @@ function Elements.addInput(ctx, parent, id, config)
   local card, title, description, ctx = makeCard(ctx, parent, config)
   local box = Instance.new("TextBox")
   box.Name = "Input"
-  box.BackgroundColor3 = theme.Input
-  box.BorderSizePixel = 0
   box.Text = config.Default or ""
   box.PlaceholderText = config.Placeholder or "Digite aqui"
-  box.TextColor3 = Spec.textColor(box, theme.InputText)
-  box.PlaceholderColor3 = theme.InputPlaceholder
-  box.Font = Enum.Font.Gotham
-  box.TextSize = Spec.TEXT.body
-  box.TextXAlignment = Enum.TextXAlignment.Left
-  box.ClearTextOnFocus = false
   box.Parent = card
   Controls.field(box, ctx)
   local handle
@@ -184,11 +174,6 @@ function Elements.addInput(ctx, parent, id, config)
       box.Text = tostring(handle.Value)
     end
   end)
-  ctx.paints[#ctx.paints + 1] = function()
-    box.BackgroundColor3 = Theme.current.Input
-    box.TextColor3 = Spec.textColor(box, Theme.current.InputText)
-    box.PlaceholderColor3 = Theme.current.TextMuted
-  end
   return handle
 end
 
@@ -202,14 +187,7 @@ function Elements.addNumber(ctx, parent, id, config)
   local card, title, description, ctx = makeCard(ctx, parent, config)
   local box = Instance.new("TextBox")
   box.Name = "Number"
-  box.BackgroundColor3 = theme.Input
-  box.BorderSizePixel = 0
   box.Text = tostring(config.Default or 0)
-  box.TextColor3 = Spec.textColor(box, theme.InputText)
-  box.Font = Enum.Font.Gotham
-  box.TextSize = Spec.TEXT.body
-  box.TextXAlignment = Enum.TextXAlignment.Right
-  box.ClearTextOnFocus = false
   box.Parent = card
   Controls.field(box, ctx)
   local handle
@@ -234,10 +212,6 @@ function Elements.addNumber(ctx, parent, id, config)
       end
     end
   end)
-  ctx.paints[#ctx.paints + 1] = function()
-    box.BackgroundColor3 = Theme.current.Input
-    box.TextColor3 = Spec.textColor(box, Theme.current.InputText)
-  end
   return handle
 end
 

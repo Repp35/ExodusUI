@@ -432,7 +432,13 @@ for _, kind in ipairs(keys) do
   assert(handle and ui.Options[kind] == handle, kind)
 end
 for _, kind in ipairs({ "Label", "Paragraph", "Display", "Alert", "Divider" }) do
-  assert(section["Add" .. kind](section, { Title = kind }), kind)
+  local handle = assert(section["Add" .. kind](section, { Title = kind }), kind)
+  handle:SetValue("Updated")
+  if kind ~= "Divider" then assert(handle:GetValue() == "Updated") end
+  handle:SetVisible(false)
+  assert(not handle.Instance.Visible)
+  handle:SetVisible(true)
+  assert(handle.Instance.Visible)
 end
 local clicks = 0
 local button = section:AddButton({

@@ -84,10 +84,7 @@ local function addSegments(ctx, parent, id, config, withNumber)
       if handle._enabled then handle:SetValue(option) end
     end)
   end
-  ctx.paints[1] = function()
-    row.BackgroundColor3 = theme.SelectionTrack
-    apply(handle.Value)
-  end
+  ctx.paints[1] = function() row.BackgroundColor3 = theme.SelectionTrack end
   apply(handle.Value)
   if type(config.Callback) == "function" then handle:OnChanged(config.Callback) end
   return handle, ctx
@@ -206,7 +203,6 @@ function Elements.addRate(ctx, parent, id, config)
       if handle._enabled then handle:SetValue(index) end
     end)
   end
-  ctx.paints[1] = function() apply(handle.Value) end
   apply(handle.Value)
   if type(config.Callback) == "function" then handle:OnChanged(config.Callback) end
   return handle

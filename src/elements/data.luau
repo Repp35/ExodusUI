@@ -93,7 +93,6 @@ function Elements.addProgressBar(ctx, parent, id, config)
   end
   handle = newHandle(ctx, id, "ProgressBar", State.clampNumber(config.Default, min, max, min), apply, card, title)
   if not registerOrWarn(ctx, id, handle, card) then return nil end
-  apply(handle.Value)
   ctx.paints[#ctx.paints + 1] = function()
     bar.BackgroundColor3 = Theme.current.SliderRail
     fill.BackgroundColor3 = handle._accent or Theme.current.ProgressFill

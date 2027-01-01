@@ -20,6 +20,7 @@ end
 -- controls / field
 function Controls.field(box, ctx)
   local theme = Theme.current
+  box.BorderSizePixel = 0
   box.BackgroundColor3 = theme.Input
   box.BackgroundTransparency = theme.TransparencyTable.Input or 0.26
   if game:GetService("UserInputService").TouchEnabled then

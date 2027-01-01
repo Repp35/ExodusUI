@@ -8,28 +8,17 @@ local Spec = require(script.Parent.Parent.foundation.spec)
 local Layout = require(script.Parent.Parent.foundation.layout)
 local Navigation = {}
 
--- search normalization
-local function normalize(text)
-  local value = string.lower(tostring(text or ""))
-  return (
-    value:gsub("[\195][\128-\191]", function(letter)
-      for _, pair in ipairs({
-        { "áàãâäÁÀÃÂÄ", "a" },
-        { "éêèÉÊÈ", "e" },
-        { "íÍ", "i" },
-        { "óôõÓÔÕ", "o" },
-        { "úüÚÜ", "u" },
-        {
-          "çÇ",
-          "c",
-        },
-      }) do
-        if pair[1]:find(letter, 1, true) then return pair[2] end
-      end
-      return letter
-    end)
-  )
+-- Accent-insensitive search (including uppercase Portuguese labels).
+local accents = {}
+for replacement, letters in pairs({
+  a = "áàãâäÁÀÃÂÄ", e = "éêèëÉÊÈË", i = "íìîïÍÌÎÏ",
+  o = "óôõòöÓÔÕÒÖ", u = "úùûüÚÙÛÜ", c = "çÇ",
+}) do
+  for letter in letters:gmatch("[\195][\128-\191]") do
+    accents[letter] = replacement
+  end
 end
+local function normalize(text) return (string.lower(tostring(text or "")):gsub("[\195][\128-\191]", accents)) end
 
 -- dependency
 local function dependency(handle, rule, method)

@@ -123,9 +123,10 @@ function Layout.bind(card)
   card.AutomaticSize = Enum.AutomaticSize.None
   title.TextTruncate = Enum.TextTruncate.AtEnd
   local function arrange(force)
-    local width = math.round(Layout.width(card))
+    local scale = Layout.scale(card)
+    local width = math.round(card.AbsoluteSize.X / scale)
     if width <= 0 then width = Spec.MEASURE_FALLBACK_W end
-    local lines = parts.Content and math.round(parts.Content.AbsoluteSize.Y / Layout.scale(card)) or 0
+    local lines = parts.Content and math.round(parts.Content.AbsoluteSize.Y / scale) or 0
     if not force and lastWidth == width and lastBody == lines then return end
     lastWidth, lastBody = width, lines
     local room = math.max(1, width - 2 * inset)
