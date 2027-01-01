@@ -11,7 +11,7 @@ local Base = require(script.Parent.base)
 local Elements = {}
 local makeCard = Base.makeCard
 
--- Shared presentation handles have no persisted state or callbacks.
+-- passive
 local function passive(root, kind, value, apply)
   local handle = { Instance = root, Kind = kind, Value = value }
   function handle:GetValue() return self.Value end
@@ -25,10 +25,13 @@ local function passive(root, kind, value, apply)
   end
   function handle:SetVisible(visible) root.Visible = visible ~= false end
   function handle:SetEnabled(_) end
-  function handle:Destroy() pcall(function() root:Destroy() end) end
+  function handle:Destroy()
+    pcall(function() root:Destroy() end)
+  end
   return handle
 end
 
+-- text label
 local function textLabel(parent, name, text, inset, height)
   local label = Instance.new("TextLabel")
   label.Name = name
@@ -45,6 +48,7 @@ local function textLabel(parent, name, text, inset, height)
   return label
 end
 
+-- bind text
 local function bindText(ctx, label)
   local function paint()
     label.TextColor3 = Spec.textColor(label, Theme.current.TextMuted)
@@ -58,6 +62,7 @@ local function bindText(ctx, label)
   end
 end
 
+-- elements / add label
 function Elements.addLabel(ctx, parent, config)
   if type(config) ~= "table" then config = {} end
   local label = textLabel(parent, "Label", config.Text or "", 0, Spec.CARD_TITLE_H)
@@ -66,6 +71,7 @@ function Elements.addLabel(ctx, parent, config)
   return handle
 end
 
+-- add content
 local function addContent(ctx, parent, config, kind)
   if type(config) ~= "table" then config = {} end
   local theme = Theme.current

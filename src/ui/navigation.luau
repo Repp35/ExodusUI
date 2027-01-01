@@ -7,12 +7,14 @@ local Motion = require(script.Parent.Parent.core.motion)
 local Spec = require(script.Parent.Parent.foundation.spec)
 local Layout = require(script.Parent.Parent.foundation.layout)
 local Navigation = {}
-
--- Accent-insensitive search (including uppercase Portuguese labels).
 local accents = {}
 for replacement, letters in pairs({
-  a = "áàãâäÁÀÃÂÄ", e = "éêèëÉÊÈË", i = "íìîïÍÌÎÏ",
-  o = "óôõòöÓÔÕÒÖ", u = "úùûüÚÙÛÜ", c = "çÇ",
+  a = "áàãâäÁÀÃÂÄ",
+  e = "éêèëÉÊÈË",
+  i = "íìîïÍÌÎÏ",
+  o = "óôõòöÓÔÕÒÖ",
+  u = "úùûüÚÙÛÜ",
+  c = "çÇ",
 }) do
   for letter in letters:gmatch("[\195][\128-\191]") do
     accents[letter] = replacement

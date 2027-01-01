@@ -293,7 +293,6 @@ local gotham = {
 local families = { Montserrat = "Montserrat", SourceSans = "SourceSansPro", BuilderSans = "BuilderSans" }
 local resolvedFamilies = { Gotham = gotham }
 function Spec.fontFaceFamily(family) return fontFaceFamily(family) or gotham end
-
 function Spec.resolveFont(font)
   if type(font) == "table" and font.body and font.label then return font end
   if font == nil or font == Enum.Font.Gotham then return gotham end
